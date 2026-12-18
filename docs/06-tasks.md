@@ -10,7 +10,7 @@ Definition of done for every task: acceptance criteria met, unit and API tests a
 
 No code exists yet; the docs describe the monorepo the later phases assume. Phase 0 builds that starting point and nothing more: demo data, no database, no marketplace fields.
 
-- [ ] **T0.1 Monorepo.** pnpm 10 workspace with `apps/*` and `packages/*`, Node 22, TypeScript strict, ESLint and Prettier, Vitest, root scripts `dev:web`, `dev:api`, `lint`, `test`, `build`, `.gitignore`, `.nvmrc`, README, and `.github/workflows/ci.yml` running lint, test and build.
+- [x] **T0.1 Monorepo.** pnpm 10 workspace with `apps/*` and `packages/*`, Node 22, TypeScript strict, ESLint and Prettier, Vitest, root scripts `dev:web`, `dev:api`, `lint`, `test`, `build`, `.gitignore`, `.nvmrc`, README, and `.github/workflows/ci.yml` running lint, test and build.
   - Acceptance: `pnpm install && pnpm lint && pnpm test && pnpm build` pass; CI runs on push.
 - [ ] **T0.2 Shared catalogue package.** `packages/catalog` with domain types (`Market`, `Money`, `Category`, `Product`, `Variant`), pricing in minor units (line totals, discount percent, bag totals), the `en` message file, and demo data: 8 categories and about 24 products with size and colour variants priced in INR and AED. Depends on T0.1.
   - Acceptance: unit tests cover pricing with integers only; `grep -ri "seller" packages` returns nothing.
