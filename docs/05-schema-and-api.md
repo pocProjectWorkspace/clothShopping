@@ -1,0 +1,155 @@
+# 5. Backend schema
+
+PostgreSQL holds all transactional data in about 40 tables, grouped by API module. Each market runs its own database with the same schema in its own region, so personal data stays in that country. The catalogue is edited once in the admin console and a sync job publishes it to both markets; prices, stock, orders and customer data stay local to each market.
+
+```mermaid
+erDiagram
+  USER ||--o{ ADDRESS : has
+  USER ||--o{ ORDER : places
+  ORDER ||--|{ ORDER_ITEM : contains
+  ORDER ||--o{ PAYMENT : "paid by"
+  PAYMENT ||--o{ REFUND : "refunded by"
+  ORDER ||--o{ SHIPMENT : "ships as"
+  ORDER ||--o{ INVOICE : "invoiced by"
+  ORDER ||--o{ RETURN : "returned via"
+  RETURN ||--|{ RETURN_ITEM : lists
+  ORDER_ITEM ||--o{ RETURN_ITEM : "returned in"
+  VARIANT ||--o{ ORDER_ITEM : "sold as"
+  PRODUCT ||--|{ VARIANT : has
+  CATEGORY ||--o{ PRODUCT : groups
+  VARIANT ||--o{ STOCK_LEVEL : "stocked as"
+  WAREHOUSE ||--o{ STOCK_LEVEL : holds
+  VARIANT ||--o{ STOCK_MOVEMENT : "moved by"
+  SUPPLIER ||--o{ PURCHASE_ORDER : receives
+  PURCHASE_ORDER ||--|{ PURCHASE_ORDER_LINE : contains
+```
+
+## 5.1 Rules for every table
+
+- Primary keys are UUIDv7 (time ordered). Human-facing numbers, such as order `KP-IN-24123456`, are separate unique columns.
+- Money is `bigint` in minor units (paise or fils) with the currency on the row or its market, matching `packages/catalog`.
+- Orders copy what the shopper saw (title, size, price, address) into snapshot columns, so later catalogue edits never change a past order.
+- Text such as category names and product titles is plain English `text`; there is no translation layer.
+- Every table has `created_at` and `updated_at`; status changes on orders, shipments and returns are also written to an event table.
+- Webhooks are stored once by provider and event id before they are processed, so a retried webhook is never applied twice.
+
+## 5.2 Tables
+
+```sql
+-- market
+markets (code char(2) PK, name, currency char(3), tax_kind ('gst'|'vat'),
+  store_tax_id -- GSTIN or TRN, free_delivery_threshold bigint, delivery_fee bigint,
+  return_window_days int, active bool)
+
+-- identity
+users (id PK, phone text UNIQUE -- E.164, name, email, status, created_at)
+user_roles (user_id FK, role ('shopper'|'admin'|'catalogue'|'warehouse'|'support'|'finance'),
+  PRIMARY KEY (user_id, role))
+refresh_tokens (id PK, user_id FK, token_hash, expires_at, revoked_at, device, client ('web'|'mobile'))
+devices (id PK, user_id FK, platform ('ios'|'android'), push_token UNIQUE, app_version, last_seen_at)
+addresses (id PK, user_id FK, name, phone, line1, line2, landmark, area, city,
+  region -- state or emirate, postal_code NULL -- PIN, required in IN, makani NULL, lat, lng, is_default)
+consents (id PK, user_id FK, purpose, policy_version, granted_at, withdrawn_at)
+
+-- catalogue
+categories (id PK, parent_id FK NULL, slug UNIQUE, name text, attribute_set jsonb, size_chart jsonb,
+  hsn_code NULL, position int)
+products (id PK, category_id FK, slug UNIQUE, title text, description text, attributes jsonb,
+  status ('draft'|'live'|'archived'), rating_avg numeric(2,1), rating_count int, true_to_size numeric(3,2))
+product_markets (product_id FK, market FK, active bool, free_delivery bool, cod_available bool,
+  PRIMARY KEY (product_id, market))
+product_media (id PK, product_id FK, s3_key, kind ('image'|'video'), position int, alt text)
+variants (id PK, product_id FK, sku UNIQUE, size, colour, weight_g int, barcode, active bool)
+variant_prices (variant_id FK, market FK, price bigint, mrp bigint, PRIMARY KEY (variant_id, market))
+reviews (id PK, product_id FK, user_id FK, order_item_id FK UNIQUE, rating smallint, body,
+  fit ('small'|'true'|'large'), photos jsonb, status)
+wishlist_items (user_id FK, product_id FK, created_at, PRIMARY KEY (user_id, product_id))
+
+-- inventory
+warehouses (id PK, market FK, name, address jsonb, courier_pickup_code)
+stock_levels (variant_id FK, warehouse_id FK, on_hand int, reserved int, bin_location,
+  reorder_point int, reorder_qty int, avg_cost bigint, version int -- optimistic lock,
+  PRIMARY KEY (variant_id, warehouse_id), CHECK (reserved <= on_hand AND on_hand >= 0))
+stock_movements (id PK, variant_id FK, warehouse_id FK, type ('receipt'|'reserve'|'release'|'sale'|
+  'return_restock'|'return_writeoff'|'adjustment'|'count'|'transfer_out'|'transfer_in'),
+  qty int, unit_cost bigint NULL, reason NULL, ref_type, ref_id, actor_id FK, approved_by FK NULL, at)
+stock_reservations (id PK, order_id FK, variant_id FK, warehouse_id FK, qty int,
+  status ('held'|'released'|'consumed'), expires_at)
+suppliers (id PK, name, contact jsonb, tax_id NULL, currency, active bool)
+purchase_orders (id PK, number UNIQUE, supplier_id FK, warehouse_id FK,
+  status ('draft'|'sent'|'partly_received'|'received'|'cancelled'), expected_at, total_cost bigint)
+purchase_order_lines (id PK, purchase_order_id FK, variant_id FK, qty_ordered int, qty_received int, unit_cost bigint)
+goods_receipts (id PK, purchase_order_id FK, received_by FK, received_at, note)
+goods_receipt_lines (receipt_id FK, po_line_id FK, qty int, PRIMARY KEY (receipt_id, po_line_id))
+stock_counts (id PK, warehouse_id FK, scope jsonb, status ('open'|'submitted'|'approved'), created_by FK, approved_by FK NULL)
+stock_count_lines (count_id FK, variant_id FK, expected int, counted int, PRIMARY KEY (count_id, variant_id))
+
+-- cart and promotions
+carts (id PK, user_id FK NULL, coupon_code NULL, updated_at) -- hot copy in Redis
+cart_items (cart_id FK, variant_id FK, quantity smallint, PRIMARY KEY (cart_id, variant_id))
+coupons (id PK, market FK, code, kind ('flat'|'percent'), value bigint, max_discount bigint NULL,
+  min_order bigint, starts_at, ends_at, usage_limit int, per_user_limit int, UNIQUE (market, code))
+coupon_redemptions (coupon_id FK, user_id FK, order_id FK, PRIMARY KEY (coupon_id, order_id))
+
+-- orders and payments
+orders (id PK, number UNIQUE, user_id FK, market FK, warehouse_id FK, currency, address_snapshot jsonb,
+  status ('pending_payment'|'placed'|'packed'|'shipped'|'delivered'|'cancelled'|'rto'|'return_requested'|'closed'),
+  payment_method ('online'|'cod'), total_mrp, product_discount, coupon_discount, delivery_fee,
+  tax_total, total bigint, coupon_code NULL, placed_at)
+order_items (id PK, order_id FK, variant_id FK, title_snapshot, size, colour, quantity,
+  unit_price, unit_mrp, tax_rate_bp, tax_amount)
+order_events (id PK, order_id FK, from_status, to_status, actor_id, reason, at)
+payments (id PK, order_id FK, provider ('razorpay'|'uae_gateway'|'cod'), provider_order_id,
+  provider_payment_id, method, amount bigint, currency, status ('created'|'authorized'|'captured'|'failed'), raw jsonb)
+refunds (id PK, order_id FK, return_id FK NULL, payment_id FK NULL, amount bigint,
+  method ('original'|'bank'|'wallet'), status, provider_refund_id)
+webhook_events (id PK, provider, event_id, payload jsonb, received_at, processed_at,
+  UNIQUE (provider, event_id))
+
+-- fulfilment and returns
+shipments (id PK, order_id FK, kind ('forward'|'return'), courier, awb UNIQUE, label_s3_key,
+  status, promised_by date, shipped_at, delivered_at)
+shipment_events (id PK, shipment_id FK, status, location, at, raw jsonb)
+returns (id PK, order_id FK, kind ('return'|'exchange'), reason, photos jsonb,
+  status ('requested'|'approved'|'picked_up'|'received'|'refunded'|'rejected'), pickup_shipment_id FK NULL)
+return_items (return_id FK, order_item_id FK, quantity, condition NULL, PRIMARY KEY (return_id, order_item_id))
+
+-- finance
+invoices (id PK, order_id FK, return_id FK NULL, kind ('invoice'|'credit_note'), number UNIQUE,
+  totals jsonb, pdf_s3_key, issued_at)
+
+-- platform
+cms_blocks (id PK, market FK, placement, payload jsonb, starts_at, ends_at, position)
+notifications (id PK, user_id FK, channel ('sms'|'whatsapp'|'email'|'push'), template, payload, status, sent_at)
+audit_log (id PK, actor_id FK, action, entity, entity_id, before jsonb, after jsonb, ip, at)
+```
+
+## 5.3 Outside Postgres
+
+| Store | What it holds |
+| --- | --- |
+| Redis | OTP challenges (5-minute TTL), rate-limit counters, hot carts, BullMQ job queues |
+| OpenSearch | One `products` index per market: title and attributes, price, size, colour, rating, stock flag; fed by catalogue events |
+| S3 and CloudFront | Product media, KYC documents (private bucket), labels and invoice PDFs |
+
+## 5.4 Key indexes and constraints
+
+- `products (category_id, status)` and `product_markets (market, active)` for listings.
+- `orders (status, placed_at)` for the warehouse queue; `orders (user_id, placed_at desc)` for order history.
+- Stock is reserved in `stock_levels` in the same transaction that creates the order, and released if payment fails or times out; every change also writes a `stock_movements` row.
+- Partial unique index so a user has at most one default address.
+
+## 5.5 API surface
+
+REST under `/v1`, with Zod validation as in the current controllers. Admin routes sit under `/admin` and need a staff role. The web app sends the refresh token as an httpOnly cookie; the mobile app sends it in the body of `POST /auth/refresh` and `POST /auth/logout`, and the row's `client` column records which.
+
+| Area | Endpoints |
+| --- | --- |
+| Catalogue (phase 0) | `GET /categories`, `GET /products`, `GET /products/:slug` |
+| Cart (phase 0) | `POST /cart/price`; phase 3 adds: `GET /cart`, `PUT /cart/items/:variantId`, `POST /cart/merge` |
+| Auth | `POST /auth/otp`, `POST /auth/verify`, `POST /auth/refresh`, `POST /auth/logout` |
+| Account | `GET /me`, `GET\|POST\|PATCH\|DELETE /me/addresses`, `GET\|PUT /me/wishlist`, `POST /me/data-export`, `DELETE /me`, `GET\|POST\|DELETE /me/devices` |
+| Checkout | `GET /serviceability?postal=`, `POST /orders`, `POST /orders/:id/pay`, `POST /webhooks/:provider` |
+| Orders | `GET /orders`, `GET /orders/:id`, `POST /orders/:id/cancel`, `POST /orders/:id/returns` |
+| Admin | `/admin/products`, `/admin/inventory/*`, `/admin/orders`, `/admin/warehouse/queue`, `/admin/returns`, `/admin/refunds`, `/admin/cms`, `/admin/coupons`, `/admin/reports`, `/admin/staff`, `/admin/audit` |
+| Health (phase 0) | `GET /health` |

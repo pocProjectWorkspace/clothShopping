@@ -1,0 +1,76 @@
+# 7. Production readiness
+
+What "production standard" means for this project, and the checklist that must be complete before launch.
+
+## 7.1 Environments
+
+| Environment | Purpose | Data | Deploys |
+| --- | --- | --- | --- |
+| Local | Development | Seed data in Docker | `pnpm dev:*` |
+| CI | Tests on every pull request | Throwaway Postgres and Redis | GitHub Actions |
+| Staging (per market) | Client demos, end-to-end tests, partner sandboxes | Seed data, sandbox payments and couriers | Every merge to `main` |
+| Production (per market) | Live store: `IN` in ap-south-1, `AE` in me-central-1 | Real data, never copied to other environments | Tagged release with manual approval |
+| Mobile (per market) | Internal-track builds point at staging; store builds point at production | Same as the API they call | EAS Build on a tag; EAS Update to staging on merge to `main` |
+
+## 7.2 Configuration
+
+All configuration comes from environment variables, validated at start-up (task T1.3). Secrets live in AWS Secrets Manager and never in the repository. Each app keeps a `.env.example`.
+
+| Variable | Used by | Notes |
+| --- | --- | --- |
+| `DATABASE_URL` | api | Postgres connection |
+| `REDIS_URL` | api | Cache, OTP, queues |
+| `OPENSEARCH_URL` | api | Search |
+| `MARKET_DEFAULT` | api | `IN` or `AE` for this deployment |
+| `JWT_SECRET`, `JWT_REFRESH_SECRET` | api | Rotated every 90 days |
+| `S3_BUCKET_MEDIA`, `S3_BUCKET_PRIVATE`, `CDN_URL` | api, web | Images; invoices and labels in the private bucket |
+| `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | api (IN) | Payments |
+| `UAE_GATEWAY_*` | api (AE) | Depends on the chosen gateway |
+| `SHIPROCKET_EMAIL`, `SHIPROCKET_PASSWORD` | api (IN) | Courier |
+| `UAE_COURIER_*` | api (AE) | Depends on the chosen courier |
+| `MSG91_AUTH_KEY`, `UAE_SMS_*`, `WHATSAPP_*`, `FCM_*`, `EMAIL_*` | api | Notifications |
+| `SENTRY_DSN`, `OTEL_EXPORTER_OTLP_ENDPOINT` | api, web, admin | Observability |
+| `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_MARKET` | web, admin | Public values only |
+| `EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_MARKET` | mobile | Public values only, set per EAS build profile |
+| `EXPO_TOKEN`, `APNS_*` | CI, api | EAS Build and Update; Apple push. Android push uses `FCM_*` above |
+
+## 7.3 Quality bar
+
+- Unit tests for domain logic (pricing, tax, state machines, inventory) with at least 90% line coverage on those modules.
+- API e2e tests for every endpoint, including auth and error cases.
+- Playwright tests for the main journeys in both markets: browse, sign in, COD order, online order, cancel, return; and in the admin console: receive stock, pack an order, check in a return.
+- Maestro flows for the mobile app in both markets: sign in, COD order, online order, cancel, return.
+- Accessibility checks with axe in Playwright on every shopper screen (WCAG 2.2 AA).
+- Lint and type checks with no warnings allowed in CI.
+
+## 7.4 Security
+
+- OWASP ASVS level 2 controls; no card data touches our servers (gateway-hosted fields).
+- Zod validation on every input; parameterised queries only (Drizzle).
+- Rate limits on OTP, sign-in, checkout and search; WAF and bot protection on CloudFront.
+- Staff accounts use 2-step verification; least-privilege roles; every staff write is audited.
+- Security headers (CSP, HSTS, frame-ancestors none, referrer policy).
+- Dependency, container and secret scanning in CI.
+- Backups: RDS automated backups for 14 days, point-in-time recovery, with a restore tested once before launch.
+
+## 7.5 Observability
+
+- Structured logs with request id and PII redaction.
+- Traces across web, API, DB and partner calls.
+- Alerts: error rate above 1%, API p95 above 300 ms, orders per minute 50% below the same hour last week, payment failure rate above 10%, queue backlog, low disk or CPU.
+- Uptime checks on home, product, checkout and `/health` from both regions.
+
+## 7.6 Launch checklist
+
+- [ ] All tasks in `06-tasks.md` phases 1 to 6 ticked, and every gate passed
+- [ ] Production payment, courier and SMS accounts live in both markets, with webhooks verified
+- [ ] GST registration (India) and TRN (UAE) on invoices checked by the client's accountants
+- [ ] Privacy policy, terms and return policy approved by the client's lawyers in each country
+- [ ] Load test passed at 2 times expected launch traffic
+- [ ] Penetration test done and high or critical findings fixed
+- [ ] Backup restore tested; runbook for incidents and rollback written
+- [ ] Staff accounts created with the right roles; warehouse team trained on receiving, packing and returns
+- [ ] Opening stock counted and loaded for both warehouses
+- [ ] Analytics and alerts checked in production
+- [ ] Closed beta of at least 1 week with real orders in both markets
+- [ ] Mobile app approved in the App Store and Play Store for both markets (Gate 7). Not a blocker for the web launch
