@@ -1,0 +1,102 @@
+export type MarketCode = 'IN' | 'AE';
+export type Currency = 'INR' | 'AED';
+
+/** Money is always an integer in minor units (paise or fils) with its currency. */
+export interface Money {
+  amount: number;
+  currency: Currency;
+}
+
+export interface MarketConfig {
+  code: MarketCode;
+  name: string;
+  currency: Currency;
+  /** BCP 47 locale used for number grouping. */
+  locale: string;
+  taxKind: 'gst' | 'vat';
+  /** Flat delivery fee in minor units, waived at or above the threshold. */
+  deliveryFee: number;
+  freeDeliveryThreshold: number;
+  returnWindowDays: number;
+  codAvailable: boolean;
+  /** Promised delivery window shown on the product page. */
+  deliveryDays: { min: number; max: number };
+}
+
+export interface SizeChart {
+  unit: 'cm';
+  columns: string[];
+  rows: { size: string; values: number[] }[];
+}
+
+export interface Category {
+  id: string;
+  slug: string;
+  name: string;
+  position: number;
+  image: string;
+  /** Attribute names that drive filters for this category. */
+  attributeSet: string[];
+  sizes: string[];
+  sizeChart?: SizeChart;
+}
+
+export interface MediaItem {
+  src: string;
+  alt: string;
+}
+
+export interface VariantPrice {
+  amount: number;
+  mrp: number;
+}
+
+export interface Variant {
+  id: string;
+  sku: string;
+  size: string;
+  colour: string;
+  weightG: number;
+  prices: Record<MarketCode, VariantPrice>;
+}
+
+export interface ProductMarket {
+  active: boolean;
+  codAvailable: boolean;
+  freeDelivery: boolean;
+}
+
+export interface Product {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  categoryId: string;
+  categorySlug: string;
+  attributes: Record<string, string>;
+  rating: number;
+  ratingCount: number;
+  /** Share of reviewers who said the fit is true to size, 0 to 100. */
+  trueToSizePct: number;
+  media: MediaItem[];
+  variants: Variant[];
+  markets: Record<MarketCode, ProductMarket>;
+  createdAt: string;
+}
+
+export interface CouponRule {
+  code: string;
+  kind: 'flat' | 'percent';
+  /** Minor units for flat coupons, whole percent for percent coupons. */
+  value: number;
+  minOrder: number;
+  maxDiscount?: number;
+}
+
+export interface Banner {
+  id: string;
+  eyebrow: string;
+  title: string;
+  cta: string;
+  href: string;
+}

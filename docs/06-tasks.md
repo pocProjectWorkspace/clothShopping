@@ -12,7 +12,7 @@ No code exists yet; the docs describe the monorepo the later phases assume. Phas
 
 - [x] **T0.1 Monorepo.** pnpm 10 workspace with `apps/*` and `packages/*`, Node 22, TypeScript strict, ESLint and Prettier, Vitest, root scripts `dev:web`, `dev:api`, `lint`, `test`, `build`, `.gitignore`, `.nvmrc`, README, and `.github/workflows/ci.yml` running lint, test and build.
   - Acceptance: `pnpm install && pnpm lint && pnpm test && pnpm build` pass; CI runs on push.
-- [ ] **T0.2 Shared catalogue package.** `packages/catalog` with domain types (`Market`, `Money`, `Category`, `Product`, `Variant`), pricing in minor units (line totals, discount percent, bag totals), the `en` message file, and demo data: 8 categories and about 24 products with size and colour variants priced in INR and AED. Depends on T0.1.
+- [x] **T0.2 Shared catalogue package.** `packages/catalog` with domain types (`Market`, `Money`, `Category`, `Product`, `Variant`), pricing in minor units (line totals, discount percent, bag totals), the `en` message file, and demo data: 8 categories and about 24 products with size and colour variants priced in INR and AED. Depends on T0.1.
   - Acceptance: unit tests cover pricing with integers only; `grep -ri "seller" packages` returns nothing.
 - [ ] **T0.3 API.** NestJS 12 app in `apps/api` with Zod validation, a `CatalogueRepository` interface with a demo-data implementation, `GET /v1/categories`, `GET /v1/products` (category, query, sort, page), `GET /v1/products/:slug`, `POST /v1/cart/price` and `GET /v1/health`; Vitest unit tests and supertest e2e behind `test:e2e`. Depends on T0.2.
   - Acceptance: every endpoint has an e2e test including a 400 for invalid input; the server prices the cart from demo data and ignores any client price.
