@@ -1,0 +1,111 @@
+import type { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import { createTestApp } from './app';
+
+describe('catalogue', () => {
+  let app: INestApplication;
+  beforeAll(async () => {
+    app = await createTestApp();
+  });
+  afterAll(() => app.close());
+
+  const api = () => request(app.getHttpServer());
+
+  describe('GET /v1/categories', () => {
+    it('lists the 8 categories in position order', async () => {
+      const res = await api().get('/v1/categories').expect(200);
+      expect(res.body.items).toHaveLength(8);
+      expect(res.body.items[0]).toMatchObject({ slug: 'kurtis', name: 'Kurtis' });
+      const positions = res.body.items.map((c: { position: number }) => c.position);
+      expect(positions).toEqual([...positions].sort((a, b) => a - b));
+    });
+  });
+
+  describe('GET /v1/products', () => {
+    it('returns product summaries priced in INR by default', async () => {
+      const res = await api().get('/v1/products').expect(200);
+      expect(res.body.total).toBe(24);
+      expect(res.body.items.length).toBeGreaterThan(0);
+      const first = res.body.items[0];
+      expect(first).toMatchObject({
+        id: expect.any(String),
+        slug: expect.any(String),
+        title: expect.any(String),
+        rating: expect.any(Number),
+        ratingCount: expect.any(Number),
+        image: { src: expect.any(String), alt: expect.any(String) },
+        price: { amount: expect.any(Number), mrp: expect.any(Number), currency: 'INR' },
+      });
+      expect(first).not.toHaveProperty('variants');
+    });
+
+    it('prices in AED and hides products switched off there when X-Market is AE', async () => {
+      const res = await api().get('/v1/products').set('X-Market', 'AE').expect(200);
+      expect(res.body.total).toBe(22);
+      expect(res.body.items[0].price.currency).toBe('AED');
+    });
+
+    it('rejects an unknown market', async () => {
+      await api().get('/v1/products').set('X-Market', 'US').expect(400);
+    });
+
+    it('filters by category and searches', async () => {
+      const sarees = await api().get('/v1/products?category=sarees').expect(200);
+      expect(sarees.body.total).toBe(3);
+      const linen = await api().get('/v1/products?q=linen').expect(200);
+      expect(linen.body.total).toBeGreaterThan(0);
+      for (const item of linen.body.items) expect(item.title.toLowerCase()).toContain('linen');
+    });
+
+    it('sorts and pages', async () => {
+      const res = await api().get('/v1/products?sort=price_asc&page=2&pageSize=5').expect(200);
+      expect(res.body.page).toBe(2);
+      expect(res.body.pageSize).toBe(5);
+      expect(res.body.items).toHaveLength(5);
+      const prices = res.body.items.map((p: { price: { amount: number } }) => p.price.amount);
+      expect(prices).toEqual([...prices].sort((a, b) => a - b));
+    });
+
+    it('returns 400 with issues for invalid query values', async () => {
+      const res = await api().get('/v1/products?sort=cheapest&page=0').expect(400);
+      expect(res.body.issues.length).toBeGreaterThanOrEqual(2);
+    });
+  });
+
+  describe('GET /v1/products/:slug', () => {
+    it('returns the full product with variants priced in the market', async () => {
+      const res = await api().get('/v1/products/mustard-embroidered-cotton-kurta-set').expect(200);
+      expect(res.body).toMatchObject({
+        slug: 'mustard-embroidered-cotton-kurta-set',
+        category: { slug: 'kurtis', name: 'Kurtis' },
+        price: { amount: 34900, mrp: 99900, currency: 'INR', discountPercent: 65 },
+        trueToSizePct: 82,
+        delivery: { minDays: 3, maxDays: 5 },
+        codAvailable: true,
+        returnWindowDays: 7,
+      });
+      expect(res.body.variants).toHaveLength(5);
+      expect(res.body.variants[0]).toMatchObject({
+        id: expect.any(String),
+        size: 'S',
+        price: { amount: 34900, mrp: 99900, currency: 'INR' },
+      });
+      expect(res.body.sizeChart.columns).toContain('Bust');
+      expect(res.body.coupon).toMatchObject({ code: 'SAVE50' });
+    });
+
+    it('is 404 for a product switched off in the market', async () => {
+      await api()
+        .get('/v1/products/pastel-pink-chiffon-saree-with-blouse')
+        .set('X-Market', 'AE')
+        .expect(404);
+      await api().get('/v1/products/pastel-pink-chiffon-saree-with-blouse').expect(200);
+    });
+
+    it('is 404 for an unknown slug', async () => {
+      await api().get('/v1/products/does-not-exist').expect(404);
+    });
+  });
+});
