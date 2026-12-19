@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 400" role="img" aria-label="Teal Banarasi silk blend saree">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#DDF1F1"/><stop offset="1" stop-color="#FFF8F3"/></linearGradient>
+  </defs>
+  <rect width="320" height="400" fill="url(#bg)"/>
+  <circle cx="160" cy="210" r="130" fill="rgba(255,255,255,.45)"/>
+  <g transform="translate(60 70)" fill="#137A7F"><path d="M60 20 L120 20 L150 120 L150 250 L50 250 L50 120 Z"/>
+          <path d="M120 20 L160 60 L150 140" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="6" stroke-linecap="round"/>
+          <path d="M70 250 L72 150 M90 250 L92 150 M110 250 L112 150 M130 250 L132 150" stroke="rgba(0,0,0,.08)" stroke-width="2"/></g>
+</svg>

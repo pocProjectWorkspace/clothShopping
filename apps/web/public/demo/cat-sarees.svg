@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="Sarees">
+  <defs></defs>
+  <rect width="160" height="160" fill="#FBE3E1"/>
+  <g transform="translate(30 10) scale(.5)" fill="#B4232C"><path d="M60 20 L120 20 L150 120 L150 250 L50 250 L50 120 Z"/>
+          <path d="M120 20 L160 60 L150 140" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="6" stroke-linecap="round"/>
+          <path d="M70 250 L72 150 M90 250 L92 150 M110 250 L112 150 M130 250 L132 150" stroke="rgba(0,0,0,.08)" stroke-width="2"/></g>
+</svg>

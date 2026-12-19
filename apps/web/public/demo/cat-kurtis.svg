@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="Kurtis">
+  <defs></defs>
+  <rect width="160" height="160" fill="#FFF3D6"/>
+  <g transform="translate(30 10) scale(.5)" fill="#E3A72F"><path d="M70 30 L85 22 Q100 34 115 22 L130 30 L160 48 L150 82 L136 76 L144 240 L56 240 L64 76 L50 82 L40 48 Z"/>
+          <path d="M100 34 L92 90 L108 90 Z" fill="rgba(255,255,255,.35)"/></g>
+</svg>

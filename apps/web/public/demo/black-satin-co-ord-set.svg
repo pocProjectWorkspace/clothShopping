@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 400" role="img" aria-label="Black satin co-ord set">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ECEAE6"/><stop offset="1" stop-color="#FFF8F3"/></linearGradient>
+  </defs>
+  <rect width="320" height="400" fill="url(#bg)"/>
+  <circle cx="160" cy="210" r="130" fill="rgba(255,255,255,.45)"/>
+  <g transform="translate(60 70)" fill="#1A1A1A"><path d="M72 26 L88 20 Q100 32 112 20 L128 26 L160 46 L150 78 L136 72 L136 130 L64 130 L64 72 L50 78 L40 46 Z"/>
+             <path d="M66 138 L134 138 L140 250 L106 250 L100 170 L94 250 L60 250 Z"/></g>
+</svg>

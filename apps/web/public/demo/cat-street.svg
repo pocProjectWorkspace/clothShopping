@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="Street">
+  <defs></defs>
+  <rect width="160" height="160" fill="#ECEAE6"/>
+  <g transform="translate(30 10) scale(.5)" fill="#1A1A1A"><path d="M64 46 Q100 10 136 46 L170 66 L158 102 L140 96 L140 210 L60 210 L60 96 L42 102 L30 66 Z"/>
+           <path d="M80 46 Q100 70 120 46" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="4"/>
+           <rect x="78" y="150" width="44" height="30" rx="6" fill="rgba(255,255,255,.18)"/></g>
+</svg>

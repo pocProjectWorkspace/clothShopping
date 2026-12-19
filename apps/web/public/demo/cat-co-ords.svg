@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="Co-ords">
+  <defs></defs>
+  <rect width="160" height="160" fill="#EFEAFB"/>
+  <g transform="translate(30 10) scale(.5)" fill="#B9A6E8"><path d="M72 26 L88 20 Q100 32 112 20 L128 26 L160 46 L150 78 L136 72 L136 130 L64 130 L64 72 L50 78 L40 46 Z"/>
+             <path d="M66 138 L134 138 L140 250 L106 250 L100 170 L94 250 L60 250 Z"/></g>
+</svg>

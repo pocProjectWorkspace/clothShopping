@@ -21,6 +21,8 @@ export interface MarketConfig {
   codAvailable: boolean;
   /** Promised delivery window shown on the product page. */
   deliveryDays: { min: number; max: number };
+  /** Shown in the header before the shopper sets a delivery location. */
+  defaultLocation: string;
 }
 
 export interface SizeChart {

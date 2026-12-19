@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="Kids">
+  <defs><linearGradient id="rb" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#F25C5C"/><stop offset=".25" stop-color="#F2A93B"/>
+    <stop offset=".5" stop-color="#F2E25C"/><stop offset=".75" stop-color="#5CB5F2"/><stop offset="1" stop-color="#9B6CF2"/>
+  </linearGradient></defs>
+  <rect width="160" height="160" fill="#FFF0E0"/>
+  <g transform="translate(30 10) scale(.5)" fill="url(#rb)"><path d="M80 40 L92 34 Q100 44 108 34 L120 40 L134 60 L124 96 L154 230 L46 230 L76 96 L66 60 Z"/>
+          <path d="M60 170 L140 170 M52 200 L148 200" stroke="rgba(255,255,255,.35)" stroke-width="3"/></g>
+</svg>

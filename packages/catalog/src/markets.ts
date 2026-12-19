@@ -15,6 +15,7 @@ export const markets: Record<MarketCode, MarketConfig> = {
     returnWindowDays: 7,
     codAvailable: true,
     deliveryDays: { min: 3, max: 5 },
+    defaultLocation: '560001 · Bengaluru',
   },
   AE: {
     code: 'AE',
@@ -27,6 +28,7 @@ export const markets: Record<MarketCode, MarketConfig> = {
     returnWindowDays: 7,
     codAvailable: true,
     deliveryDays: { min: 2, max: 4 },
+    defaultLocation: 'Dubai Marina · Dubai',
   },
 };
 

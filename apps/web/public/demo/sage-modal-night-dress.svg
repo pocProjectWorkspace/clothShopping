@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 400" role="img" aria-label="Sage modal night dress">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#EAF2E8"/><stop offset="1" stop-color="#FFF8F3"/></linearGradient>
+  </defs>
+  <rect width="320" height="400" fill="url(#bg)"/>
+  <circle cx="160" cy="210" r="130" fill="rgba(255,255,255,.45)"/>
+  <g transform="translate(60 70)" fill="#9DB39A"><path d="M74 28 L90 22 Q100 34 110 22 L126 28 L142 50 L130 96 L164 246 L36 246 L70 96 L58 50 Z"/></g>
+</svg>

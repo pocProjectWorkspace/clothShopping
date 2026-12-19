@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 400" role="img" aria-label="Navy slim fit oxford shirt">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E3E8F5"/><stop offset="1" stop-color="#FFF8F3"/></linearGradient>
+  </defs>
+  <rect width="320" height="400" fill="url(#bg)"/>
+  <circle cx="160" cy="210" r="130" fill="rgba(255,255,255,.45)"/>
+  <g transform="translate(60 70)" fill="#1F2A5A"><path d="M72 30 L88 24 Q100 36 112 24 L128 30 L166 50 L156 86 L138 80 L138 200 L62 200 L62 80 L44 86 L34 50 Z"/>
+          <path d="M88 24 L100 48 L112 24" fill="none" stroke="rgba(255,255,255,.45)" stroke-width="3"/></g>
+</svg>

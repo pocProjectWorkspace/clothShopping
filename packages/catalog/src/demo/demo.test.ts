@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { demoBanners, demoCategories, demoCoupons, demoProducts } from './index.js';
-import { marketCodes } from '../markets.js';
+import { marketCodes, markets } from '../markets.js';
 
 describe('demo catalogue', () => {
   it('has 8 categories with unique slugs', () => {
@@ -56,6 +56,13 @@ describe('demo catalogue', () => {
   it('switches at least one product off in the UAE but none off in India', () => {
     expect(demoProducts.some((p) => !p.markets.AE.active)).toBe(true);
     expect(demoProducts.every((p) => p.markets.IN.active)).toBe(true);
+  });
+
+  it('gives every market a default delivery location and delivery window', () => {
+    for (const m of marketCodes) {
+      expect(markets[m].defaultLocation.length).toBeGreaterThan(0);
+      expect(markets[m].deliveryDays.min).toBeLessThanOrEqual(markets[m].deliveryDays.max);
+    }
   });
 
   it('ships a SAVE50 coupon for India and banners for both markets', () => {
