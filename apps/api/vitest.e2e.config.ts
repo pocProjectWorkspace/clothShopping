@@ -3,5 +3,16 @@ import { shared } from './vitest.shared';
 
 export default defineConfig({
   ...shared,
-  test: { environment: 'node', include: ['test/**/*.e2e-spec.ts'], testTimeout: 20000 },
+  test: {
+    environment: 'node',
+    include: ['test/**/*.e2e-spec.ts'],
+    testTimeout: 20000,
+    // e2e runs against the throwaway database from docker-compose.yml unless CI overrides.
+    env: {
+      NODE_ENV: 'test',
+      DATABASE_URL:
+        process.env['DATABASE_URL_TEST'] ?? 'postgres://kapda:kapda@localhost:5432/kapda_test',
+      REDIS_URL: process.env['REDIS_URL'] ?? 'redis://localhost:6379',
+    },
+  },
 });
