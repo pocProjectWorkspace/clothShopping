@@ -8,6 +8,8 @@ import type { AppConfig } from '../config/config';
 import { SEARCH_CLIENT, SearchIndexNames } from './search-client';
 import type { SearchClient } from './search-client';
 import { SearchIndexer } from './search-indexer';
+import { SearchController } from './search.controller';
+import { SearchService } from './search.service';
 
 export { SEARCH_CLIENT, SearchIndexNames } from './search-client';
 export type { SearchClient } from './search-client';
@@ -15,6 +17,7 @@ export type { SearchClient } from './search-client';
 @Global()
 @Module({
   imports: [CatalogueModule],
+  controllers: [SearchController],
   providers: [
     {
       provide: SEARCH_CLIENT,
@@ -25,8 +28,9 @@ export type { SearchClient } from './search-client';
     },
     SearchIndexNames,
     SearchIndexer,
+    SearchService,
   ],
-  exports: [SEARCH_CLIENT, SearchIndexNames, SearchIndexer],
+  exports: [SEARCH_CLIENT, SearchIndexNames, SearchIndexer, SearchService],
 })
 export class SearchModule implements OnApplicationShutdown {
   constructor(@Inject(SEARCH_CLIENT) private readonly client: SearchClient) {}

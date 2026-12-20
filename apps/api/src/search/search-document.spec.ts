@@ -30,7 +30,7 @@ describe('toSearchDocument', () => {
     });
     expect(doc.text).toContain(kurta.title);
     expect(doc.text).toContain('Cotton');
-    expect(doc.suggest).toEqual([kurta.title, 'Kurtis']);
+    expect(doc.suggest).toBe(kurta.title);
     expect(doc.createdAt).toBe(kurta.createdAt);
   });
 

@@ -20,8 +20,8 @@ export interface SearchDocument {
   mediaCount: number;
   /** Full-text field: title, category, attribute values and description. */
   text: string;
-  /** Autocomplete field: title and category name. */
-  suggest: string[];
+  /** Autocomplete field: the title only, so a prefix never pulls in a whole category. */
+  suggest: string;
   popularity: number;
   createdAt: string;
 }
@@ -56,7 +56,7 @@ export function toSearchDocument(
     text: [product.title, name, ...Object.values(product.attributes), product.description].join(
       ' ',
     ),
-    suggest: [product.title, name],
+    suggest: product.title,
     popularity: product.ratingCount,
     createdAt: product.createdAt,
   };
