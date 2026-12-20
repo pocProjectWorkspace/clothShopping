@@ -3,7 +3,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
-import { addItem, removeItem, setQuantity } from './bag.logic';
+import { addItem, removeItem, removeItems, setQuantity } from './bag.logic';
 import type { BagItem } from './bag.logic';
 import { storage } from './storage';
 
@@ -13,6 +13,7 @@ interface BagState {
   add: (variantId: string) => void;
   setQuantity: (variantId: string, quantity: number) => void;
   remove: (variantId: string) => void;
+  removeMany: (variantIds: readonly string[]) => void;
   applyCoupon: (code: string) => void;
   removeCoupon: () => void;
   clear: () => void;
@@ -27,6 +28,7 @@ export const useBagStore = create<BagState>()(
       setQuantity: (variantId, quantity) =>
         set((s) => ({ items: setQuantity(s.items, variantId, quantity) })),
       remove: (variantId) => set((s) => ({ items: removeItem(s.items, variantId) })),
+      removeMany: (variantIds) => set((s) => ({ items: removeItems(s.items, variantIds) })),
       applyCoupon: (code) => set({ couponCode: code.trim().toUpperCase() }),
       removeCoupon: () => set({ couponCode: null }),
       clear: () => set({ items: [], couponCode: null }),

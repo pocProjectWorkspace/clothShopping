@@ -47,3 +47,20 @@ test('empty bag shows an empty state with a next step', async ({ page }) => {
   await expect(page.getByText('Your bag is empty.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Start browsing' })).toBeVisible();
 });
+
+test('category page lists products from the API with a result count', async ({ page }) => {
+  await page.goto('/c/kurtis');
+  await expect(page.getByRole('heading', { name: 'Kurtis' })).toBeVisible();
+  await expect(page.getByText(/\d+ styles/)).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: /Mustard embroidered cotton kurta set/ }).first(),
+  ).toBeVisible();
+});
+
+test('search finds kurtis for "kurta" through the search index', async ({ page }) => {
+  await page.goto('/search?q=kurta');
+  await expect(page.getByText('Results for “kurta”')).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: /Indigo block print straight kurti/ }).first(),
+  ).toBeVisible();
+});

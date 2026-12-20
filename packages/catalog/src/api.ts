@@ -1,0 +1,117 @@
+import type { BagTotals } from './pricing.js';
+import type { FromPrice } from './query.js';
+import type { CouponRule, Currency, MarketCode, MediaItem, SizeChart } from './types.js';
+
+/**
+ * Response shapes of the kapda API, shared by the server that produces them and the web and
+ * mobile clients that render them. Clients never compute prices: every amount here is final,
+ * in the market's minor units, with its currency.
+ */
+
+export interface CategoryView {
+  id: string;
+  slug: string;
+  name: string;
+  image: string;
+  position: number;
+}
+
+/** A listing card. */
+export interface ProductSummaryView {
+  id: string;
+  slug: string;
+  title: string;
+  categorySlug: string;
+  rating: number;
+  ratingCount: number;
+  image: MediaItem;
+  price: FromPrice;
+}
+
+export interface VariantView {
+  id: string;
+  sku: string;
+  size: string;
+  colour: string;
+  price: { amount: number; mrp: number; currency: Currency; discountPercent: number };
+}
+
+export interface ProductDetailView extends Omit<ProductSummaryView, 'image'> {
+  description: string;
+  category: { slug: string; name: string };
+  attributes: Record<string, string>;
+  trueToSizePct: number;
+  media: MediaItem[];
+  variants: VariantView[];
+  sizeChart: SizeChart | null;
+  delivery: { minDays: number; maxDays: number };
+  codAvailable: boolean;
+  freeDelivery: boolean;
+  returnWindowDays: number;
+  coupon: CouponRule | null;
+}
+
+export interface PageView<T> {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface FacetBucket {
+  value: string;
+  count: number;
+}
+
+export interface SearchFacets {
+  sizes: FacetBucket[];
+  colours: FacetBucket[];
+  fabrics: FacetBucket[];
+  price: { min: number; max: number; currency: Currency } | null;
+  ratings: { min: number; count: number }[];
+}
+
+export interface SearchResult extends PageView<ProductSummaryView> {
+  facets: SearchFacets;
+}
+
+export interface Suggestions {
+  products: { slug: string; title: string }[];
+  categories: { slug: string; name: string }[];
+}
+
+export interface PricedLine {
+  variantId: string;
+  productId: string;
+  productSlug: string;
+  title: string;
+  size: string;
+  colour: string;
+  quantity: number;
+  unitPrice: number;
+  unitMrp: number;
+  lineTotal: number;
+  image: MediaItem;
+}
+
+export type CouponOutcome =
+  | { code: string; applied: true; discount: number }
+  | { code: string; applied: false; reason: 'unknown' }
+  | { code: string; applied: false; reason: 'below_min_order'; minOrder: number };
+
+export interface PricedCart {
+  market: MarketCode;
+  totals: BagTotals;
+  lines: PricedLine[];
+  coupon: CouponOutcome | null;
+}
+
+/** Error body every non-2xx answer carries (see HttpExceptionFilter). */
+export interface ApiErrorBody {
+  statusCode: number;
+  error: string;
+  message: string;
+  requestId?: string;
+  issues?: { path: (string | number)[]; message: string }[];
+  [extra: string]: unknown;
+}

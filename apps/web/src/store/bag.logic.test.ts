@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import {
   addItem,
-  bagLines,
   MAX_QUANTITY,
   removeItem,
+  removeItems,
   setQuantity,
   toggleWishlist,
 } from './bag.logic';
@@ -47,24 +47,9 @@ describe('bag logic', () => {
     expect(items.map((i) => i.variantId)).toEqual(['b']);
   });
 
-  it('resolves lines against the catalogue and drops unknown or inactive variants', () => {
-    const lines = bagLines(
-      [
-        { variantId: 'prod-01-v2', quantity: 2 },
-        { variantId: 'nope', quantity: 1 },
-        { variantId: 'prod-09-v1', quantity: 1 },
-      ],
-      'AE',
-    );
-    expect(lines).toHaveLength(1);
-    expect(lines[0]).toMatchObject({
-      variantId: 'prod-01-v2',
-      productSlug: 'mustard-embroidered-cotton-kurta-set',
-      size: 'M',
-      quantity: 2,
-      unitPrice: 4900,
-      unitMrp: 14900,
-    });
+  it('drops every line the server reported unavailable', () => {
+    const items = addItem(addItem(addItem([], 'a'), 'b'), 'c');
+    expect(removeItems(items, ['a', 'c', 'zzz']).map((i) => i.variantId)).toEqual(['b']);
   });
 });
 

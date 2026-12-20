@@ -1,8 +1,13 @@
 import { Inject, Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
-import type { ProductSort } from '@kapda/catalog';
+import type {
+  FacetBucket,
+  ProductSort,
+  ProductSummaryView,
+  SearchResult,
+  Suggestions,
+} from '@kapda/catalog';
 
 import { PostgresCatalogueRepository } from '../catalogue/postgres-catalogue.repository';
-import type { ProductSummaryView } from '../catalogue/catalogue.service';
 import type { MarketRecord } from '../market/market.types';
 import type { SearchQuery, SuggestQuery } from './dto/search.query';
 import { RATING_STEPS, buildSearchBody, buildSuggestBody } from './search-query';
@@ -10,31 +15,7 @@ import { SEARCH_CLIENT, SearchIndexNames } from './search-client';
 import type { SearchClient } from './search-client';
 import type { SearchDocument } from './search-document';
 
-export interface FacetBucket {
-  value: string;
-  count: number;
-}
-
-export interface SearchFacets {
-  sizes: FacetBucket[];
-  colours: FacetBucket[];
-  fabrics: FacetBucket[];
-  price: { min: number; max: number; currency: string } | null;
-  ratings: { min: number; count: number }[];
-}
-
-export interface SearchResult {
-  items: ProductSummaryView[];
-  total: number;
-  page: number;
-  pageSize: number;
-  facets: SearchFacets;
-}
-
-export interface Suggestions {
-  products: { slug: string; title: string }[];
-  categories: { slug: string; name: string }[];
-}
+export type { FacetBucket, SearchFacets, SearchResult, Suggestions } from '@kapda/catalog';
 
 /** Queries answer within this budget or the request fails over to a 503. */
 const QUERY = { requestTimeout: 3000, maxRetries: 1 } as const;

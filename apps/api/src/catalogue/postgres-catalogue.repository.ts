@@ -127,6 +127,13 @@ export class PostgresCatalogueRepository implements CatalogueRepository {
     return product ?? null;
   }
 
+  async findProducts(ids: readonly string[]): Promise<Product[]> {
+    return this.hydrate(
+      ids.filter((id) => UUID.test(id)),
+      { liveOnly: true },
+    );
+  }
+
   async findVariants(variantIds: readonly string[]): Promise<Map<string, VariantHit>> {
     const valid = variantIds.filter((id) => UUID.test(id));
     const hits = new Map<string, VariantHit>();

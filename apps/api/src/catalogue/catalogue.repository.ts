@@ -12,6 +12,8 @@ export interface CatalogueRepository {
   getCategoryById(id: string): Promise<Category | null>;
   queryProducts(query: ProductQuery): Promise<Page<Product>>;
   getProductBySlug(slug: string): Promise<Product | null>;
+  /** Live products for a set of ids, in no particular order; unknown ids are skipped. */
+  findProducts(ids: readonly string[]): Promise<Product[]>;
   findVariants(variantIds: readonly string[]): Promise<Map<string, VariantHit>>;
 }
 

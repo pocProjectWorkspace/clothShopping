@@ -1,48 +1,60 @@
-import {
-  demoBanners,
-  demoCategories,
-  demoCoupons,
-  demoProducts,
-  queryProducts,
+import type {
+  CategoryView,
+  PageView,
+  ProductDetailView,
+  ProductSort,
+  ProductSummaryView,
+  SearchResult,
 } from '@kapda/catalog';
-import type { Banner, Category, CouponRule, Page, Product, ProductQuery } from '@kapda/catalog';
+import { cacheLife } from 'next/cache';
 
-import { marketCode } from './market';
+import { apiFetch } from './api';
 
-/** Phase 0 reads demo data in-process. T2.9 replaces these with server-side API calls. */
+/**
+ * Server-side reads of the kapda API, cached for a minute per argument set. The `catalogue`
+ * profile expires under five minutes, so these never run at build time: pages render them at
+ * request time inside <Suspense>, and `next build` needs no API.
+ */
 
-export function listCategories(): Category[] {
-  return [...demoCategories].sort((a, b) => a.position - b.position);
+export interface ListQuery {
+  category?: string;
+  q?: string;
+  sort?: ProductSort;
+  page?: number;
+  pageSize?: number;
 }
 
-export function getCategory(slug: string): Category | null {
-  return demoCategories.find((c) => c.slug === slug) ?? null;
+export async function listCategories(): Promise<CategoryView[]> {
+  'use cache';
+  cacheLife('catalogue');
+  const res = await apiFetch<{ items: CategoryView[] }>('/v1/categories');
+  return res.items;
 }
 
-export function listProducts(query: Omit<ProductQuery, 'market'>): Page<Product> {
-  return queryProducts(demoProducts, { ...query, market: marketCode });
+export async function getCategory(slug: string): Promise<CategoryView | null> {
+  const categories = await listCategories();
+  return categories.find((c) => c.slug === slug) ?? null;
 }
 
-export function getProduct(slug: string): Product | null {
-  const product = demoProducts.find((p) => p.slug === slug);
-  return product && product.markets[marketCode].active ? product : null;
+export async function listProducts(query: ListQuery): Promise<PageView<ProductSummaryView>> {
+  'use cache';
+  cacheLife('catalogue');
+  return apiFetch<PageView<ProductSummaryView>>('/v1/products', { query: { ...query } });
 }
 
-export function getProductsByIds(ids: readonly string[]): Product[] {
-  return ids
-    .map((id) => demoProducts.find((p) => p.id === id))
-    .filter((p): p is Product => Boolean(p && p.markets[marketCode].active));
+export async function getProduct(slug: string): Promise<ProductDetailView | null> {
+  'use cache';
+  cacheLife('catalogue');
+  return apiFetch<ProductDetailView>(`/v1/products/${encodeURIComponent(slug)}`, {
+    nullOn404: true,
+  });
 }
 
-export function listBanners(): Banner[] {
-  return demoBanners[marketCode];
-}
-
-export function findCoupon(code: string): CouponRule | null {
-  const upper = code.trim().toUpperCase();
-  return demoCoupons[marketCode].find((c) => c.code === upper) ?? null;
-}
-
-export function defaultCoupon(): CouponRule | null {
-  return demoCoupons[marketCode][0] ?? null;
+export async function searchProducts(
+  q: string,
+  opts: { page?: number; pageSize?: number } = {},
+): Promise<SearchResult> {
+  'use cache';
+  cacheLife('catalogue');
+  return apiFetch<SearchResult>('/v1/search', { query: { q, ...opts } });
 }

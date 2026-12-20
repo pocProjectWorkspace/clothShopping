@@ -2,15 +2,13 @@ import { Inject, Injectable } from '@nestjs/common';
 import { demoCoupons, discountPercent, fromPrice } from '@kapda/catalog';
 import type {
   Category,
-  CouponRule,
-  Currency,
-  FromPrice,
+  CategoryView,
   MarketCode,
-  MediaItem,
   Page,
   Product,
+  ProductDetailView,
   ProductSort,
-  SizeChart,
+  ProductSummaryView,
 } from '@kapda/catalog';
 
 import { CATALOGUE_REPOSITORY } from './catalogue.repository';
@@ -18,47 +16,12 @@ import type { CatalogueRepository } from './catalogue.repository';
 import type { MarketRecord } from '../market/market.types';
 import type { ListProductsQuery } from './dto/list-products.query';
 
-export interface CategoryView {
-  id: string;
-  slug: string;
-  name: string;
-  image: string;
-  position: number;
-}
-
-export interface ProductSummaryView {
-  id: string;
-  slug: string;
-  title: string;
-  categorySlug: string;
-  rating: number;
-  ratingCount: number;
-  image: MediaItem;
-  price: FromPrice;
-}
-
-export interface VariantView {
-  id: string;
-  sku: string;
-  size: string;
-  colour: string;
-  price: { amount: number; mrp: number; currency: Currency; discountPercent: number };
-}
-
-export interface ProductDetailView extends Omit<ProductSummaryView, 'image'> {
-  description: string;
-  category: { slug: string; name: string };
-  attributes: Record<string, string>;
-  trueToSizePct: number;
-  media: MediaItem[];
-  variants: VariantView[];
-  sizeChart: SizeChart | null;
-  delivery: { minDays: number; maxDays: number };
-  codAvailable: boolean;
-  freeDelivery: boolean;
-  returnWindowDays: number;
-  coupon: CouponRule | null;
-}
+export type {
+  CategoryView,
+  ProductDetailView,
+  ProductSummaryView,
+  VariantView,
+} from '@kapda/catalog';
 
 @Injectable()
 export class CatalogueService {
@@ -73,6 +36,7 @@ export class CatalogueService {
     market: MarketRecord,
     query: ListProductsQuery,
   ): Promise<Page<ProductSummaryView>> {
+    if (query.ids.length > 0) return this.listByIds(market, query.ids);
     const page = await this.repo.queryProducts({
       market: market.code,
       categorySlug: query.category,
@@ -82,6 +46,17 @@ export class CatalogueService {
       pageSize: query.pageSize,
     });
     return { ...page, items: page.items.map((p) => toSummary(p, market.code)) };
+  }
+
+  /** Cards for explicit ids (wishlist, recently viewed), in the asked order, only those sold here. */
+  private async listByIds(market: MarketRecord, ids: string[]): Promise<Page<ProductSummaryView>> {
+    const found = await this.repo.findProducts(ids);
+    const byId = new Map(found.map((p) => [p.id, p]));
+    const items = ids
+      .map((id) => byId.get(id))
+      .filter((p): p is Product => p !== undefined && p.markets[market.code].active)
+      .map((p) => toSummary(p, market.code));
+    return { items, total: items.length, page: 1, pageSize: Math.max(1, ids.length) };
   }
 
   /** A listing card for a product in a market. */

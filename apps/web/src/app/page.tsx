@@ -1,19 +1,27 @@
 import { t } from '@kapda/catalog';
-import Image from 'next/image';
 import Link from 'next/link';
+import { connection } from 'next/server';
+import { Suspense } from 'react';
 
 import { BagLink } from '@/components/BagLink';
+import { CategoryRings, CategoryRingsSkeleton } from '@/components/CategoryRings';
 import { DeliverTo } from '@/components/DeliverTo';
+import { GridSkeleton } from '@/components/GridSkeleton';
 import { HeartIcon } from '@/components/icons';
 import { ProductGrid } from '@/components/ProductGrid';
 import { SearchForm } from '@/components/SearchForm';
 import { TrustChips } from '@/components/TrustChips';
-import { listBanners, listCategories, listProducts } from '@/lib/catalogue';
+import { listBanners } from '@/lib/banners';
+import { listProducts } from '@/lib/catalogue';
+
+async function Deals() {
+  await connection();
+  const deals = await listProducts({ sort: 'discount', pageSize: 8 });
+  return <ProductGrid products={deals.items} />;
+}
 
 export default function HomePage() {
-  const categories = listCategories();
   const [banner] = listBanners();
-  const deals = listProducts({ sort: 'discount', pageSize: 8 });
 
   return (
     <main className="flex flex-col gap-5 pb-4">
@@ -40,20 +48,9 @@ export default function HomePage() {
         <SearchForm />
       </div>
 
-      <section aria-label={t('nav.categories')}>
-        <ul className="no-scrollbar flex gap-4 overflow-x-auto px-4">
-          {categories.map((c) => (
-            <li key={c.id} className="shrink-0">
-              <Link href={`/c/${c.slug}`} className="flex w-16 flex-col items-center gap-1.5">
-                <span className="relative block size-16 overflow-hidden rounded-full border-2 border-coral">
-                  <Image src={c.image} alt="" fill sizes="64px" className="object-cover" />
-                </span>
-                <span className="text-xs font-semibold text-ink">{c.name}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <Suspense fallback={<CategoryRingsSkeleton />}>
+        <CategoryRings />
+      </Suspense>
 
       {banner && (
         <section className="px-4">
@@ -81,7 +78,9 @@ export default function HomePage() {
             {t('home.seeAll')}
           </Link>
         </div>
-        <ProductGrid products={deals.items} />
+        <Suspense fallback={<GridSkeleton count={4} />}>
+          <Deals />
+        </Suspense>
       </section>
     </main>
   );

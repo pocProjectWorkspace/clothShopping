@@ -7,11 +7,16 @@ import { PageHeader } from '@/components/PageHeader';
 import { ProductGrid } from '@/components/ProductGrid';
 import { RecentSearches } from '@/components/RecentSearches';
 import { SearchForm } from '@/components/SearchForm';
-import { listProducts } from '@/lib/catalogue';
+import { listProducts, searchProducts } from '@/lib/catalogue';
 
 export const metadata: Metadata = { title: t('search.title') };
 
 type SearchParams = Promise<{ q?: string | string[] }>;
+
+async function Popular() {
+  const page = await listProducts({ sort: 'popular', pageSize: 4 });
+  return <ProductGrid products={page.items} />;
+}
 
 async function Results({ searchParams }: { searchParams: SearchParams }) {
   const raw = (await searchParams).q;
@@ -25,12 +30,12 @@ async function Results({ searchParams }: { searchParams: SearchParams }) {
         <RecentSearches />
         <section className="px-4 pt-6">
           <h2 className="mb-3 text-sm font-bold text-muted">{t('search.suggestions')}</h2>
-          <ProductGrid products={listProducts({ sort: 'popular', pageSize: 4 }).items} />
+          <Popular />
         </section>
       </>
     );
   }
-  const page = listProducts({ q, pageSize: 48 });
+  const page = await searchProducts(q, { pageSize: 48 });
   return (
     <>
       <div className="px-4 pt-2">

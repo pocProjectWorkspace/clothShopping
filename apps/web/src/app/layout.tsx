@@ -1,6 +1,7 @@
 import { t } from '@kapda/catalog';
 import type { Metadata, Viewport } from 'next';
 import { Plus_Jakarta_Sans } from 'next/font/google';
+import { Suspense } from 'react';
 import type { ReactNode } from 'react';
 
 import { BottomNav } from '@/components/BottomNav';
@@ -31,7 +32,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body className="bg-cream text-ink antialiased">
         <TopBar />
         <div className="mx-auto min-h-dvh max-w-md pb-24 md:max-w-5xl md:pb-8">{children}</div>
-        <BottomNav />
+        {/* Reads the pathname, which is unknown while a dynamic route's shell is prerendered. */}
+        <Suspense fallback={null}>
+          <BottomNav />
+        </Suspense>
       </body>
     </html>
   );

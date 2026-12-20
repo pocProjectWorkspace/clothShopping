@@ -1,22 +1,9 @@
-import { demoProducts } from '@kapda/catalog';
-import type { MarketCode, MediaItem } from '@kapda/catalog';
-
 export const MAX_QUANTITY = 10;
 
+/** What the device remembers: variant ids and quantities. Prices come from POST /cart/price. */
 export interface BagItem {
   variantId: string;
   quantity: number;
-}
-
-export interface ResolvedLine extends BagItem {
-  productId: string;
-  productSlug: string;
-  title: string;
-  size: string;
-  colour: string;
-  unitPrice: number;
-  unitMrp: number;
-  image: MediaItem;
 }
 
 function clamp(quantity: number): number {
@@ -43,32 +30,12 @@ export function removeItem(items: readonly BagItem[], variantId: string): BagIte
   return items.filter((i) => i.variantId !== variantId);
 }
 
-export function toggleWishlist(ids: readonly string[], productId: string): string[] {
-  return ids.includes(productId) ? ids.filter((id) => id !== productId) : [productId, ...ids];
+/** Drops the lines the server reported as unavailable (sold out, switched off or unknown). */
+export function removeItems(items: readonly BagItem[], variantIds: readonly string[]): BagItem[] {
+  const gone = new Set(variantIds);
+  return items.filter((i) => !gone.has(i.variantId));
 }
 
-/**
- * Resolves bag items against the catalogue for display and pricing.
- * Phase 0 reads demo data; T2.9 swaps this for POST /v1/cart/price.
- */
-export function bagLines(items: readonly BagItem[], market: MarketCode): ResolvedLine[] {
-  const lines: ResolvedLine[] = [];
-  for (const item of items) {
-    for (const product of demoProducts) {
-      const variant = product.variants.find((v) => v.id === item.variantId);
-      if (!variant || !product.markets[market].active || !product.media[0]) continue;
-      lines.push({
-        ...item,
-        productId: product.id,
-        productSlug: product.slug,
-        title: product.title,
-        size: variant.size,
-        colour: variant.colour,
-        unitPrice: variant.prices[market].amount,
-        unitMrp: variant.prices[market].mrp,
-        image: product.media[0],
-      });
-    }
-  }
-  return lines;
+export function toggleWishlist(ids: readonly string[], productId: string): string[] {
+  return ids.includes(productId) ? ids.filter((id) => id !== productId) : [productId, ...ids];
 }

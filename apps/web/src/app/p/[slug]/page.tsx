@@ -1,4 +1,4 @@
-import { discountPercent, formatMoney, fromPrice, t } from '@kapda/catalog';
+import { formatMoney, t } from '@kapda/catalog';
 import type { Metadata } from 'next';
 import Image from 'next/image';
 import { notFound } from 'next/navigation';
@@ -11,36 +11,29 @@ import { ProductActions } from '@/components/product/ProductActions';
 import { SizeChart } from '@/components/product/SizeChart';
 import { CashIcon, ReturnIcon, StarIcon, TagIcon, TruckIcon } from '@/components/icons';
 import { WishlistButton } from '@/components/WishlistButton';
-import { defaultCoupon, getCategory, getProduct, listProducts } from '@/lib/catalogue';
-import { market, marketCode } from '@/lib/market';
+import { getProduct } from '@/lib/catalogue';
 
 type Params = Promise<{ slug: string }>;
 
-export function generateStaticParams() {
-  return listProducts({ pageSize: 100 }).items.map((p) => ({ slug: p.slug }));
-}
-
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
-  const product = getProduct((await params).slug);
+  const product = await getProduct((await params).slug);
   return { title: product?.title ?? t('product.notFound'), description: product?.description };
 }
 
+/** Renders the API's product detail: prices, delivery, COD and returns are all decided server-side. */
 async function ProductView({ params }: { params: Params }) {
   const { slug } = await params;
-  const product = getProduct(slug);
+  const product = await getProduct(slug);
   if (!product) notFound();
-  const price = fromPrice(product, marketCode);
   const image = product.media[0];
-  if (!price || !image) notFound();
-  const category = getCategory(product.categorySlug);
-  const coupon = defaultCoupon();
-  const flags = product.markets[marketCode];
+  if (!image) notFound();
+  const { currency } = product.price;
   const variants = product.variants.map((v) => ({
     id: v.id,
     size: v.size,
-    amount: v.prices[marketCode].amount,
-    mrp: v.prices[marketCode].mrp,
-    discountPercent: discountPercent(v.prices[marketCode].amount, v.prices[marketCode].mrp),
+    amount: v.price.amount,
+    mrp: v.price.mrp,
+    discountPercent: v.price.discountPercent,
   }));
 
   return (
@@ -78,27 +71,23 @@ async function ProductView({ params }: { params: Params }) {
               <StarIcon size={11} />
             </span>
             {t('product.ratings', { count: product.ratingCount.toLocaleString('en') })}
-            {category && (
-              <>
-                <span aria-hidden>·</span>
-                <span>{category.name}</span>
-              </>
-            )}
+            <span aria-hidden>·</span>
+            <span>{product.category.name}</span>
           </p>
         </div>
 
-        <Price {...price} size="lg" />
+        <Price {...product.price} size="lg" />
 
-        {coupon && (
+        {product.coupon && (
           <p className="flex items-start gap-2 rounded-card border border-coral/30 bg-coral-soft p-3 text-sm font-semibold text-coral">
             <TagIcon size={18} className="mt-0.5 shrink-0" />
             <span>
               {t('product.couponHint', {
-                code: coupon.code,
-                amount: formatMoney(coupon.value, market.currency),
-                minOrder: formatMoney(coupon.minOrder, market.currency),
+                code: product.coupon.code,
+                amount: formatMoney(product.coupon.value, currency),
+                minOrder: formatMoney(product.coupon.minOrder, currency),
               })}
-              {flags.freeDelivery && <> · {t('product.freeDelivery')}</>}
+              {product.freeDelivery && <> · {t('product.freeDelivery')}</>}
             </span>
           </p>
         )}
@@ -108,18 +97,18 @@ async function ProductView({ params }: { params: Params }) {
           title={product.title}
           variants={variants}
           trueToSizePct={product.trueToSizePct}
-          sizeChart={category?.sizeChart ? <SizeChart chart={category.sizeChart} /> : null}
+          sizeChart={product.sizeChart ? <SizeChart chart={product.sizeChart} /> : null}
         />
 
         <ul className="flex flex-col gap-2 rounded-card border border-line bg-white p-3 text-sm font-medium text-ink">
           <li className="flex items-center gap-2">
             <TruckIcon size={18} className="text-success" />
             {t('product.deliveryIn', {
-              min: market.deliveryDays.min,
-              max: market.deliveryDays.max,
+              min: product.delivery.minDays,
+              max: product.delivery.maxDays,
             })}
           </li>
-          {flags.codAvailable && market.codAvailable && (
+          {product.codAvailable && (
             <li className="flex items-center gap-2">
               <CashIcon size={18} className="text-success" />
               {t('product.codAvailable')}
@@ -127,7 +116,7 @@ async function ProductView({ params }: { params: Params }) {
           )}
           <li className="flex items-center gap-2">
             <ReturnIcon size={18} className="text-success" />
-            {t('product.returns', { days: market.returnWindowDays })}
+            {t('product.returns', { days: product.returnWindowDays })}
           </li>
         </ul>
 

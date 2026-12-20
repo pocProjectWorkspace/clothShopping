@@ -1,37 +1,21 @@
 import { Inject, Injectable, UnprocessableEntityException } from '@nestjs/common';
 import { demoCoupons, lineTotal, priceBag } from '@kapda/catalog';
-import type { BagLine, BagTotals, CouponRule, MarketCode, MediaItem } from '@kapda/catalog';
+import type {
+  BagLine,
+  BagTotals,
+  CouponOutcome,
+  CouponRule,
+  MarketCode,
+  PricedCart,
+  PricedLine,
+} from '@kapda/catalog';
 
 import { CATALOGUE_REPOSITORY } from '../catalogue/catalogue.repository';
 import type { CatalogueRepository } from '../catalogue/catalogue.repository';
 import type { MarketRecord } from '../market/market.types';
 import type { PriceCartBody } from './dto/price-cart.body';
 
-export interface PricedLine {
-  variantId: string;
-  productId: string;
-  productSlug: string;
-  title: string;
-  size: string;
-  colour: string;
-  quantity: number;
-  unitPrice: number;
-  unitMrp: number;
-  lineTotal: number;
-  image: MediaItem;
-}
-
-export type CouponOutcome =
-  | { code: string; applied: true; discount: number }
-  | { code: string; applied: false; reason: 'unknown' }
-  | { code: string; applied: false; reason: 'below_min_order'; minOrder: number };
-
-export interface PricedCart {
-  market: MarketCode;
-  totals: BagTotals;
-  lines: PricedLine[];
-  coupon: CouponOutcome | null;
-}
+export type { CouponOutcome, PricedCart, PricedLine } from '@kapda/catalog';
 
 @Injectable()
 export class CartService {

@@ -80,6 +80,29 @@ describe('catalogue', () => {
     });
   });
 
+  describe('GET /v1/products?ids=', () => {
+    it('returns the asked products in the asked order, skipping unknown ones', async () => {
+      const a = demoUuid('prod-03');
+      const b = demoUuid('prod-01');
+      const res = await api()
+        .get(`/v1/products?ids=${a},${b},00000000-0000-4000-8000-000000000000`)
+        .expect(200);
+      expect(res.body.items.map((p: { id: string }) => p.id)).toEqual([a, b]);
+      expect(res.body.total).toBe(2);
+      expect(res.body.items[0].price.currency).toBe('INR');
+    });
+
+    it('leaves out products switched off in the request market and rejects bad ids', async () => {
+      const pink = demoUuid('prod-09');
+      const res = await api()
+        .get(`/v1/products?ids=${pink},${demoUuid('prod-01')}`)
+        .set('X-Market', 'AE')
+        .expect(200);
+      expect(res.body.items.map((p: { id: string }) => p.id)).toEqual([demoUuid('prod-01')]);
+      await api().get('/v1/products?ids=not-a-uuid').expect(400);
+    });
+  });
+
   describe('GET /v1/products/:slug', () => {
     it('returns the full product with variants priced in the market', async () => {
       const res = await api().get('/v1/products/mustard-embroidered-cotton-kurta-set').expect(200);

@@ -2,7 +2,7 @@ import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 
 import { CatalogueService } from '../catalogue/catalogue.service';
-import type { ProductSummaryView } from '../catalogue/catalogue.service';
+import type { ProductSummaryView } from '@kapda/catalog';
 import { PostgresCatalogueRepository } from '../catalogue/postgres-catalogue.repository';
 import { DRIZZLE } from '../db/db.module';
 import type { Db } from '../db/db.module';

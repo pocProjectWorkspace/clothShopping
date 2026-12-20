@@ -78,8 +78,52 @@ jobs:
       - run: pnpm --filter api test:e2e
 
   web-smoke:
-    name: Web smoke (Playwright)
+    name: Web smoke (Playwright against the API)
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: kapda
+          POSTGRES_PASSWORD: kapda
+          POSTGRES_DB: kapda
+        ports: ['5433:5432']
+        options: >-
+          --health-cmd "pg_isready -U kapda -d kapda"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6380:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      opensearch:
+        image: opensearchproject/opensearch:2
+        env:
+          discovery.type: single-node
+          DISABLE_SECURITY_PLUGIN: 'true'
+          DISABLE_INSTALL_DEMO_CONFIG: 'true'
+          OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m
+        ports: ['9200:9200']
+        options: >-
+          --health-cmd "curl -sf http://localhost:9200/_cluster/health || exit 1"
+          --health-interval 10s --health-timeout 5s --health-retries 20
+    env:
+      # The API Playwright starts (apps/web/playwright.config.ts) reads these.
+      NODE_ENV: test
+      PORT: '4000'
+      DATABASE_URL: postgres://kapda:kapda@localhost:5433/kapda
+      REDIS_URL: redis://localhost:6380/0
+      OPENSEARCH_URL: http://localhost:9200
+      CORS_ORIGINS: http://localhost:3100
+      OTP_SECRET: ci-otp-secret-not-for-production
+      JWT_SECRET: ci-jwt-secret-not-for-production-00000
+      JWT_REFRESH_SECRET: ci-refresh-secret-not-for-production-0
+      TOTP_SECRET_KEY: ci-totp-key-not-for-production-0000000
+      SMS_MODE: fake
+      MEDIA_STORAGE: local
+      API_URL: http://localhost:4000
+      NEXT_PUBLIC_API_URL: http://localhost:4000
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -89,6 +133,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @kapda/catalog build
+      - run: pnpm --filter api db:migrate
+      - run: pnpm --filter api db:seed
+      - run: pnpm --filter api search:reindex
       - run: pnpm --filter web build
       - run: pnpm --filter web exec playwright install --with-deps chromium
       - run: pnpm --filter web test:e2e

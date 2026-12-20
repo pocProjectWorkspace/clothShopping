@@ -1,50 +1,50 @@
 'use client';
 
-import { discountPercent, formatMoney, priceBag, t } from '@kapda/catalog';
+import { discountPercent, formatMoney, t } from '@kapda/catalog';
 import Image from 'next/image';
 import Link from 'next/link';
 
 import { EmptyState } from '@/components/EmptyState';
 import { BagIcon, MinusIcon, PlusIcon } from '@/components/icons';
 import { PageHeader } from '@/components/PageHeader';
-import { findCoupon } from '@/lib/catalogue';
+import { usePricedCart } from '@/lib/cart';
 import { useHydrated } from '@/lib/hydration';
-import { market, marketCode } from '@/lib/market';
+import { market } from '@/lib/market';
 import { useBagStore } from '@/store/bag';
-import { bagLines, MAX_QUANTITY } from '@/store/bag.logic';
+import { MAX_QUANTITY } from '@/store/bag.logic';
 
 import { CouponBox } from './CouponBox';
 
 const money = (amount: number) => formatMoney(amount, market.currency);
 
+function Skeleton() {
+  return (
+    <div className="px-4">
+      <div className="h-40 animate-pulse rounded-card bg-line" />
+    </div>
+  );
+}
+
+/** The bag. Items live on the device; every price, discount, fee and total comes from the API. */
 export function BagView() {
   const hydrated = useHydrated();
   const items = useBagStore((s) => s.items);
   const couponCode = useBagStore((s) => s.couponCode);
   const setQuantity = useBagStore((s) => s.setQuantity);
   const remove = useBagStore((s) => s.remove);
+  const removeMany = useBagStore((s) => s.removeMany);
+  const state = usePricedCart(items, couponCode, hydrated, removeMany);
 
-  if (!hydrated) {
+  if (!hydrated || (items.length > 0 && state.status === 'loading' && !state.cart)) {
     return (
       <>
         <PageHeader title={t('bag.title')} backHref="/" />
-        <div className="px-4">
-          <div className="h-40 animate-pulse rounded-card bg-line" />
-        </div>
+        <Skeleton />
       </>
     );
   }
 
-  const lines = bagLines(items, marketCode);
-  const rule = couponCode ? findCoupon(couponCode) : null;
-  const totals = priceBag({
-    lines: lines.map((l) => ({ unitPrice: l.unitPrice, unitMrp: l.unitMrp, quantity: l.quantity })),
-    market,
-    coupon: rule ?? undefined,
-  });
-  const count = totals.itemCount;
-
-  if (lines.length === 0) {
+  if (items.length === 0) {
     return (
       <>
         <PageHeader title={t('bag.title')} backHref="/" />
@@ -58,11 +58,27 @@ export function BagView() {
     );
   }
 
+  if (state.status === 'error' || state.status === 'idle') {
+    return (
+      <>
+        <PageHeader title={t('bag.title')} backHref="/" />
+        <EmptyState title={t('error.title')} hint={t('error.retry')} />
+      </>
+    );
+  }
+
+  const cart = state.cart!;
+  const busy = state.status === 'loading';
+  const { totals, lines } = cart;
+  const count = totals.itemCount;
   const toFreeDelivery = market.freeDeliveryThreshold - (totals.subtotal - totals.couponDiscount);
   const steps = [t('bag.step.bag'), t('bag.step.address'), t('bag.step.payment')];
 
   return (
-    <div className="pb-24 md:grid md:grid-cols-[1fr_360px] md:gap-6 md:px-4 md:pb-8">
+    <div
+      className="pb-24 md:grid md:grid-cols-[1fr_360px] md:gap-6 md:px-4 md:pb-8"
+      aria-busy={busy}
+    >
       <div>
         <PageHeader
           title={t('bag.title')}
@@ -164,7 +180,12 @@ export function BagView() {
         </ul>
 
         <section className="px-4 pt-4">
-          <CouponBox rule={rule} totals={totals} />
+          <CouponBox
+            outcome={cart.coupon}
+            currency={totals.currency}
+            subtotal={totals.subtotal}
+            busy={busy}
+          />
           {toFreeDelivery > 0 && totals.deliveryFee > 0 && (
             <p className="mt-2 text-xs font-semibold text-success">
               {t('bag.freeDeliveryUnlock', { amount: money(toFreeDelivery) })}
@@ -183,9 +204,9 @@ export function BagView() {
               value={`-${money(totals.productDiscount)}`}
               tone="success"
             />
-            {totals.couponApplied && rule && (
+            {cart.coupon?.applied && (
               <Row
-                label={t('bag.coupon', { code: rule.code })}
+                label={t('bag.coupon', { code: cart.coupon.code })}
                 value={`-${money(totals.couponDiscount)}`}
                 tone="success"
               />
