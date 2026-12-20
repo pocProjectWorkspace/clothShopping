@@ -15,7 +15,8 @@ test('product page prices in INR and adds to the bag', async ({ page }) => {
   await expect(page.getByText('₹349', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('65% off').first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Share' })).toBeVisible();
-  await expect(page.getByText('Share & earn')).toHaveCount(0);
+  // The marketplace-era button with a referral amount must not come back (T1.1).
+  await expect(page.getByRole('button', { name: /&\s*earn/i })).toHaveCount(0);
 
   await page.getByRole('radio', { name: 'M', exact: true }).check();
   await page.getByRole('button', { name: 'Add to bag' }).click();
