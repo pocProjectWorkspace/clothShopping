@@ -1,16 +1,30 @@
 import { Module } from '@nestjs/common';
 import type { MiddlewareConsumer, NestModule } from '@nestjs/common';
+import { APP_FILTER } from '@nestjs/core';
 
 import { CartModule } from './cart/cart.module';
 import { CatalogueModule } from './catalogue/catalogue.module';
+import { HttpExceptionFilter } from './common/http-exception.filter';
 import { ConfigModule } from './config/config.module';
 import { DbModule } from './db/db.module';
 import { HealthModule } from './health/health.module';
+import { LoggingModule } from './logging/logging.module';
 import { MarketMiddleware } from './market/market.middleware';
 import { MarketModule } from './market/market.module';
+import { RedisModule } from './redis/redis.module';
 
 @Module({
-  imports: [ConfigModule, DbModule, MarketModule, HealthModule, CatalogueModule, CartModule],
+  imports: [
+    ConfigModule,
+    LoggingModule,
+    DbModule,
+    RedisModule,
+    MarketModule,
+    HealthModule,
+    CatalogueModule,
+    CartModule,
+  ],
+  providers: [{ provide: APP_FILTER, useClass: HttpExceptionFilter }],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {

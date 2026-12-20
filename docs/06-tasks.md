@@ -36,7 +36,7 @@ No code exists yet; the docs describe the monorepo the later phases assume. Phas
   - Acceptance: e2e tests show that `/v1/products` with `X-Market: AE` returns AED prices and that an unknown market returns 400.
 - [x] **T1.6 Money and tax helpers.** Generalise `packages/catalog` pricing to `{ amount, currency }` in minor units, with `formatMoney(amount, currency)`, GST and VAT-inclusive tax calculation, and rounding rules.
   - Acceptance: tests cover INR (₹1,299) and AED (AED 129.00) formatting in English, 5% VAT extraction from inclusive prices, and GST at 5% and 12%.
-- [ ] **T1.7 Errors, logging and health.** A global exception filter with a consistent error shape, a request id, structured JSON logs with PII redaction, and `/health` checking DB and Redis.
+- [x] **T1.7 Errors, logging and health.** A global exception filter with a consistent error shape, a request id, structured JSON logs with PII redaction, and `/health` checking DB and Redis.
   - Acceptance: a test shows a phone number in a request body never appears in logs.
 - [ ] **T1.8 CI.** Extend `.github/workflows/ci.yml` with Postgres and Redis services, migrations, e2e tests and a Playwright smoke test of the web home page.
   - Acceptance: CI is green on a pull request.
