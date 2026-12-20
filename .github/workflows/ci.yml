@@ -26,7 +26,7 @@ jobs:
       - run: pnpm build
 
   api-e2e:
-    name: API e2e (Postgres + Redis)
+    name: API e2e (Postgres + Redis + OpenSearch)
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -45,11 +45,23 @@ jobs:
         options: >-
           --health-cmd "redis-cli ping"
           --health-interval 5s --health-timeout 5s --health-retries 10
+      opensearch:
+        image: opensearchproject/opensearch:2
+        env:
+          discovery.type: single-node
+          DISABLE_SECURITY_PLUGIN: 'true'
+          DISABLE_INSTALL_DEMO_CONFIG: 'true'
+          OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m
+        ports: ['9200:9200']
+        options: >-
+          --health-cmd "curl -sf http://localhost:9200/_cluster/health || exit 1"
+          --health-interval 10s --health-timeout 5s --health-retries 20
     env:
       NODE_ENV: test
       DATABASE_URL: postgres://kapda:kapda@localhost:5433/kapda_test
       DATABASE_URL_TEST: postgres://kapda:kapda@localhost:5433/kapda_test
       REDIS_URL: redis://localhost:6380/1
+      OPENSEARCH_URL: http://localhost:9200
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

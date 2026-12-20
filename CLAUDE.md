@@ -48,6 +48,7 @@ pnpm dev:api            # http://localhost:4000/v1/products
 pnpm dev:mobile         # Expo dev server, once T7.1 lands
 pnpm test               # unit tests for every package
 pnpm --filter api test:e2e
+pnpm --filter api search:reindex   # rebuild the OpenSearch product indexes after db:seed
 pnpm lint
 pnpm build
 ```

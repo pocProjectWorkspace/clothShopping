@@ -1,0 +1,53 @@
+import type { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+
+import { base32Decode, totp } from '../src/auth/totp';
+import { FakeSmsProvider } from '../src/sms/fake-sms.provider';
+import { UsersRepository } from '../src/users/users.repository';
+
+let ipCounter = 0;
+/** A new client IP for every call, so per-IP OTP rate limits never trip inside one suite. */
+export const freshIp = (block = 7) =>
+  `10.${block}.${Math.floor(ipCounter / 250)}.${(ipCounter++ % 250) + 1}`;
+
+export const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
+
+export async function signIn(app: INestApplication, phone: string) {
+  const api = request(app.getHttpServer());
+  const sms = app.get(FakeSmsProvider);
+  await api.post('/v1/auth/otp').set('X-Forwarded-For', freshIp()).send({ phone }).expect(200);
+  const code = [...sms.sent]
+    .reverse()
+    .find((m) => m.to === phone)!
+    .body.match(/\b(\d{6})\b/)![1];
+  const res = await api
+    .post('/v1/auth/verify')
+    .set('X-Forwarded-For', freshIp())
+    .send({ phone, code, client: 'mobile' })
+    .expect(200);
+  return res.body as { accessToken: string; user: { id: string } };
+}
+
+/** Signs in, grants a staff role, enrols TOTP and steps up; returns the Authorization header. */
+export async function staffSession(
+  app: INestApplication,
+  phone: string,
+  role: 'catalogue' | 'admin' | 'support' | 'warehouse',
+) {
+  const api = request(app.getHttpServer());
+  const session = await signIn(app, phone);
+  await app.get(UsersRepository).grantRole(session.user.id, role);
+  const enrol = await api.post('/v1/auth/totp/enrol').set(bearer(session.accessToken)).expect(200);
+  const secret = base32Decode(enrol.body.secret);
+  await api
+    .post('/v1/auth/totp/confirm')
+    .set(bearer(session.accessToken))
+    .send({ code: totp(secret) })
+    .expect(204);
+  const up = await api
+    .post('/v1/auth/totp/verify')
+    .set(bearer(session.accessToken))
+    .send({ code: totp(secret) })
+    .expect(200);
+  return bearer(up.body.accessToken as string);
+}

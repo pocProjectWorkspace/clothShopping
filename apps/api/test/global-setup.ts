@@ -1,3 +1,4 @@
+import { Client } from '@opensearch-project/opensearch';
 import { Redis } from 'ioredis';
 
 import { createDb } from '../src/db/db.module';
@@ -21,5 +22,12 @@ export default async function setup(): Promise<void> {
     await redis.flushdb();
   } finally {
     redis.disconnect();
+  }
+  // Search indexes from a previous run go too; suites that need them rebuild them.
+  const search = new Client({ node: process.env['OPENSEARCH_URL'] ?? 'http://localhost:9200' });
+  try {
+    await search.indices.delete({ index: 'kapda_test_*' }, { ignore: [404] });
+  } finally {
+    await search.close();
   }
 }

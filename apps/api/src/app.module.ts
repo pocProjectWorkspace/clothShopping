@@ -13,7 +13,9 @@ import { DbModule } from './db/db.module';
 import { HealthModule } from './health/health.module';
 import { LoggingModule } from './logging/logging.module';
 import { MarketMiddleware } from './market/market.middleware';
+import { CatalogueEventsModule } from './catalogue/catalogue.events';
 import { MediaModule } from './media/media.module';
+import { SearchModule } from './search/search.module';
 import { MeModule } from './me/me.module';
 import { MarketModule } from './market/market.module';
 import { RedisModule } from './redis/redis.module';
@@ -29,7 +31,9 @@ import { UsersModule } from './users/users.module';
     MarketModule,
     UsersModule,
     AuthModule,
+    CatalogueEventsModule,
     MediaModule,
+    SearchModule,
     MeModule,
     AdminModule,
     HealthModule,

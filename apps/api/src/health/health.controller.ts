@@ -11,7 +11,7 @@ export class HealthController {
   @Get()
   async check(@Res({ passthrough: true }) res: Response): Promise<HealthReport> {
     const report = await this.health.check();
-    if (report.status !== 'ok') res.status(503);
+    if (report.status === 'fail') res.status(503);
     return report;
   }
 }

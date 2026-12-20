@@ -3,6 +3,7 @@ import type { MediaItem, MediaSource } from '@kapda/catalog';
 import { and, eq, sql } from 'drizzle-orm';
 import sharp from 'sharp';
 
+import { CatalogueEvents } from '../catalogue/catalogue.events';
 import { DRIZZLE } from '../db/db.module';
 import type { Db } from '../db/db.module';
 import { productMedia, products } from '../db/schema';
@@ -40,6 +41,7 @@ export class MediaService {
   constructor(
     @Inject(DRIZZLE) private readonly db: Db,
     @Inject(MEDIA_STORAGE) private readonly storage: MediaStorage,
+    private readonly events: CatalogueEvents,
   ) {}
 
   async presignUpload(input: {
@@ -107,6 +109,7 @@ export class MediaService {
         sources,
       })
       .returning();
+    await this.events.productChanged(productId);
     return {
       id: row!.id,
       position: row!.position,
@@ -122,6 +125,7 @@ export class MediaService {
       .where(and(eq(productMedia.id, mediaId), eq(productMedia.productId, productId)))
       .returning({ id: productMedia.id });
     if (deleted.length === 0) throw new NotFoundException('Media not found');
+    await this.events.productChanged(productId);
   }
 
   /** Public URLs for a stored media row. Demo assets (site-relative keys) pass through untouched. */

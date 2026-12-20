@@ -13,6 +13,9 @@ describe('GET /v1/health', () => {
 
   it('reports ok when the database and Redis answer', async () => {
     const res = await request(app.getHttpServer()).get('/v1/health').expect(200);
-    expect(res.body).toEqual({ status: 'ok', checks: { db: 'ok', redis: 'ok' } });
+    expect(res.body).toEqual({
+      status: 'ok',
+      checks: { db: 'ok', redis: 'ok', search: 'ok' },
+    });
   });
 });

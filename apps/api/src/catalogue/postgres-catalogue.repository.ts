@@ -148,16 +148,29 @@ export class PostgresCatalogueRepository implements CatalogueRepository {
     return hits;
   }
 
-  /** Loads full products (markets, media, variants, prices) for a set of ids, live or not. */
-  async hydrate(ids: readonly string[]): Promise<Product[]> {
+  /** Ids of every live product, oldest first; the search indexer walks these in chunks. */
+  async listLiveProductIds(): Promise<string[]> {
+    const rows = await this.db
+      .select({ id: products.id })
+      .from(products)
+      .where(eq(products.status, 'live'))
+      .orderBy(asc(products.createdAt), asc(products.id));
+    return rows.map((r) => r.id);
+  }
+
+  /** Loads full products (markets, media, variants, prices) for a set of ids, live or not by default. */
+  async hydrate(ids: readonly string[], opts: { liveOnly?: boolean } = {}): Promise<Product[]> {
     if (ids.length === 0) return [];
     const list = [...ids];
+    const productWhere = opts.liveOnly
+      ? and(inArray(products.id, list), eq(products.status, 'live'))
+      : inArray(products.id, list);
     const [productRows, marketRows, mediaRows, variantRows, priceRows] = await Promise.all([
       this.db
         .select({ product: products, categorySlug: categories.slug })
         .from(products)
         .innerJoin(categories, eq(categories.id, products.categoryId))
-        .where(inArray(products.id, list)),
+        .where(productWhere),
       this.db.select().from(productMarkets).where(inArray(productMarkets.productId, list)),
       this.db
         .select()

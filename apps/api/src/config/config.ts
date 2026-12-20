@@ -40,7 +40,12 @@ const EnvSchema = z
     DATABASE_URL: url(['postgres', 'postgresql']),
     DATABASE_URL_TEST: url(['postgres', 'postgresql']).optional(),
     REDIS_URL: url(['redis', 'rediss']),
-    OPENSEARCH_URL: url(['http', 'https']).optional(),
+    OPENSEARCH_URL: url(['http', 'https']).default('http://localhost:9200'),
+    /** Index names start with this, so several environments can share one cluster. */
+    OPENSEARCH_INDEX_PREFIX: z
+      .string()
+      .regex(/^[a-z][a-z0-9_]{0,30}$/)
+      .default('kapda'),
     CORS_ORIGINS: csv('http://localhost:3000'),
     /** host=MARKET pairs. A request from a listed host (or its subdomains) is pinned to that market. */
     MARKET_HOSTS: csv('kapda.in=IN,kapda.ae=AE').transform((pairs, ctx) => {
@@ -131,7 +136,8 @@ export interface AppConfig {
   databaseUrl: string;
   databaseUrlTest: string | null;
   redisUrl: string;
-  opensearchUrl: string | null;
+  opensearchUrl: string;
+  search: { indexPrefix: string };
   corsOrigins: string[];
   marketHosts: Record<string, 'IN' | 'AE'>;
   trustProxy: number;
@@ -177,7 +183,8 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     databaseUrl: e.DATABASE_URL,
     databaseUrlTest: e.DATABASE_URL_TEST ?? null,
     redisUrl: e.REDIS_URL,
-    opensearchUrl: e.OPENSEARCH_URL ?? null,
+    opensearchUrl: e.OPENSEARCH_URL,
+    search: { indexPrefix: e.OPENSEARCH_INDEX_PREFIX },
     corsOrigins: e.CORS_ORIGINS,
     marketHosts: e.MARKET_HOSTS,
     trustProxy: e.TRUST_PROXY,

@@ -17,7 +17,9 @@ describe('secret box', () => {
     const key = 'k'.repeat(32);
     const box = sealSecret(Buffer.from('secret'), key);
     expect(() => openSecret(box, 'x'.repeat(32))).toThrow();
-    const broken = box.slice(0, -2) + (box.endsWith('A') ? 'B' : 'A') + box.slice(-1);
+    // Flip one character in the middle of the ciphertext, which always changes the decoded bytes.
+    const i = Math.floor(box.length / 2);
+    const broken = box.slice(0, i) + (box[i] === 'A' ? 'B' : 'A') + box.slice(i + 1);
     expect(() => openSecret(broken, key)).toThrow();
   });
 });
