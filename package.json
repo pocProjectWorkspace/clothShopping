@@ -8,7 +8,7 @@
   "scripts": {
     "dev:web": "pnpm --filter @kapda/catalog build && pnpm --filter web dev",
     "dev:api": "pnpm --filter @kapda/catalog build && pnpm --filter api dev",
-    "lint": "node scripts/check-no-marketplace.mjs && eslint . && prettier --check . && pnpm -r --if-present typecheck",
+    "lint": "node scripts/check-no-marketplace.mjs && eslint . && prettier --check . && pnpm --filter @kapda/catalog build && pnpm -r --if-present typecheck",
     "format": "prettier --write .",
     "test": "pnpm -r --if-present test",
     "build": "pnpm -r --if-present build",
