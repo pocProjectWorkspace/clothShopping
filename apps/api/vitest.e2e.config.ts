@@ -6,6 +6,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['test/**/*.e2e-spec.ts'],
+    globalSetup: ['./test/global-setup.ts'],
     testTimeout: 20000,
     // e2e runs against the throwaway database from docker-compose.yml unless CI overrides.
     env: {

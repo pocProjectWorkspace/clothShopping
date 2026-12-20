@@ -29,7 +29,7 @@ No code exists yet; the docs describe the monorepo the later phases assume. Phas
   - Acceptance: `docker compose up -d` and then `pnpm dev:api` start with no manual steps; the README documents it.
 - [x] **T1.3 Configuration module.** Typed config loaded from env with Zod (`apps/api/src/config`). The app fails to start on missing or invalid values.
   - Acceptance: a unit test shows start-up fails with a clear message when `DATABASE_URL` is missing.
-- [ ] **T1.4 Database and migrations.** Add Drizzle ORM and drizzle-kit, a `db` module, a migration runner, and the `markets` table seeded with `IN` and `AE`.
+- [x] **T1.4 Database and migrations.** Add Drizzle ORM and drizzle-kit, a `db` module, a migration runner, and the `markets` table seeded with `IN` and `AE`.
   - Acceptance: `pnpm --filter api db:migrate` creates the schema from zero; `db:seed` loads markets (T2.6 extends it with the demo catalogue once its tables exist); e2e tests run against a throwaway database.
 - [ ] **T1.5 Market resolution.** Middleware that sets the request market from the host (`kapda.in`, `kapda.ae`, localhost uses `X-Market`, default `IN`), and a `MarketContext` provider.
   - Covers: market rules (1.2).

@@ -1,0 +1,40 @@
+import type { TaxSlab } from '@kapda/catalog';
+import {
+  bigint,
+  boolean,
+  char,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+} from 'drizzle-orm/pg-core';
+
+export const taxKind = pgEnum('tax_kind', ['gst', 'vat']);
+
+/** One row per market. Every market-specific value is read from here, never from code branches. */
+export const markets = pgTable('markets', {
+  code: char('code', { length: 2 }).primaryKey(),
+  name: text('name').notNull(),
+  currency: char('currency', { length: 3 }).notNull(),
+  locale: text('locale').notNull(),
+  taxKind: taxKind('tax_kind').notNull(),
+  /** Ordered slabs, lowest ceiling first; see TaxSlab in @kapda/catalog. */
+  taxSlabs: jsonb('tax_slabs').$type<TaxSlab[]>().notNull(),
+  /** GSTIN (IN) or TRN (AE). Null until the client's registrations are confirmed. */
+  storeTaxId: text('store_tax_id'),
+  freeDeliveryThreshold: bigint('free_delivery_threshold', { mode: 'number' }).notNull(),
+  deliveryFee: bigint('delivery_fee', { mode: 'number' }).notNull(),
+  returnWindowDays: integer('return_window_days').notNull(),
+  codAvailable: boolean('cod_available').notNull().default(true),
+  deliveryDaysMin: integer('delivery_days_min').notNull(),
+  deliveryDaysMax: integer('delivery_days_max').notNull(),
+  defaultLocation: text('default_location').notNull(),
+  active: boolean('active').notNull().default(true),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type MarketRow = typeof markets.$inferSelect;
+export type NewMarketRow = typeof markets.$inferInsert;

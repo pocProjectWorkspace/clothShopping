@@ -36,6 +36,17 @@ pnpm dev:api                # http://localhost:4000/v1/products
 | Redis 7 | 6380 | none | OTP challenges, rate limits, hot carts, BullMQ |
 | OpenSearch 2 | 9200 | none (security plugin off locally) | One `products` index per market |
 
+### Database
+
+Schema lives in `apps/api/src/db/schema` (Drizzle ORM); SQL migrations in `apps/api/drizzle`.
+
+```bash
+pnpm --filter api db:migrate     # apply migrations to DATABASE_URL
+pnpm --filter api db:seed        # upsert markets (IN, AE)
+pnpm --filter api db:generate    # after editing the schema: write a new migration
+pnpm --filter api test:e2e       # migrates kapda_test from zero, seeds it, runs the API suite
+```
+
 OpenSearch needs about 1 GB of memory. If it fails to start on Linux, raise `vm.max_map_count` to 262144.
 
 ## Checks
