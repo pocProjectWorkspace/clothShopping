@@ -38,7 +38,7 @@ No code exists yet; the docs describe the monorepo the later phases assume. Phas
   - Acceptance: tests cover INR (₹1,299) and AED (AED 129.00) formatting in English, 5% VAT extraction from inclusive prices, and GST at 5% and 12%.
 - [x] **T1.7 Errors, logging and health.** A global exception filter with a consistent error shape, a request id, structured JSON logs with PII redaction, and `/health` checking DB and Redis.
   - Acceptance: a test shows a phone number in a request body never appears in logs.
-- [ ] **T1.8 CI.** Extend `.github/workflows/ci.yml` with Postgres and Redis services, migrations, e2e tests and a Playwright smoke test of the web home page.
+- [x] **T1.8 CI.** Extend `.github/workflows/ci.yml` with Postgres and Redis services, migrations, e2e tests and a Playwright smoke test of the web home page.
   - Acceptance: CI is green on a pull request.
 
 **Gate 1:** the API runs on Postgres locally and in CI, the market switch works, and no marketplace code is left.
