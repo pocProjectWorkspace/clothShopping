@@ -8,6 +8,7 @@ const valid = {
   OTP_SECRET: 'a-test-secret-with-16-chars',
   JWT_SECRET: 'j'.repeat(32),
   JWT_REFRESH_SECRET: 'r'.repeat(32),
+  TOTP_SECRET_KEY: 't'.repeat(32),
 };
 
 describe('loadConfig', () => {

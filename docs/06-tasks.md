@@ -49,7 +49,7 @@ No code exists yet; the docs describe the monorepo the later phases assume. Phas
 - [x] **T2.2 Phone OTP sign-in.** `POST /auth/otp` and `POST /auth/verify`, with OTP in Redis (5-minute TTL, hashed), 5 tries per hour per number and per IP, `SmsProvider` with MSG91 (IN), a UAE adapter and a fake adapter. Covers AUTH-1.
   - Acceptance: e2e tests cover success, wrong code, expiry, rate limit and a new-user sign-up.
 - [x] **T2.3 Tokens and sessions.** JWT access token (15 minutes) and a rotating refresh token (30 days, httpOnly, Secure, SameSite=Lax cookie on web); refresh reuse revokes the token family; `POST /auth/logout`. Covers AUTH-2.
-- [ ] **T2.4 Roles guard.** `@Roles()` decorator and guard; staff accounts need TOTP 2-step verification.
+- [x] **T2.4 Roles guard.** `@Roles()` decorator and guard; staff accounts need TOTP 2-step verification.
   - Acceptance: e2e tests show a shopper gets 403 on `/admin/*`.
 - [ ] **T2.5 Account API.** `GET /me`, address CRUD with market-specific validation (PIN for IN; emirate and area for AE), wishlist, `POST /me/data-export`, `DELETE /me` (anonymise orders, delete personal data). Covers privacy NFR.
 - [ ] **T2.6 Catalogue tables** (`categories`, `products`, `product_markets`, `product_media`, `variants`, `variant_prices`, `reviews`, `wishlist_items`) and a `CatalogueRepository` on Postgres replacing demo data. Covers CAT-1, CAT-2, CAT-3.

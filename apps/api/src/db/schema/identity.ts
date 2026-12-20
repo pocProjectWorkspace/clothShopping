@@ -73,6 +73,8 @@ export const refreshTokens = pgTable(
     device: text('device'),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    /** Set once the staff member passed 2-step verification in this session. */
+    stepUpAt: timestamp('step_up_at', { withTimezone: true }),
     ...timestamps,
   },
   (t) => [
@@ -127,6 +129,16 @@ export const consents = pgTable(
   },
   (t) => [index('consents_user_idx').on(t.userId)],
 );
+
+/** One TOTP secret per staff account, encrypted at rest; enabled once the first code is confirmed. */
+export const userTotp = pgTable('user_totp', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  secretEnc: text('secret_enc').notNull(),
+  enabledAt: timestamp('enabled_at', { withTimezone: true }),
+  ...timestamps,
+});
 
 export type UserRow = typeof users.$inferSelect;
 export type AddressRow = typeof addresses.$inferSelect;

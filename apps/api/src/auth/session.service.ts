@@ -11,6 +11,7 @@ import { uuidv7 } from '../db/uuid';
 import { UsersRepository } from '../users/users.repository';
 import type { User } from '../users/users.repository';
 import { ACCESS_TOKEN_TTL_SECONDS, signAccessToken } from './jwt';
+import type { Amr } from './jwt';
 import { REFRESH_TOKEN_TTL_SECONDS, hashRefreshToken, newRefreshToken } from './refresh-token';
 
 export type TokenClient = 'web' | 'mobile';
@@ -20,6 +21,7 @@ export interface TokenPair {
   expiresInSeconds: number;
   refreshToken: string;
   user: User;
+  client: TokenClient;
 }
 
 /**
@@ -62,7 +64,37 @@ export class SessionService {
       .update(refreshTokens)
       .set({ revokedAt: new Date() })
       .where(eq(refreshTokens.id, row.id));
-    return this.issue(user, market, row.client, row.familyId, row.device ?? undefined);
+    return this.issue(
+      user,
+      market,
+      row.client,
+      row.familyId,
+      row.device ?? undefined,
+      row.stepUpAt,
+    );
+  }
+
+  /** Marks the session as 2-step verified and issues tokens that carry it. */
+  async stepUp(user: User, market: MarketCode, familyId: string): Promise<TokenPair> {
+    const rows = await this.db
+      .select()
+      .from(refreshTokens)
+      .where(and(eq(refreshTokens.familyId, familyId), isNull(refreshTokens.revokedAt)))
+      .limit(1);
+    const current = rows[0];
+    if (!current || current.userId !== user.id) throw new UnauthorizedException('Session expired');
+    await this.db
+      .update(refreshTokens)
+      .set({ revokedAt: new Date() })
+      .where(eq(refreshTokens.id, current.id));
+    return this.issue(
+      user,
+      market,
+      current.client,
+      familyId,
+      current.device ?? undefined,
+      new Date(),
+    );
   }
 
   /** Ends the session the token belongs to. Unknown tokens are ignored so logout is idempotent. */
@@ -77,6 +109,7 @@ export class SessionService {
     client: TokenClient,
     familyId: string,
     device: string | undefined,
+    stepUpAt: Date | null = null,
   ): Promise<TokenPair> {
     const refreshToken = newRefreshToken();
     await this.db.insert(refreshTokens).values({
@@ -87,12 +120,14 @@ export class SessionService {
       client,
       device: device ?? null,
       expiresAt: new Date(Date.now() + REFRESH_TOKEN_TTL_SECONDS * 1000),
+      stepUpAt,
     });
+    const amr: Amr[] = stepUpAt ? ['otp', 'totp'] : ['otp'];
     const accessToken = await signAccessToken(
-      { userId: user.id, roles: user.roles, market },
+      { userId: user.id, roles: user.roles, market, amr, sid: familyId },
       this.config.jwt.secret,
     );
-    return { accessToken, expiresInSeconds: ACCESS_TOKEN_TTL_SECONDS, refreshToken, user };
+    return { accessToken, expiresInSeconds: ACCESS_TOKEN_TTL_SECONDS, refreshToken, user, client };
   }
 
   private async findByToken(presented: string) {

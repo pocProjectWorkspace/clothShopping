@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray, ne } from 'drizzle-orm';
 
 import { DRIZZLE } from '../db/db.module';
 import type { Db } from '../db/db.module';
@@ -44,6 +44,26 @@ export class UsersRepository {
     await this.db
       .delete(userRoles)
       .where(and(eq(userRoles.userId, userId), eq(userRoles.role, role)));
+  }
+
+  /** Every user holding at least one staff role, with all their roles. */
+  async listStaff(): Promise<User[]> {
+    const staffIds = await this.db
+      .selectDistinct({ userId: userRoles.userId })
+      .from(userRoles)
+      .where(ne(userRoles.role, 'shopper'));
+    const ids = staffIds.map((r) => r.userId);
+    if (ids.length === 0) return [];
+    const rows = await this.db
+      .select()
+      .from(users)
+      .where(inArray(users.id, ids))
+      .orderBy(users.createdAt);
+    const roles = await this.db.select().from(userRoles).where(inArray(userRoles.userId, ids));
+    return rows.map((row) => ({
+      ...row,
+      roles: roles.filter((r) => r.userId === row.id).map((r) => r.role),
+    }));
   }
 
   /** Removes the user and, through cascades, roles, tokens, addresses and consents. T2.5 anonymises orders first. */

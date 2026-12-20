@@ -18,6 +18,7 @@ export default defineConfig({
       OTP_SECRET: 'test-otp-secret-not-for-production',
       JWT_SECRET: 'test-jwt-secret-not-for-production-0000',
       JWT_REFRESH_SECRET: 'test-refresh-secret-not-for-production',
+      TOTP_SECRET_KEY: 'test-totp-key-not-for-production-00000',
       TRUST_PROXY: '1',
       SMS_MODE: 'fake',
     },

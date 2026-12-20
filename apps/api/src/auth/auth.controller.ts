@@ -90,6 +90,11 @@ export class AuthController {
     clearRefreshCookie(res, this.secure);
   }
 
+  /** Delivers tokens the way the session was opened (cookie for web, body for mobile). */
+  deliverFor(pair: TokenPair, res: Response) {
+    return this.deliver(pair, pair.client, res);
+  }
+
   private deliver(pair: TokenPair, client: 'web' | 'mobile', res: Response) {
     const base = {
       tokenType: 'Bearer' as const,
