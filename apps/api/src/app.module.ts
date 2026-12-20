@@ -12,6 +12,7 @@ import { LoggingModule } from './logging/logging.module';
 import { MarketMiddleware } from './market/market.middleware';
 import { MarketModule } from './market/market.module';
 import { RedisModule } from './redis/redis.module';
+import { UsersModule } from './users/users.module';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { RedisModule } from './redis/redis.module';
     DbModule,
     RedisModule,
     MarketModule,
+    UsersModule,
     HealthModule,
     CatalogueModule,
     CartModule,
