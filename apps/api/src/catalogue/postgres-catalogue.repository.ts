@@ -111,11 +111,12 @@ export class PostgresCatalogueRepository implements CatalogueRepository {
     return { items, total, page, pageSize };
   }
 
+  /** Public lookup: only live products. Admin tooling gets its own methods behind role checks. */
   async getProductBySlug(slug: string): Promise<Product | null> {
     const rows = await this.db
       .select({ id: products.id })
       .from(products)
-      .where(eq(products.slug, slug))
+      .where(and(eq(products.slug, slug), eq(products.status, 'live')))
       .limit(1);
     if (!rows[0]) return null;
     const [product] = await this.hydrate([rows[0].id]);
@@ -129,7 +130,8 @@ export class PostgresCatalogueRepository implements CatalogueRepository {
     const rows = await this.db
       .select({ id: variants.id, productId: variants.productId })
       .from(variants)
-      .where(and(inArray(variants.id, valid), eq(variants.active, true)));
+      .innerJoin(products, eq(products.id, variants.productId))
+      .where(and(inArray(variants.id, valid), eq(variants.active, true), eq(products.status, 'live')));
     const full = await this.hydrate([...new Set(rows.map((r) => r.productId))]);
     const productsById = new Map(full.map((p) => [p.id, p]));
     for (const row of rows) {

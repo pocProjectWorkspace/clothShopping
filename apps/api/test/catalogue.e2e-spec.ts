@@ -2,6 +2,12 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { eq } from 'drizzle-orm';
+
+import { DRIZZLE } from '../src/db/db.module';
+import type { Db } from '../src/db/db.module';
+import { demoUuid } from '../src/db/demo-uuid';
+import { products } from '../src/db/schema';
 import { createTestApp } from './app';
 
 describe('catalogue', () => {
@@ -106,6 +112,25 @@ describe('catalogue', () => {
 
     it('is 404 for an unknown slug', async () => {
       await api().get('/v1/products/does-not-exist').expect(404);
+    });
+
+    it('hides a product that is not live from lookups and from carts', async () => {
+      const db = app.get<Db>(DRIZZLE);
+      const id = demoUuid('prod-24');
+      const [row] = await db.select({ slug: products.slug }).from(products).where(eq(products.id, id));
+      await db.update(products).set({ status: 'archived' }).where(eq(products.id, id));
+      try {
+        await api().get(`/v1/products/${row!.slug}`).expect(404);
+        const list = await api().get('/v1/products?pageSize=100').expect(200);
+        expect(list.body.items.map((p: { id: string }) => p.id)).not.toContain(id);
+        const cart = await api()
+          .post('/v1/cart/price')
+          .send({ items: [{ variantId: demoUuid('prod-24-v1'), quantity: 1 }] })
+          .expect(422);
+        expect(cart.body.unavailable).toEqual([demoUuid('prod-24-v1')]);
+      } finally {
+        await db.update(products).set({ status: 'live' }).where(eq(products.id, id));
+      }
     });
 
     it('is invisible on the AE domain when switched off in AE (CAT-3)', async () => {
