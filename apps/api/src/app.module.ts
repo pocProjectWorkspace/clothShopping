@@ -2,8 +2,10 @@ import { Module } from '@nestjs/common';
 import type { MiddlewareConsumer, NestModule } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 
+import { AuthModule } from './auth/auth.module';
 import { CartModule } from './cart/cart.module';
 import { CatalogueModule } from './catalogue/catalogue.module';
+import { CommonModule } from './common/common.module';
 import { HttpExceptionFilter } from './common/http-exception.filter';
 import { ConfigModule } from './config/config.module';
 import { DbModule } from './db/db.module';
@@ -18,10 +20,12 @@ import { UsersModule } from './users/users.module';
   imports: [
     ConfigModule,
     LoggingModule,
+    CommonModule,
     DbModule,
     RedisModule,
     MarketModule,
     UsersModule,
+    AuthModule,
     HealthModule,
     CatalogueModule,
     CartModule,

@@ -1,0 +1,1 @@
+ALTER TABLE "markets" ADD COLUMN "dial_code" text DEFAULT '+91' NOT NULL;

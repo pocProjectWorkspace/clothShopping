@@ -31,30 +31,62 @@ const csv = (fallback: string) =>
         .filter(Boolean),
     );
 
-const EnvSchema = z.object({
-  PORT: z.coerce.number().int().min(1).max(65535).default(4000),
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
-  MARKET_DEFAULT: z.enum(['IN', 'AE']).default('IN'),
-  DATABASE_URL: url(['postgres', 'postgresql']),
-  DATABASE_URL_TEST: url(['postgres', 'postgresql']).optional(),
-  REDIS_URL: url(['redis', 'rediss']),
-  OPENSEARCH_URL: url(['http', 'https']).optional(),
-  CORS_ORIGINS: csv('http://localhost:3000'),
-  /** host=MARKET pairs. A request from a listed host (or its subdomains) is pinned to that market. */
-  MARKET_HOSTS: csv('kapda.in=IN,kapda.ae=AE').transform((pairs, ctx) => {
-    const hosts: Record<string, 'IN' | 'AE'> = {};
-    for (const pair of pairs) {
-      const [host, code] = pair.split('=').map((v) => v.trim());
-      if (!host || (code !== 'IN' && code !== 'AE')) {
-        ctx.addIssue({ code: 'custom', message: `expected host=IN or host=AE, got "${pair}"` });
-        continue;
+const EnvSchema = z
+  .object({
+    PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
+    MARKET_DEFAULT: z.enum(['IN', 'AE']).default('IN'),
+    DATABASE_URL: url(['postgres', 'postgresql']),
+    DATABASE_URL_TEST: url(['postgres', 'postgresql']).optional(),
+    REDIS_URL: url(['redis', 'rediss']),
+    OPENSEARCH_URL: url(['http', 'https']).optional(),
+    CORS_ORIGINS: csv('http://localhost:3000'),
+    /** host=MARKET pairs. A request from a listed host (or its subdomains) is pinned to that market. */
+    MARKET_HOSTS: csv('kapda.in=IN,kapda.ae=AE').transform((pairs, ctx) => {
+      const hosts: Record<string, 'IN' | 'AE'> = {};
+      for (const pair of pairs) {
+        const [host, code] = pair.split('=').map((v) => v.trim());
+        if (!host || (code !== 'IN' && code !== 'AE')) {
+          ctx.addIssue({ code: 'custom', message: `expected host=IN or host=AE, got "${pair}"` });
+          continue;
+        }
+        hosts[host.toLowerCase()] = code;
       }
-      hosts[host.toLowerCase()] = code;
+      return hosts;
+    }),
+    /** Behind CloudFront/ALB set to the number of trusted proxy hops; 0 ignores X-Forwarded-For. */
+    TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
+    /** Server secret mixed into the OTP hash. */
+    OTP_SECRET: z.string().min(16),
+    OTP_REQUESTS_PER_HOUR: z.coerce.number().int().min(1).default(5),
+    /** fake records messages (tests, local dev); live uses MSG91 for IN and the UAE gateway for AE. */
+    SMS_MODE: z.enum(['fake', 'live']).default('fake'),
+    MSG91_AUTH_KEY: z.string().min(1).optional(),
+    MSG91_TEMPLATE_ID: z.string().min(1).optional(),
+    MSG91_SENDER_ID: z.string().min(1).optional(),
+    UAE_SMS_URL: url(['https']).optional(),
+    UAE_SMS_API_KEY: z.string().min(1).optional(),
+    UAE_SMS_SENDER_ID: z.string().min(1).optional(),
+  })
+  .superRefine((e, ctx) => {
+    if (e.NODE_ENV === 'production' && e.SMS_MODE !== 'live') {
+      ctx.addIssue({ code: 'custom', path: ['SMS_MODE'], message: 'must be live in production' });
     }
-    return hosts;
-  }),
-});
+    if (e.SMS_MODE === 'live') {
+      for (const key of [
+        'MSG91_AUTH_KEY',
+        'MSG91_TEMPLATE_ID',
+        'MSG91_SENDER_ID',
+        'UAE_SMS_URL',
+        'UAE_SMS_API_KEY',
+        'UAE_SMS_SENDER_ID',
+      ] as const) {
+        if (!e[key])
+          ctx.addIssue({ code: 'custom', path: [key], message: 'is required when SMS_MODE=live' });
+      }
+    }
+  });
 
 export interface AppConfig {
   port: number;
@@ -67,6 +99,13 @@ export interface AppConfig {
   opensearchUrl: string | null;
   corsOrigins: string[];
   marketHosts: Record<string, 'IN' | 'AE'>;
+  trustProxy: number;
+  otp: { secret: string; requestsPerHour: number };
+  sms: {
+    mode: 'fake' | 'live';
+    msg91: { authKey: string; templateId: string; senderId: string } | null;
+    uae: { url: string; apiKey: string; senderId: string } | null;
+  };
 }
 
 export const APP_CONFIG = Symbol('AppConfig');
@@ -96,5 +135,22 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     opensearchUrl: e.OPENSEARCH_URL ?? null,
     corsOrigins: e.CORS_ORIGINS,
     marketHosts: e.MARKET_HOSTS,
+    trustProxy: e.TRUST_PROXY,
+    otp: { secret: e.OTP_SECRET, requestsPerHour: e.OTP_REQUESTS_PER_HOUR },
+    sms: {
+      mode: e.SMS_MODE,
+      msg91:
+        e.MSG91_AUTH_KEY && e.MSG91_TEMPLATE_ID && e.MSG91_SENDER_ID
+          ? {
+              authKey: e.MSG91_AUTH_KEY,
+              templateId: e.MSG91_TEMPLATE_ID,
+              senderId: e.MSG91_SENDER_ID,
+            }
+          : null,
+      uae:
+        e.UAE_SMS_URL && e.UAE_SMS_API_KEY && e.UAE_SMS_SENDER_ID
+          ? { url: e.UAE_SMS_URL, apiKey: e.UAE_SMS_API_KEY, senderId: e.UAE_SMS_SENDER_ID }
+          : null,
+    },
   };
 }

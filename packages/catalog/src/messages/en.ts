@@ -112,6 +112,9 @@ export const en = {
   'market.IN': 'India',
   'market.AE': 'UAE',
 
+  'sms.otp':
+    '{code} is your {brand} sign-in code. It expires in {minutes} minutes. Never share it.',
+
   'error.title': 'Something went wrong.',
   'error.retry': 'Try again',
   'notFound.title': 'Page not found',

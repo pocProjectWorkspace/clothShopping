@@ -5,6 +5,7 @@ import { ConfigError, loadConfig } from './config';
 const valid = {
   DATABASE_URL: 'postgres://kapda:kapda@localhost:5432/kapda',
   REDIS_URL: 'redis://localhost:6379',
+  OTP_SECRET: 'a-test-secret-with-16-chars',
 };
 
 describe('loadConfig', () => {
@@ -56,6 +57,13 @@ describe('loadConfig', () => {
       MARKET_DEFAULT: 'AE',
       OPENSEARCH_URL: 'http://localhost:9200',
       CORS_ORIGINS: 'https://kapda.ae, https://www.kapda.ae',
+      SMS_MODE: 'live',
+      MSG91_AUTH_KEY: 'k',
+      MSG91_TEMPLATE_ID: 't',
+      MSG91_SENDER_ID: 'KAPDA',
+      UAE_SMS_URL: 'https://sms.example.ae/send',
+      UAE_SMS_API_KEY: 'k',
+      UAE_SMS_SENDER_ID: 'KAPDA',
     });
     expect(config.port).toBe(4100);
     expect(config.nodeEnv).toBe('production');
@@ -77,5 +85,26 @@ describe('loadConfig', () => {
     } catch (err) {
       expect((err as Error).message).not.toContain('s3cret');
     }
+  });
+
+  it('refuses fake SMS in production and requires every gateway key when live', () => {
+    expect(() => loadConfig({ ...valid, NODE_ENV: 'production', SMS_MODE: 'fake' })).toThrow(
+      /SMS_MODE/,
+    );
+    expect(() => loadConfig({ ...valid, SMS_MODE: 'live' })).toThrow(
+      /MSG91_AUTH_KEY[\s\S]*UAE_SMS_URL/,
+    );
+    const live = loadConfig({
+      ...valid,
+      SMS_MODE: 'live',
+      MSG91_AUTH_KEY: 'k',
+      MSG91_TEMPLATE_ID: 't',
+      MSG91_SENDER_ID: 'KAPDA',
+      UAE_SMS_URL: 'https://sms.example.ae/send',
+      UAE_SMS_API_KEY: 'k',
+      UAE_SMS_SENDER_ID: 'KAPDA',
+    });
+    expect(live.sms.msg91?.senderId).toBe('KAPDA');
+    expect(live.sms.uae?.url).toBe('https://sms.example.ae/send');
   });
 });

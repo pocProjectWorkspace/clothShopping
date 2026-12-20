@@ -14,6 +14,9 @@ export default defineConfig({
       DATABASE_URL:
         process.env['DATABASE_URL_TEST'] ?? 'postgres://kapda:kapda@localhost:5433/kapda_test',
       REDIS_URL: process.env['REDIS_URL'] ?? 'redis://localhost:6380',
+      OTP_SECRET: 'test-otp-secret-not-for-production',
+      TRUST_PROXY: '1',
+      SMS_MODE: 'fake',
     },
   },
 });

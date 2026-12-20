@@ -19,6 +19,8 @@ export interface MarketConfig {
   currency: Currency;
   /** BCP 47 locale used for number grouping. */
   locale: string;
+  /** International dialing prefix used to turn a national phone number into E.164. */
+  dialCode: string;
   taxKind: 'gst' | 'vat';
   /** Ordered slabs, lowest ceiling first. To be confirmed by the client's tax advisors. */
   taxSlabs: TaxSlab[];

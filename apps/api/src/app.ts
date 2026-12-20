@@ -8,6 +8,7 @@ import type { AppConfig } from './config/config';
 export function configureApp<T extends INestApplication>(app: T): T {
   const config = app.get<AppConfig>(APP_CONFIG);
   app.useLogger(app.get(Logger));
+  app.getHttpAdapter().getInstance().set('trust proxy', config.trustProxy);
   app.setGlobalPrefix('v1');
   app.enableCors({ origin: config.corsOrigins, credentials: true });
   return app;

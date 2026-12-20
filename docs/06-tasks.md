@@ -46,7 +46,7 @@ No code exists yet; the docs describe the monorepo the later phases assume. Phas
 ## Phase 2: Identity and catalogue (weeks 3 to 5)
 
 - [x] **T2.1 Users, roles and addresses tables** (`users`, `user_roles`, `refresh_tokens`, `addresses`, `consents`). Covers AUTH-3.
-- [ ] **T2.2 Phone OTP sign-in.** `POST /auth/otp` and `POST /auth/verify`, with OTP in Redis (5-minute TTL, hashed), 5 tries per hour per number and per IP, `SmsProvider` with MSG91 (IN), a UAE adapter and a fake adapter. Covers AUTH-1.
+- [x] **T2.2 Phone OTP sign-in.** `POST /auth/otp` and `POST /auth/verify`, with OTP in Redis (5-minute TTL, hashed), 5 tries per hour per number and per IP, `SmsProvider` with MSG91 (IN), a UAE adapter and a fake adapter. Covers AUTH-1.
   - Acceptance: e2e tests cover success, wrong code, expiry, rate limit and a new-user sign-up.
 - [ ] **T2.3 Tokens and sessions.** JWT access token (15 minutes) and a rotating refresh token (30 days, httpOnly, Secure, SameSite=Lax cookie on web); refresh reuse revokes the token family; `POST /auth/logout`. Covers AUTH-2.
 - [ ] **T2.4 Roles guard.** `@Roles()` decorator and guard; staff accounts need TOTP 2-step verification.

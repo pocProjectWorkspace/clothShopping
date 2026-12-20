@@ -19,6 +19,8 @@ export const markets = pgTable('markets', {
   name: text('name').notNull(),
   currency: char('currency', { length: 3 }).notNull(),
   locale: text('locale').notNull(),
+  /** International dialing prefix, e.g. +91. */
+  dialCode: text('dial_code').notNull().default('+91'),
   taxKind: taxKind('tax_kind').notNull(),
   /** Ordered slabs, lowest ceiling first; see TaxSlab in @kapda/catalog. */
   taxSlabs: jsonb('tax_slabs').$type<TaxSlab[]>().notNull(),

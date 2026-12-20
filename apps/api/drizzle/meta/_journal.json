@@ -15,6 +15,13 @@
       "when": 1797793365045,
       "tag": "0001_identity",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797793824557,
+      "tag": "0002_markets_dial_code",
+      "breakpoints": true
     }
   ]
 }
