@@ -66,9 +66,19 @@ export interface Category {
   sizeChart?: SizeChart;
 }
 
+/** One rendition of an image: format and pixel width, with its delivery URL. */
+export interface MediaSource {
+  format: 'avif' | 'webp';
+  width: number;
+  src: string;
+}
+
 export interface MediaItem {
+  /** The URL to use when no `sources` fit; the largest WebP rendition for processed images. */
   src: string;
   alt: string;
+  /** Resized renditions for `<picture>`; absent for demo assets. */
+  sources?: MediaSource[];
 }
 
 export interface VariantPrice {

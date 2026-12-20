@@ -23,6 +23,7 @@ import {
   variants,
 } from '../db/schema';
 import type { CategoryRow, ProductRow } from '../db/schema';
+import { MediaService } from '../media/media.service';
 import type { CatalogueRepository, VariantHit } from './catalogue.repository';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -32,7 +33,10 @@ type Prices = Record<MarketCode, { amount: number; mrp: number }>;
 /** The catalogue on Postgres. Listing is SQL; each page is then hydrated into shared Product objects. */
 @Injectable()
 export class PostgresCatalogueRepository implements CatalogueRepository {
-  constructor(@Inject(DRIZZLE) private readonly db: Db) {}
+  constructor(
+    @Inject(DRIZZLE) private readonly db: Db,
+    private readonly media: MediaService,
+  ) {}
 
   async listCategories(): Promise<Category[]> {
     const rows = await this.db.select().from(categories).orderBy(asc(categories.position));
@@ -131,7 +135,9 @@ export class PostgresCatalogueRepository implements CatalogueRepository {
       .select({ id: variants.id, productId: variants.productId })
       .from(variants)
       .innerJoin(products, eq(products.id, variants.productId))
-      .where(and(inArray(variants.id, valid), eq(variants.active, true), eq(products.status, 'live')));
+      .where(
+        and(inArray(variants.id, valid), eq(variants.active, true), eq(products.status, 'live')),
+      );
     const full = await this.hydrate([...new Set(rows.map((r) => r.productId))]);
     const productsById = new Map(full.map((p) => [p.id, p]));
     for (const row of rows) {
@@ -180,9 +186,7 @@ export class PostgresCatalogueRepository implements CatalogueRepository {
         product,
         categorySlug,
         marketRows.filter((m) => m.productId === product.id),
-        mediaRows
-          .filter((m) => m.productId === product.id)
-          .map((m) => ({ src: m.s3Key, alt: m.alt })),
+        mediaRows.filter((m) => m.productId === product.id).map((m) => this.media.toMediaItem(m)),
         variantRows
           .filter((v) => v.productId === product.id)
           .map((v) => ({

@@ -13,6 +13,7 @@ import { DbModule } from './db/db.module';
 import { HealthModule } from './health/health.module';
 import { LoggingModule } from './logging/logging.module';
 import { MarketMiddleware } from './market/market.middleware';
+import { MediaModule } from './media/media.module';
 import { MeModule } from './me/me.module';
 import { MarketModule } from './market/market.module';
 import { RedisModule } from './redis/redis.module';
@@ -28,6 +29,7 @@ import { UsersModule } from './users/users.module';
     MarketModule,
     UsersModule,
     AuthModule,
+    MediaModule,
     MeModule,
     AdminModule,
     HealthModule,

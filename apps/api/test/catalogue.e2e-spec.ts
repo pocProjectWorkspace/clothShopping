@@ -117,7 +117,10 @@ describe('catalogue', () => {
     it('hides a product that is not live from lookups and from carts', async () => {
       const db = app.get<Db>(DRIZZLE);
       const id = demoUuid('prod-24');
-      const [row] = await db.select({ slug: products.slug }).from(products).where(eq(products.id, id));
+      const [row] = await db
+        .select({ slug: products.slug })
+        .from(products)
+        .where(eq(products.id, id));
       await db.update(products).set({ status: 'archived' }).where(eq(products.id, id));
       try {
         await api().get(`/v1/products/${row!.slug}`).expect(404);

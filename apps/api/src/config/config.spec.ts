@@ -67,6 +67,9 @@ describe('loadConfig', () => {
       UAE_SMS_URL: 'https://sms.example.ae/send',
       UAE_SMS_API_KEY: 'k',
       UAE_SMS_SENDER_ID: 'KAPDA',
+      MEDIA_STORAGE: 's3',
+      S3_BUCKET_MEDIA: 'b',
+      CDN_URL: 'https://cdn.kapda.ae',
     });
     expect(config.port).toBe(4100);
     expect(config.nodeEnv).toBe('production');
@@ -88,6 +91,24 @@ describe('loadConfig', () => {
     } catch (err) {
       expect((err as Error).message).not.toContain('s3cret');
     }
+  });
+
+  it('requires S3 and a CDN in production, and both settings whenever MEDIA_STORAGE=s3', () => {
+    expect(() => loadConfig({ ...valid, MEDIA_STORAGE: 's3' })).toThrow(
+      /S3_BUCKET_MEDIA[\s\S]*CDN_URL/,
+    );
+    const s3 = loadConfig({
+      ...valid,
+      MEDIA_STORAGE: 's3',
+      S3_BUCKET_MEDIA: 'kapda-media-in',
+      CDN_URL: 'https://cdn.kapda.in',
+    });
+    expect(s3.media).toMatchObject({
+      storage: 's3',
+      s3Bucket: 'kapda-media-in',
+      cdnUrl: 'https://cdn.kapda.in',
+    });
+    expect(loadConfig(valid).media.storage).toBe('local');
   });
 
   it('refuses fake SMS in production and requires every gateway key when live', () => {

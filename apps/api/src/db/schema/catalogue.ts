@@ -1,4 +1,6 @@
 import type { SizeChart } from '@kapda/catalog';
+
+import type { StoredSource } from '../../media/media.service';
 import {
   bigint,
   boolean,
@@ -97,6 +99,10 @@ export const productMedia = pgTable(
     kind: mediaKind('kind').notNull().default('image'),
     position: integer('position').notNull().default(0),
     alt: text('alt').notNull().default(''),
+    width: integer('width'),
+    height: integer('height'),
+    /** Resized renditions written by the media pipeline (keys, not URLs). */
+    sources: jsonb('sources').$type<StoredSource[]>().notNull().default([]),
   },
   (t) => [index('product_media_product_idx').on(t.productId)],
 );

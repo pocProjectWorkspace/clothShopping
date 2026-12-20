@@ -14,3 +14,7 @@ test-results/
 .claude/.headroom*
 next-env.d.ts
 *.tsbuildinfo
+
+# Local media storage used when MEDIA_STORAGE=local
+.media/
+.media-test/

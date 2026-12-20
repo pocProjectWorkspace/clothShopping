@@ -65,6 +65,14 @@ const EnvSchema = z
     JWT_REFRESH_SECRET: z.string().min(32),
     /** Encrypts staff TOTP secrets at rest (AES-256-GCM). */
     TOTP_SECRET_KEY: z.string().min(32),
+    /** Where this API is reachable by clients; used in local media URLs. */
+    PUBLIC_API_URL: url(['http', 'https']).default('http://localhost:4000'),
+    /** local keeps media in a folder served by the API; s3 uses S3 and CloudFront (required in production). */
+    MEDIA_STORAGE: z.enum(['local', 's3']).default('local'),
+    MEDIA_LOCAL_DIR: z.string().min(1).default('.media'),
+    S3_BUCKET_MEDIA: z.string().min(1).optional(),
+    CDN_URL: url(['https', 'http']).optional(),
+    AWS_REGION: z.string().min(1).default('ap-south-1'),
     OTP_REQUESTS_PER_HOUR: z.coerce.number().int().min(1).default(5),
     /** fake records messages (tests, local dev); live uses MSG91 for IN and the UAE gateway for AE. */
     SMS_MODE: z.enum(['fake', 'live']).default('fake'),
@@ -76,6 +84,27 @@ const EnvSchema = z
     UAE_SMS_SENDER_ID: z.string().min(1).optional(),
   })
   .superRefine((e, ctx) => {
+    if (e.NODE_ENV === 'production' && e.MEDIA_STORAGE !== 's3') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['MEDIA_STORAGE'],
+        message: 'must be s3 in production',
+      });
+    }
+    if (e.MEDIA_STORAGE === 's3') {
+      if (!e.S3_BUCKET_MEDIA)
+        ctx.addIssue({
+          code: 'custom',
+          path: ['S3_BUCKET_MEDIA'],
+          message: 'is required when MEDIA_STORAGE=s3',
+        });
+      if (!e.CDN_URL)
+        ctx.addIssue({
+          code: 'custom',
+          path: ['CDN_URL'],
+          message: 'is required when MEDIA_STORAGE=s3',
+        });
+    }
     if (e.NODE_ENV === 'production' && e.SMS_MODE !== 'live') {
       ctx.addIssue({ code: 'custom', path: ['SMS_MODE'], message: 'must be live in production' });
     }
@@ -109,6 +138,14 @@ export interface AppConfig {
   otp: { secret: string; requestsPerHour: number };
   jwt: { secret: string; refreshSecret: string };
   totpSecretKey: string;
+  publicApiUrl: string;
+  media: {
+    storage: 'local' | 's3';
+    localDir: string;
+    s3Bucket: string | null;
+    cdnUrl: string | null;
+    awsRegion: string;
+  };
   sms: {
     mode: 'fake' | 'live';
     msg91: { authKey: string; templateId: string; senderId: string } | null;
@@ -147,6 +184,14 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     otp: { secret: e.OTP_SECRET, requestsPerHour: e.OTP_REQUESTS_PER_HOUR },
     jwt: { secret: e.JWT_SECRET, refreshSecret: e.JWT_REFRESH_SECRET },
     totpSecretKey: e.TOTP_SECRET_KEY,
+    publicApiUrl: e.PUBLIC_API_URL.replace(/\/$/, ''),
+    media: {
+      storage: e.MEDIA_STORAGE,
+      localDir: e.MEDIA_LOCAL_DIR,
+      s3Bucket: e.S3_BUCKET_MEDIA ?? null,
+      cdnUrl: e.CDN_URL ?? null,
+      awsRegion: e.AWS_REGION,
+    },
     sms: {
       mode: e.SMS_MODE,
       msg91:
