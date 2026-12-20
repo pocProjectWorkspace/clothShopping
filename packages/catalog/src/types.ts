@@ -7,6 +7,12 @@ export interface Money {
   currency: Currency;
 }
 
+/** A tax slab: the rate (basis points) for unit prices up to `upTo` inclusive; null means no ceiling. */
+export interface TaxSlab {
+  upTo: number | null;
+  rateBp: number;
+}
+
 export interface MarketConfig {
   code: MarketCode;
   name: string;
@@ -14,6 +20,8 @@ export interface MarketConfig {
   /** BCP 47 locale used for number grouping. */
   locale: string;
   taxKind: 'gst' | 'vat';
+  /** Ordered slabs, lowest ceiling first. To be confirmed by the client's tax advisors. */
+  taxSlabs: TaxSlab[];
   /** Flat delivery fee in minor units, waived at or above the threshold. */
   deliveryFee: number;
   freeDeliveryThreshold: number;

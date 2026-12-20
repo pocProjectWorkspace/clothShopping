@@ -30,11 +30,11 @@ No code exists yet; the docs describe the monorepo the later phases assume. Phas
 - [x] **T1.3 Configuration module.** Typed config loaded from env with Zod (`apps/api/src/config`). The app fails to start on missing or invalid values.
   - Acceptance: a unit test shows start-up fails with a clear message when `DATABASE_URL` is missing.
 - [ ] **T1.4 Database and migrations.** Add Drizzle ORM and drizzle-kit, a `db` module, a migration runner, and the `markets` table seeded with `IN` and `AE`.
-  - Acceptance: `pnpm --filter api db:migrate` creates the schema from zero; `db:seed` loads markets and the demo catalogue; e2e tests run against a throwaway database.
+  - Acceptance: `pnpm --filter api db:migrate` creates the schema from zero; `db:seed` loads markets (T2.6 extends it with the demo catalogue once its tables exist); e2e tests run against a throwaway database.
 - [ ] **T1.5 Market resolution.** Middleware that sets the request market from the host (`kapda.in`, `kapda.ae`, localhost uses `X-Market`, default `IN`), and a `MarketContext` provider.
   - Covers: market rules (1.2).
   - Acceptance: e2e tests show that `/v1/products` with `X-Market: AE` returns AED prices and that an unknown market returns 400.
-- [ ] **T1.6 Money and tax helpers.** Generalise `packages/catalog` pricing to `{ amount, currency }` in minor units, with `formatMoney(amount, currency)`, GST and VAT-inclusive tax calculation, and rounding rules.
+- [x] **T1.6 Money and tax helpers.** Generalise `packages/catalog` pricing to `{ amount, currency }` in minor units, with `formatMoney(amount, currency)`, GST and VAT-inclusive tax calculation, and rounding rules.
   - Acceptance: tests cover INR (₹1,299) and AED (AED 129.00) formatting in English, 5% VAT extraction from inclusive prices, and GST at 5% and 12%.
 - [ ] **T1.7 Errors, logging and health.** A global exception filter with a consistent error shape, a request id, structured JSON logs with PII redaction, and `/health` checking DB and Redis.
   - Acceptance: a test shows a phone number in a request body never appears in logs.

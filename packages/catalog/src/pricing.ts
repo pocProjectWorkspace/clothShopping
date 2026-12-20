@@ -1,5 +1,11 @@
 import type { CouponRule, Currency, MarketConfig } from './types.js';
 
+/** The market values pricing needs. Both the shared config and the markets table row satisfy it. */
+export type PricingMarket = Pick<
+  MarketConfig,
+  'currency' | 'deliveryFee' | 'freeDeliveryThreshold'
+>;
+
 export interface BagLine {
   unitPrice: number;
   unitMrp: number;
@@ -47,7 +53,7 @@ function couponDiscountFor(coupon: CouponRule | undefined, subtotal: number): nu
 /** Prices a bag from server-known unit prices. Clients never supply prices. */
 export function priceBag(input: {
   lines: BagLine[];
-  market: MarketConfig;
+  market: PricingMarket;
   coupon?: CouponRule;
 }): BagTotals {
   let itemCount = 0;

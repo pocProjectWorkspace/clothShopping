@@ -10,6 +10,11 @@ export const markets: Record<MarketCode, MarketConfig> = {
     currency: 'INR',
     locale: 'en-IN',
     taxKind: 'gst',
+    // Apparel GST: 5% up to Rs 1,000 per piece, 12% above (docs/01-requirements.md 1.5: advisors to confirm).
+    taxSlabs: [
+      { upTo: 100000, rateBp: 500 },
+      { upTo: null, rateBp: 1200 },
+    ],
     deliveryFee: 4900,
     freeDeliveryThreshold: 49900,
     returnWindowDays: 7,
@@ -23,6 +28,7 @@ export const markets: Record<MarketCode, MarketConfig> = {
     currency: 'AED',
     locale: 'en-AE',
     taxKind: 'vat',
+    taxSlabs: [{ upTo: null, rateBp: 500 }],
     deliveryFee: 1500,
     freeDeliveryThreshold: 15000,
     returnWindowDays: 7,
