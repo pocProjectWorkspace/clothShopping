@@ -25,7 +25,7 @@ No code exists yet; the docs describe the monorepo the later phases assume. Phas
 
 - [x] **T1.1 No marketplace leftovers.** The scaffold must not carry `Seller`, `sellerId`, `resellerMargin` or "Share & earn" anywhere, and the product page has a plain share button only. Verify, and add a CI check so they cannot return.
   - Acceptance: `grep -ri "seller" apps packages` returns nothing except comments that explain the rule; the check runs in CI and fails on a planted `sellerId`.
-- [ ] **T1.2 Local infrastructure.** Add `docker-compose.yml` with Postgres 17, Redis 7 and OpenSearch 2, plus `.env.example` for each app.
+- [x] **T1.2 Local infrastructure.** Add `docker-compose.yml` with Postgres 17, Redis 7 and OpenSearch 2, plus `.env.example` for each app.
   - Acceptance: `docker compose up -d` and then `pnpm dev:api` start with no manual steps; the README documents it.
 - [x] **T1.3 Configuration module.** Typed config loaded from env with Zod (`apps/api/src/config`). The app fails to start on missing or invalid values.
   - Acceptance: a unit test shows start-up fails with a clear message when `DATABASE_URL` is missing.

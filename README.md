@@ -19,9 +19,24 @@ Node 22+ and pnpm 10 are required (`corepack enable` gives you pnpm).
 
 ```bash
 pnpm install
-pnpm dev:web     # http://localhost:3000
-pnpm dev:api     # http://localhost:4000/v1/products
+cp apps/api/.env.example apps/api/.env
+cp apps/web/.env.example apps/web/.env.local
+docker compose up -d        # Postgres 17, Redis 7 and OpenSearch 2 (see docker-compose.yml)
+pnpm dev:web                # http://localhost:3000
+pnpm dev:api                # http://localhost:4000/v1/products
 ```
+
+## Local infrastructure
+
+`docker compose up -d` starts three services with health checks. Postgres and Redis are published on 5433 and 6380 so they never clash with a native install on the usual ports. Data lives in named volumes; `docker compose down -v` wipes them.
+
+| Service | Port | Credentials | Notes |
+| --- | --- | --- | --- |
+| Postgres 17 | 5433 | `kapda` / `kapda` | Databases `kapda` (dev) and `kapda_test` (e2e, migrated from zero on each run) |
+| Redis 7 | 6380 | none | OTP challenges, rate limits, hot carts, BullMQ |
+| OpenSearch 2 | 9200 | none (security plugin off locally) | One `products` index per market |
+
+OpenSearch needs about 1 GB of memory. If it fails to start on Linux, raise `vm.max_map_count` to 262144.
 
 ## Checks
 

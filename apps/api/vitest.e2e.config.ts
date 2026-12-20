@@ -11,8 +11,8 @@ export default defineConfig({
     env: {
       NODE_ENV: 'test',
       DATABASE_URL:
-        process.env['DATABASE_URL_TEST'] ?? 'postgres://kapda:kapda@localhost:5432/kapda_test',
-      REDIS_URL: process.env['REDIS_URL'] ?? 'redis://localhost:6379',
+        process.env['DATABASE_URL_TEST'] ?? 'postgres://kapda:kapda@localhost:5433/kapda_test',
+      REDIS_URL: process.env['REDIS_URL'] ?? 'redis://localhost:6380',
     },
   },
 });
