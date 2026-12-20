@@ -5,6 +5,8 @@ import { Test } from '@nestjs/testing';
 
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app';
+import { APP_CONFIG, loadConfig } from '../src/config/config';
+import type { AppConfig } from '../src/config/config';
 import { LOG_STREAM } from '../src/logging/logging.module';
 
 export interface LogSink {
@@ -37,12 +39,21 @@ function sinkStream(sink: LogSink): Writable {
   });
 }
 
-export async function createTestApp(opts: { logSink?: LogSink } = {}): Promise<INestApplication> {
+export interface TestAppOptions {
+  logSink?: LogSink;
+  /** Adjust the parsed configuration for this app only, e.g. a private search index prefix. */
+  config?: (base: AppConfig) => AppConfig;
+}
+
+export async function createTestApp(opts: TestAppOptions = {}): Promise<INestApplication> {
   const sink = opts.logSink ?? { lines: [] };
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule, CrashModule] })
+  let builder = Test.createTestingModule({ imports: [AppModule, CrashModule] })
     .overrideProvider(LOG_STREAM)
-    .useValue(sinkStream(sink))
-    .compile();
+    .useValue(sinkStream(sink));
+  if (opts.config) {
+    builder = builder.overrideProvider(APP_CONFIG).useValue(opts.config(loadConfig(process.env)));
+  }
+  const moduleRef = await builder.compile();
   const app = configureApp(moduleRef.createNestApplication({ bufferLogs: true }));
   await app.init();
   return app;

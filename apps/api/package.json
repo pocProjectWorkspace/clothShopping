@@ -13,6 +13,7 @@
     "db:migrate": "node --env-file-if-exists=.env node_modules/drizzle-kit/bin.cjs migrate",
     "db:seed": "nest build && node --env-file-if-exists=.env dist/db/seed.js",
     "search:reindex": "nest build && node --env-file-if-exists=.env dist/search/reindex.js",
+    "search:bench": "nest build && node --env-file-if-exists=.env dist/search/bench.js",
     "db:studio": "node --env-file-if-exists=.env node_modules/drizzle-kit/bin.cjs studio"
   },
   "dependencies": {

@@ -2,7 +2,6 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { SearchIndexer } from '../src/search/search-indexer';
 import { createTestApp } from './app';
 
 interface Card {
@@ -37,7 +36,6 @@ describe('search API (T2.8b)', () => {
   let app: INestApplication;
   beforeAll(async () => {
     app = await createTestApp();
-    await app.get(SearchIndexer).reindexAll();
   });
   afterAll(() => app.close());
 

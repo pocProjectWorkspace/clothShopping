@@ -15,7 +15,10 @@ describe('search index (T2.8a)', () => {
   let client: SearchClient;
   let names: SearchIndexNames;
   beforeAll(async () => {
-    app = await createTestApp();
+    // Own prefix: this suite swaps and drops indexes, which must not disturb suites reading the shared ones.
+    app = await createTestApp({
+      config: (base) => ({ ...base, search: { ...base.search, indexPrefix: 'kapda_test_ri' } }),
+    });
     client = app.get(SEARCH_CLIENT);
     names = app.get(SearchIndexNames);
     await app.get(SearchIndexer).reindexAll();
