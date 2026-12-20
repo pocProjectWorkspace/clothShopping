@@ -53,7 +53,7 @@ No code exists yet; the docs describe the monorepo the later phases assume. Phas
   - Acceptance: e2e tests show a shopper gets 403 on `/admin/*`.
 - [x] **T2.5 Account API.** `GET /me`, address CRUD with market-specific validation (PIN for IN; emirate and area for AE, rules read from the market record), `POST /me/data-export`, `DELETE /me` (delete personal data now; order anonymisation joins in T3.4 once orders exist). Covers privacy NFR. Wishlist moved to T2.6, which creates its table.
   - Acceptance: e2e tests cover both markets' address rules, the single default address, export, and that a deleted account cannot sign in with its old session and starts fresh on the next sign-in.
-- [ ] **T2.6 Catalogue tables** (`categories`, `products`, `product_markets`, `product_media`, `variants`, `variant_prices`, `reviews`, `wishlist_items`) and a `CatalogueRepository` on Postgres replacing demo data; `GET|PUT /me/wishlist` on top. Covers CAT-1, CAT-2, CAT-3.
+- [x] **T2.6 Catalogue tables** (`categories`, `products`, `product_markets`, `product_media`, `variants`, `variant_prices`, `reviews`, `wishlist_items`) and a `CatalogueRepository` on Postgres replacing demo data; `GET|PUT /me/wishlist` on top. Covers CAT-1, CAT-2, CAT-3.
   - Acceptance: existing catalogue e2e tests pass against Postgres; a product switched off in `AE` is invisible on the AE domain.
 - [ ] **T2.7 Media pipeline.** S3 presigned uploads, CloudFront delivery, resizing to AVIF and WebP at 320, 640 and 1080 px.
 - [ ] **T2.8 Search.** OpenSearch index per market fed by catalogue and stock events; autocomplete, typo tolerance, a synonym file for local clothing terms, facets (size, colour, price, fabric, rating) and sort. Covers SRCH-1.

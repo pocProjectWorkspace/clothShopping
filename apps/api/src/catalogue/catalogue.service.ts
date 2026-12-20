@@ -84,6 +84,11 @@ export class CatalogueService {
     return { ...page, items: page.items.map((p) => toSummary(p, market.code)) };
   }
 
+  /** A listing card for a product in a market. */
+  summary(product: Product, market: MarketCode): ProductSummaryView {
+    return toSummary(product, market);
+  }
+
   async getProduct(market: MarketRecord, slug: string): Promise<ProductDetailView | null> {
     const product = await this.repo.getProductBySlug(slug);
     if (!product || !product.markets[market.code].active) return null;

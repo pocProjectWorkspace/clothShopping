@@ -2,6 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { demoUuid } from '../src/db/demo-uuid';
 import { createTestApp } from './app';
 
 describe('POST /v1/cart/price', () => {
@@ -12,8 +13,8 @@ describe('POST /v1/cart/price', () => {
   afterAll(() => app.close());
 
   const api = () => request(app.getHttpServer());
-  const kurtaM = 'prod-01-v2';
-  const coordS = 'prod-10-v1';
+  const kurtaM = demoUuid('prod-01-v2');
+  const coordS = demoUuid('prod-10-v1');
 
   it('prices the bag on the server and matches the bag screen', async () => {
     const res = await api()
@@ -93,7 +94,7 @@ describe('POST /v1/cart/price', () => {
   });
 
   it('rejects a variant that is not sold in the market', async () => {
-    const pinkSaree = 'prod-09-v1';
+    const pinkSaree = demoUuid('prod-09-v1');
     await api()
       .post('/v1/cart/price')
       .send({ items: [{ variantId: pinkSaree, quantity: 1 }] })

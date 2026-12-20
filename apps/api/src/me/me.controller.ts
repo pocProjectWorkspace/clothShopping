@@ -8,10 +8,14 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Res,
   UseGuards,
 } from '@nestjs/common';
 import type { Response } from 'express';
+import { z } from 'zod';
+
+import { ZodValidationPipe } from '../common/zod-validation.pipe';
 
 import { publicUser } from '../auth/auth.controller';
 import { AuthGuard, CurrentUser } from '../auth/auth.guard';
@@ -22,6 +26,10 @@ import { UsersRepository } from '../users/users.repository';
 import type { User } from '../users/users.repository';
 import { AccountService } from './account.service';
 import { AddressesService } from './addresses.service';
+import { WishlistService } from './wishlist.service';
+
+const WishlistBodySchema = z.object({ productIds: z.array(z.string().uuid()).max(200) });
+type WishlistBody = z.infer<typeof WishlistBodySchema>;
 
 /** The signed-in shopper's account: profile, addresses, data export and deletion. */
 @Controller('me')
@@ -31,6 +39,7 @@ export class MeController {
     private readonly users: UsersRepository,
     private readonly addresses: AddressesService,
     private readonly account: AccountService,
+    private readonly wishlist: WishlistService,
   ) {}
 
   @Get()
@@ -74,6 +83,22 @@ export class MeController {
   ): Promise<void> {
     const user = await this.activeUser(current);
     await this.addresses.remove(user.id, id);
+  }
+
+  @Get('wishlist')
+  async getWishlist(@CurrentUser() current: AuthenticatedUser, @Market() market: MarketRecord) {
+    const user = await this.activeUser(current);
+    return { items: await this.wishlist.list(user.id, market) };
+  }
+
+  @Put('wishlist')
+  async putWishlist(
+    @CurrentUser() current: AuthenticatedUser,
+    @Market() market: MarketRecord,
+    @Body(new ZodValidationPipe(WishlistBodySchema)) body: WishlistBody,
+  ) {
+    const user = await this.activeUser(current);
+    return { items: await this.wishlist.replace(user.id, market, body.productIds) };
   }
 
   @Post('data-export')

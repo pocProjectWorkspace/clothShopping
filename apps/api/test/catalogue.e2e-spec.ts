@@ -107,5 +107,23 @@ describe('catalogue', () => {
     it('is 404 for an unknown slug', async () => {
       await api().get('/v1/products/does-not-exist').expect(404);
     });
+
+    it('is invisible on the AE domain when switched off in AE (CAT-3)', async () => {
+      await api()
+        .get('/v1/products/pastel-pink-chiffon-saree-with-blouse')
+        .set('Host', 'kapda.ae')
+        .expect(404);
+      const list = await api()
+        .get('/v1/products?category=sarees')
+        .set('Host', 'kapda.ae')
+        .expect(200);
+      expect(list.body.items.map((p: { slug: string }) => p.slug)).not.toContain(
+        'pastel-pink-chiffon-saree-with-blouse',
+      );
+      await api()
+        .get('/v1/products/pastel-pink-chiffon-saree-with-blouse')
+        .set('Host', 'kapda.in')
+        .expect(200);
+    });
   });
 });
