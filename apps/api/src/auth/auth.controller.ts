@@ -113,5 +113,11 @@ export class AuthController {
 }
 
 export function publicUser(user: User) {
-  return { id: user.id, phone: user.phone, name: user.name, email: user.email, roles: user.roles };
+  return {
+    id: user.id,
+    phone: user.phone ?? null,
+    name: user.name,
+    email: user.email,
+    roles: user.roles,
+  };
 }

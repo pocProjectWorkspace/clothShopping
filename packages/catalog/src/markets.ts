@@ -1,5 +1,54 @@
 import type { MarketCode, MarketConfig } from './types.js';
 
+const indianStates = [
+  'Andaman and Nicobar Islands',
+  'Andhra Pradesh',
+  'Arunachal Pradesh',
+  'Assam',
+  'Bihar',
+  'Chandigarh',
+  'Chhattisgarh',
+  'Dadra and Nagar Haveli and Daman and Diu',
+  'Delhi',
+  'Goa',
+  'Gujarat',
+  'Haryana',
+  'Himachal Pradesh',
+  'Jammu and Kashmir',
+  'Jharkhand',
+  'Karnataka',
+  'Kerala',
+  'Ladakh',
+  'Lakshadweep',
+  'Madhya Pradesh',
+  'Maharashtra',
+  'Manipur',
+  'Meghalaya',
+  'Mizoram',
+  'Nagaland',
+  'Odisha',
+  'Puducherry',
+  'Punjab',
+  'Rajasthan',
+  'Sikkim',
+  'Tamil Nadu',
+  'Telangana',
+  'Tripura',
+  'Uttar Pradesh',
+  'Uttarakhand',
+  'West Bengal',
+];
+
+const emirates = [
+  'Abu Dhabi',
+  'Ajman',
+  'Dubai',
+  'Fujairah',
+  'Ras Al Khaimah',
+  'Sharjah',
+  'Umm Al Quwain',
+];
+
 export const marketCodes: readonly MarketCode[] = ['IN', 'AE'];
 
 /** Market rules. Moves to the `markets` table in T1.4; feature code reads these, never branches on the code. */
@@ -10,6 +59,12 @@ export const markets: Record<MarketCode, MarketConfig> = {
     currency: 'INR',
     locale: 'en-IN',
     dialCode: '+91',
+    address: {
+      regionLabel: 'State',
+      regions: indianStates,
+      areaRequired: false,
+      postalCode: { required: true, label: 'PIN code', pattern: '^[1-9][0-9]{5}$' },
+    },
     taxKind: 'gst',
     // Apparel GST: 5% up to Rs 1,000 per piece, 12% above (docs/01-requirements.md 1.5: advisors to confirm).
     taxSlabs: [
@@ -29,6 +84,12 @@ export const markets: Record<MarketCode, MarketConfig> = {
     currency: 'AED',
     locale: 'en-AE',
     dialCode: '+971',
+    address: {
+      regionLabel: 'Emirate',
+      regions: emirates,
+      areaRequired: true,
+      postalCode: { required: false },
+    },
     taxKind: 'vat',
     taxSlabs: [{ upTo: null, rateBp: 500 }],
     deliveryFee: 1500,

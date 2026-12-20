@@ -3,7 +3,7 @@ import { and, eq, inArray, ne } from 'drizzle-orm';
 
 import { DRIZZLE } from '../db/db.module';
 import type { Db } from '../db/db.module';
-import { userRoles, users } from '../db/schema';
+import { addresses, consents, refreshTokens, userRoles, userTotp, users } from '../db/schema';
 import type { UserRole, UserRow } from '../db/schema';
 import { uuidv7 } from '../db/uuid';
 
@@ -64,6 +64,24 @@ export class UsersRepository {
       ...row,
       roles: roles.filter((r) => r.userId === row.id).map((r) => r.role),
     }));
+  }
+
+  /**
+   * Privacy deletion: personal data goes, the row stays (status deleted, no phone) so order
+   * history can point at it. Sessions, roles, addresses, consents and 2-step secrets are removed.
+   */
+  async anonymise(userId: string): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      await tx.delete(refreshTokens).where(eq(refreshTokens.userId, userId));
+      await tx.delete(addresses).where(eq(addresses.userId, userId));
+      await tx.delete(consents).where(eq(consents.userId, userId));
+      await tx.delete(userTotp).where(eq(userTotp.userId, userId));
+      await tx.delete(userRoles).where(eq(userRoles.userId, userId));
+      await tx
+        .update(users)
+        .set({ phone: null, name: null, email: null, status: 'deleted', updatedAt: new Date() })
+        .where(eq(users.id, userId));
+    });
   }
 
   /** Removes the user and, through cascades, roles, tokens, addresses and consents. T2.5 anonymises orders first. */

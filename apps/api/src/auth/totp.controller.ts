@@ -42,7 +42,7 @@ export class TotpController {
   @HttpCode(200)
   async enrol(@CurrentUser() current: AuthenticatedUser) {
     const user = await this.staff(current.id);
-    const result = await this.totp.enrol(user.id, user.phone);
+    const result = await this.totp.enrol(user.id, user.phone ?? user.id);
     if (!result) throw new ForbiddenException('2-step verification is already set up');
     return result;
   }

@@ -1,4 +1,4 @@
-import type { TaxSlab } from '@kapda/catalog';
+import type { AddressRules, TaxSlab } from '@kapda/catalog';
 import {
   bigint,
   boolean,
@@ -21,6 +21,16 @@ export const markets = pgTable('markets', {
   locale: text('locale').notNull(),
   /** International dialing prefix, e.g. +91. */
   dialCode: text('dial_code').notNull().default('+91'),
+  /** Delivery address validation rules; see AddressRules in @kapda/catalog. */
+  addressRules: jsonb('address_rules')
+    .$type<AddressRules>()
+    .notNull()
+    .default({
+      regionLabel: 'State',
+      regions: [],
+      areaRequired: false,
+      postalCode: { required: false },
+    }),
   taxKind: taxKind('tax_kind').notNull(),
   /** Ordered slabs, lowest ceiling first; see TaxSlab in @kapda/catalog. */
   taxSlabs: jsonb('tax_slabs').$type<TaxSlab[]>().notNull(),

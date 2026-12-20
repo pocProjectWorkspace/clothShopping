@@ -36,14 +36,16 @@ export const users = pgTable(
   'users',
   {
     id: uuid('id').primaryKey(),
-    /** E.164, the sign-in identity. */
-    phone: text('phone').notNull().unique(),
+    /** E.164, the sign-in identity. Null once the account is deleted (the row stays for order history). */
+    phone: text('phone').unique(),
     name: text('name'),
     email: text('email'),
     status: userStatus('status').notNull().default('active'),
     ...timestamps,
   },
-  (t) => [check('users_phone_e164', sql`${t.phone} ~ '^\\+[1-9][0-9]{7,14}$'`)],
+  (t) => [
+    check('users_phone_e164', sql`${t.phone} IS NULL OR ${t.phone} ~ '^\\+[1-9][0-9]{7,14}$'`),
+  ],
 );
 
 export const userRoles = pgTable(

@@ -13,6 +13,18 @@ export interface TaxSlab {
   rateBp: number;
 }
 
+/** How a delivery address is validated in a market. Read from the market record, never from code branches. */
+export interface AddressRules {
+  /** 'State' in India, 'Emirate' in the UAE. */
+  regionLabel: string;
+  /** Allowed values for `region`. */
+  regions: string[];
+  /** Whether `area` (locality) is mandatory. */
+  areaRequired: boolean;
+  /** Postal code rule; `required: false` means the field is not used in this market. */
+  postalCode: { required: true; label: string; pattern: string } | { required: false };
+}
+
 export interface MarketConfig {
   code: MarketCode;
   name: string;
@@ -21,6 +33,7 @@ export interface MarketConfig {
   locale: string;
   /** International dialing prefix used to turn a national phone number into E.164. */
   dialCode: string;
+  address: AddressRules;
   taxKind: 'gst' | 'vat';
   /** Ordered slabs, lowest ceiling first. To be confirmed by the client's tax advisors. */
   taxSlabs: TaxSlab[];
