@@ -8,6 +8,7 @@ import {
   Res,
   UnauthorizedException,
 } from '@nestjs/common';
+import type { PublicUserView } from '@kapda/catalog';
 import type { Request, Response } from 'express';
 
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
@@ -112,7 +113,7 @@ export class AuthController {
   }
 }
 
-export function publicUser(user: User) {
+export function publicUser(user: User): PublicUserView {
   return {
     id: user.id,
     phone: user.phone ?? null,

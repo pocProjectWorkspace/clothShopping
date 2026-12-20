@@ -106,6 +106,25 @@ export interface PricedCart {
   coupon: CouponOutcome | null;
 }
 
+/** The signed-in shopper as the API shows them to themselves. */
+export interface PublicUserView {
+  id: string;
+  phone: string | null;
+  name: string | null;
+  email: string | null;
+  roles: string[];
+}
+
+/** Answer to POST /auth/verify and POST /auth/refresh. Web gets the refresh token as a cookie. */
+export interface AuthSessionView {
+  tokenType: 'Bearer';
+  accessToken: string;
+  expiresInSeconds: number;
+  user: PublicUserView;
+  isNew?: boolean;
+  refreshToken?: string;
+}
+
 /** Error body every non-2xx answer carries (see HttpExceptionFilter). */
 export interface ApiErrorBody {
   statusCode: number;
