@@ -36,7 +36,15 @@ describe('loadConfig', () => {
       redisUrl: valid.REDIS_URL,
       opensearchUrl: null,
       corsOrigins: ['http://localhost:3000'],
+      marketHosts: { 'kapda.in': 'IN', 'kapda.ae': 'AE' },
     });
+  });
+
+  it('parses MARKET_HOSTS and rejects a bad pair', () => {
+    expect(loadConfig({ ...valid, MARKET_HOSTS: 'Shop.Example.in=IN' }).marketHosts).toEqual({
+      'shop.example.in': 'IN',
+    });
+    expect(() => loadConfig({ ...valid, MARKET_HOSTS: 'kapda.us=US' })).toThrow(/MARKET_HOSTS/);
   });
 
   it('parses and validates provided values', () => {

@@ -41,6 +41,19 @@ const EnvSchema = z.object({
   REDIS_URL: url(['redis', 'rediss']),
   OPENSEARCH_URL: url(['http', 'https']).optional(),
   CORS_ORIGINS: csv('http://localhost:3000'),
+  /** host=MARKET pairs. A request from a listed host (or its subdomains) is pinned to that market. */
+  MARKET_HOSTS: csv('kapda.in=IN,kapda.ae=AE').transform((pairs, ctx) => {
+    const hosts: Record<string, 'IN' | 'AE'> = {};
+    for (const pair of pairs) {
+      const [host, code] = pair.split('=').map((v) => v.trim());
+      if (!host || (code !== 'IN' && code !== 'AE')) {
+        ctx.addIssue({ code: 'custom', message: `expected host=IN or host=AE, got "${pair}"` });
+        continue;
+      }
+      hosts[host.toLowerCase()] = code;
+    }
+    return hosts;
+  }),
 });
 
 export interface AppConfig {
@@ -53,6 +66,7 @@ export interface AppConfig {
   redisUrl: string;
   opensearchUrl: string | null;
   corsOrigins: string[];
+  marketHosts: Record<string, 'IN' | 'AE'>;
 }
 
 export const APP_CONFIG = Symbol('AppConfig');
@@ -81,5 +95,6 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     redisUrl: e.REDIS_URL,
     opensearchUrl: e.OPENSEARCH_URL ?? null,
     corsOrigins: e.CORS_ORIGINS,
+    marketHosts: e.MARKET_HOSTS,
   };
 }

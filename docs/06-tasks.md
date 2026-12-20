@@ -31,7 +31,7 @@ No code exists yet; the docs describe the monorepo the later phases assume. Phas
   - Acceptance: a unit test shows start-up fails with a clear message when `DATABASE_URL` is missing.
 - [x] **T1.4 Database and migrations.** Add Drizzle ORM and drizzle-kit, a `db` module, a migration runner, and the `markets` table seeded with `IN` and `AE`.
   - Acceptance: `pnpm --filter api db:migrate` creates the schema from zero; `db:seed` loads markets (T2.6 extends it with the demo catalogue once its tables exist); e2e tests run against a throwaway database.
-- [ ] **T1.5 Market resolution.** Middleware that sets the request market from the host (`kapda.in`, `kapda.ae`, localhost uses `X-Market`, default `IN`), and a `MarketContext` provider.
+- [x] **T1.5 Market resolution.** Middleware that sets the request market from the host (`kapda.in`, `kapda.ae`, localhost uses `X-Market`, default `IN`), and a `MarketContext` provider.
   - Covers: market rules (1.2).
   - Acceptance: e2e tests show that `/v1/products` with `X-Market: AE` returns AED prices and that an unknown market returns 400.
 - [x] **T1.6 Money and tax helpers.** Generalise `packages/catalog` pricing to `{ amount, currency }` in minor units, with `formatMoney(amount, currency)`, GST and VAT-inclusive tax calculation, and rounding rules.

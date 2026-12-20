@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { demoCoupons, discountPercent, fromPrice, markets } from '@kapda/catalog';
+import { demoCoupons, discountPercent, fromPrice } from '@kapda/catalog';
 import type {
   Category,
   CouponRule,
@@ -15,6 +15,7 @@ import type {
 
 import { CATALOGUE_REPOSITORY } from './catalogue.repository';
 import type { CatalogueRepository } from './catalogue.repository';
+import type { MarketRecord } from '../market/market.types';
 import type { ListProductsQuery } from './dto/list-products.query';
 
 export interface CategoryView {
@@ -69,23 +70,23 @@ export class CatalogueService {
   }
 
   async listProducts(
-    market: MarketCode,
+    market: MarketRecord,
     query: ListProductsQuery,
   ): Promise<Page<ProductSummaryView>> {
     const page = await this.repo.queryProducts({
-      market,
+      market: market.code,
       categorySlug: query.category,
       q: query.q,
       sort: query.sort as ProductSort | undefined,
       page: query.page,
       pageSize: query.pageSize,
     });
-    return { ...page, items: page.items.map((p) => toSummary(p, market)) };
+    return { ...page, items: page.items.map((p) => toSummary(p, market.code)) };
   }
 
-  async getProduct(market: MarketCode, slug: string): Promise<ProductDetailView | null> {
+  async getProduct(market: MarketRecord, slug: string): Promise<ProductDetailView | null> {
     const product = await this.repo.getProductBySlug(slug);
-    if (!product || !product.markets[market].active) return null;
+    if (!product || !product.markets[market.code].active) return null;
     const category = await this.repo.getCategoryById(product.categoryId);
     return toDetail(product, category, market);
   }
@@ -111,9 +112,9 @@ function toSummary(p: Product, market: MarketCode): ProductSummaryView {
   };
 }
 
-function toDetail(p: Product, category: Category | null, market: MarketCode): ProductDetailView {
+function toDetail(p: Product, category: Category | null, rules: MarketRecord): ProductDetailView {
+  const market = rules.code;
   const { image: _image, ...summary } = toSummary(p, market);
-  const rules = markets[market];
   const marketFlags = p.markets[market];
   return {
     ...summary,
@@ -135,7 +136,7 @@ function toDetail(p: Product, category: Category | null, market: MarketCode): Pr
       },
     })),
     sizeChart: category?.sizeChart ?? null,
-    delivery: { minDays: rules.deliveryDays.min, maxDays: rules.deliveryDays.max },
+    delivery: { minDays: rules.deliveryDaysMin, maxDays: rules.deliveryDaysMax },
     codAvailable: rules.codAvailable && marketFlags.codAvailable,
     freeDelivery: marketFlags.freeDelivery,
     returnWindowDays: rules.returnWindowDays,

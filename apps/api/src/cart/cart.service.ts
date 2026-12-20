@@ -1,9 +1,10 @@
 import { Inject, Injectable, UnprocessableEntityException } from '@nestjs/common';
-import { demoCoupons, lineTotal, markets, priceBag } from '@kapda/catalog';
+import { demoCoupons, lineTotal, priceBag } from '@kapda/catalog';
 import type { BagLine, BagTotals, CouponRule, MarketCode, MediaItem } from '@kapda/catalog';
 
 import { CATALOGUE_REPOSITORY } from '../catalogue/catalogue.repository';
 import type { CatalogueRepository } from '../catalogue/catalogue.repository';
+import type { MarketRecord } from '../market/market.types';
 import type { PriceCartBody } from './dto/price-cart.body';
 
 export interface PricedLine {
@@ -36,7 +37,8 @@ export interface PricedCart {
 export class CartService {
   constructor(@Inject(CATALOGUE_REPOSITORY) private readonly repo: CatalogueRepository) {}
 
-  async price(market: MarketCode, body: PriceCartBody): Promise<PricedCart> {
+  async price(rules: MarketRecord, body: PriceCartBody): Promise<PricedCart> {
+    const market = rules.code;
     const quantities = mergeQuantities(body.items);
     const hits = await this.repo.findVariants([...quantities.keys()]);
 
@@ -77,7 +79,7 @@ export class CartService {
     const rule = findCoupon(market, body.couponCode);
     const totals = priceBag({
       lines: bagLines,
-      market: markets[market],
+      market: rules,
       coupon: rule ?? undefined,
     });
     return { market, totals, lines, coupon: couponOutcome(body.couponCode, rule, totals) };
