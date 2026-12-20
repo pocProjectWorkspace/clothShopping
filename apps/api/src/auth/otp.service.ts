@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import type { MarketCode } from '@kapda/catalog';
 import type { Redis } from 'ioredis';
@@ -41,19 +42,40 @@ export class OtpService {
     return code;
   }
 
+  /**
+   * Counts the attempt before comparing, so parallel guesses can never exceed the limit, and
+   * compares in constant time.
+   */
   async verify(market: MarketCode, phone: string, code: string): Promise<OtpVerification> {
     const key = otpKey(market, phone);
-    const stored = await this.redis.hget(key, 'hash');
-    if (!stored) return { ok: false, reason: 'expired' };
-    if (stored === hashCode(code, phone, this.config.otp.secret)) {
+    const [[, stored], [, attempts]] = (await this.redis
+      .multi()
+      .hget(key, 'hash')
+      .hincrby(key, 'attempts', 1)
+      .exec()) as [[null, string | null], [null, number]];
+    if (!stored) {
+      // HINCRBY created a stray key for an unknown challenge; remove it.
+      await this.redis.del(key);
+      return { ok: false, reason: 'expired' };
+    }
+    if (attempts > OTP_MAX_ATTEMPTS) {
+      await this.redis.del(key);
+      return { ok: false, reason: 'too_many_attempts' };
+    }
+    if (safeEqual(stored, hashCode(code, phone, this.config.otp.secret))) {
       await this.redis.del(key);
       return { ok: true };
     }
-    const attempts = await this.redis.hincrby(key, 'attempts', 1);
     if (attempts >= OTP_MAX_ATTEMPTS) {
       await this.redis.del(key);
       return { ok: false, reason: 'too_many_attempts' };
     }
     return { ok: false, reason: 'wrong_code', attemptsLeft: OTP_MAX_ATTEMPTS - attempts };
   }
+}
+
+function safeEqual(a: string, b: string): boolean {
+  const ab = Buffer.from(a);
+  const bb = Buffer.from(b);
+  return ab.length === bb.length && timingSafeEqual(ab, bb);
 }

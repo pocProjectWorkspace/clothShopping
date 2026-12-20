@@ -13,8 +13,11 @@ export default defineConfig({
       NODE_ENV: 'test',
       DATABASE_URL:
         process.env['DATABASE_URL_TEST'] ?? 'postgres://kapda:kapda@localhost:5433/kapda_test',
-      REDIS_URL: process.env['REDIS_URL'] ?? 'redis://localhost:6380',
+      // Redis db 1 is the throwaway one; db 0 belongs to local development.
+      REDIS_URL: process.env['REDIS_URL'] ?? 'redis://localhost:6380/1',
       OTP_SECRET: 'test-otp-secret-not-for-production',
+      JWT_SECRET: 'test-jwt-secret-not-for-production-0000',
+      JWT_REFRESH_SECRET: 'test-refresh-secret-not-for-production',
       TRUST_PROXY: '1',
       SMS_MODE: 'fake',
     },

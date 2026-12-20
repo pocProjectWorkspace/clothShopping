@@ -49,7 +49,7 @@ jobs:
       NODE_ENV: test
       DATABASE_URL: postgres://kapda:kapda@localhost:5433/kapda_test
       DATABASE_URL_TEST: postgres://kapda:kapda@localhost:5433/kapda_test
-      REDIS_URL: redis://localhost:6380
+      REDIS_URL: redis://localhost:6380/1
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

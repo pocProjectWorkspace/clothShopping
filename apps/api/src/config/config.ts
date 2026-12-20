@@ -59,6 +59,10 @@ const EnvSchema = z
     TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
     /** Server secret mixed into the OTP hash. */
     OTP_SECRET: z.string().min(16),
+    /** Signs access tokens (HS256). Rotated every 90 days. */
+    JWT_SECRET: z.string().min(32),
+    /** Keys the hash of stored refresh tokens, so a database copy alone cannot be replayed. */
+    JWT_REFRESH_SECRET: z.string().min(32),
     OTP_REQUESTS_PER_HOUR: z.coerce.number().int().min(1).default(5),
     /** fake records messages (tests, local dev); live uses MSG91 for IN and the UAE gateway for AE. */
     SMS_MODE: z.enum(['fake', 'live']).default('fake'),
@@ -101,6 +105,7 @@ export interface AppConfig {
   marketHosts: Record<string, 'IN' | 'AE'>;
   trustProxy: number;
   otp: { secret: string; requestsPerHour: number };
+  jwt: { secret: string; refreshSecret: string };
   sms: {
     mode: 'fake' | 'live';
     msg91: { authKey: string; templateId: string; senderId: string } | null;
@@ -137,6 +142,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     marketHosts: e.MARKET_HOSTS,
     trustProxy: e.TRUST_PROXY,
     otp: { secret: e.OTP_SECRET, requestsPerHour: e.OTP_REQUESTS_PER_HOUR },
+    jwt: { secret: e.JWT_SECRET, refreshSecret: e.JWT_REFRESH_SECRET },
     sms: {
       mode: e.SMS_MODE,
       msg91:

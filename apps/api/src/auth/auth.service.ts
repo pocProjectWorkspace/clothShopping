@@ -9,7 +9,7 @@ import { SMS_PROVIDERS } from '../sms/sms.provider';
 import type { SmsProviders } from '../sms/sms.provider';
 import { UsersRepository } from '../users/users.repository';
 import type { User } from '../users/users.repository';
-import { OTP_TTL_SECONDS, OtpService } from './otp.service';
+import { OTP_MAX_ATTEMPTS, OTP_TTL_SECONDS, OtpService } from './otp.service';
 import { normalisePhone } from './phone';
 
 const HOUR = 3600;
@@ -49,8 +49,17 @@ export class AuthService {
   }
 
   /** Checks the code, then finds the user or signs a new shopper up. */
-  async verifyOtp(market: MarketRecord, rawPhone: string, code: string): Promise<SignedIn> {
+  async verifyOtp(
+    market: MarketRecord,
+    rawPhone: string,
+    code: string,
+    ip: string,
+  ): Promise<SignedIn> {
     const phone = this.toE164(market, rawPhone);
+    // Guessing is bounded per challenge (five attempts) and, on top, per IP and per number.
+    const limit = this.config.otp.requestsPerHour * OTP_MAX_ATTEMPTS;
+    await this.rateLimit.enforce(`otp-verify:ip:${ip}`, limit, HOUR);
+    await this.rateLimit.enforce(`otp-verify:phone:${phone}`, limit, HOUR);
     const result = await this.otp.verify(market.code, phone, code);
     if (!result.ok) {
       throw new UnauthorizedException({

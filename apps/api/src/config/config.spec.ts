@@ -6,6 +6,8 @@ const valid = {
   DATABASE_URL: 'postgres://kapda:kapda@localhost:5432/kapda',
   REDIS_URL: 'redis://localhost:6379',
   OTP_SECRET: 'a-test-secret-with-16-chars',
+  JWT_SECRET: 'j'.repeat(32),
+  JWT_REFRESH_SECRET: 'r'.repeat(32),
 };
 
 describe('loadConfig', () => {

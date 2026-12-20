@@ -80,13 +80,47 @@ describe('phone OTP sign-in (T2.2)', () => {
     const good = lastCode(to);
     const wrong = good === '000000' ? '000001' : '000000';
     for (let left = 4; left >= 1; left--) {
-      const res = await api().post('/v1/auth/verify').send({ phone: to, code: wrong }).expect(401);
+      const res = await api()
+        .post('/v1/auth/verify')
+        .set('X-Forwarded-For', freshIp())
+        .send({ phone: to, code: wrong })
+        .expect(401);
       expect(res.body).toMatchObject({ reason: 'wrong_code', attemptsLeft: left });
     }
-    const last = await api().post('/v1/auth/verify').send({ phone: to, code: wrong }).expect(401);
+    const last = await api()
+      .post('/v1/auth/verify')
+      .set('X-Forwarded-For', freshIp())
+      .send({ phone: to, code: wrong })
+      .expect(401);
     expect(last.body).toMatchObject({ reason: 'too_many_attempts' });
     // Even the right code no longer works: the challenge is gone.
-    const after = await api().post('/v1/auth/verify').send({ phone: to, code: good }).expect(401);
+    const after = await api()
+      .post('/v1/auth/verify')
+      .set('X-Forwarded-For', freshIp())
+      .send({ phone: to, code: good })
+      .expect(401);
+    expect(after.body.reason).toBe('expired');
+  });
+
+  it('never allows more than five guesses even when they arrive at the same time', async () => {
+    const to = phone(7);
+    await requestOtp(to).expect(200);
+    const good = lastCode(to);
+    const wrong = good === '000000' ? '000001' : '000000';
+    const ip = freshIp();
+    const results = await Promise.all(
+      Array.from({ length: 20 }, () =>
+        api().post('/v1/auth/verify').set('X-Forwarded-For', ip).send({ phone: to, code: wrong }),
+      ),
+    );
+    const wrongCode = results.filter((r) => r.body.reason === 'wrong_code').length;
+    expect(wrongCode).toBeLessThanOrEqual(4);
+    expect(results.every((r) => r.status === 401)).toBe(true);
+    const after = await api()
+      .post('/v1/auth/verify')
+      .set('X-Forwarded-For', freshIp())
+      .send({ phone: to, code: good })
+      .expect(401);
     expect(after.body.reason).toBe('expired');
   });
 
@@ -97,7 +131,11 @@ describe('phone OTP sign-in (T2.2)', () => {
     expect(await redis.ttl(otpKey('IN', to))).toBeGreaterThan(290);
     await redis.pexpire(otpKey('IN', to), 1);
     await new Promise((r) => setTimeout(r, 5));
-    const res = await api().post('/v1/auth/verify').send({ phone: to, code }).expect(401);
+    const res = await api()
+      .post('/v1/auth/verify')
+      .set('X-Forwarded-For', freshIp())
+      .send({ phone: to, code })
+      .expect(401);
     expect(res.body.reason).toBe('expired');
     const none = await api()
       .post('/v1/auth/verify')
