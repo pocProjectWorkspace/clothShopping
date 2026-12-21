@@ -6,6 +6,8 @@ const apiUrl = process.env['API_URL'] ?? 'http://localhost:4000';
 export default defineConfig({
   testDir: './e2e',
   timeout: 30_000,
+  // A laptop running the API, Next.js and Chromium at once can stall for a few seconds.
+  expect: { timeout: 10_000 },
   fullyParallel: true,
   reporter: process.env['CI'] ? 'github' : 'list',
   use: {
@@ -22,6 +24,9 @@ export default defineConfig({
       url: `${apiUrl}/v1/health`,
       reuseExistingServer: !process.env['CI'],
       timeout: 60_000,
+      // The sign-in test requests a code on every run; the real limit (5 an hour per IP) is
+      // covered by the API's own e2e tests. A dev API started by hand keeps the real limit.
+      env: { OTP_REQUESTS_PER_HOUR: '1000' },
     },
     {
       command: `npx next start --port ${port}`,

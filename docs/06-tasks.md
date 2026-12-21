@@ -71,6 +71,7 @@ No code exists yet; the docs describe the monorepo the later phases assume. Phas
     - Acceptance: a Playwright test signs in with the fake SMS adapter and sees the account page; the route is absent when `SMS_MODE=live`.
 
 **Gate 2:** a shopper can sign in and browse a real catalogue in both markets.
+  - Checked 2026-12-21 locally and in CI: the Playwright journeys (home, category, search, product, bag with the market coupon, sign in with a one-time code, reload, sign out) pass against the API for an `IN` build and an `AE` build, and the API e2e suite (92 tests) is green. There is no staging environment yet (T6.3 and T6.5 create it), so the search benchmark re-run on staging carries over to Gate 3. Phase 3 and Phase 7 may start.
 
 ## Phase 3: Cart, checkout and payments (weeks 6 to 8)
 

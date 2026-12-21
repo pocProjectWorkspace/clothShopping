@@ -1,4 +1,10 @@
+import { discountPercent } from '@kapda/catalog';
 import { expect, test } from '@playwright/test';
+
+import { coupon, expectedTotals, money, product, variant } from './market';
+
+const kurta = product('mustard-embroidered-cotton-kurta-set');
+const coord = product('lavender-linen-co-ord-set');
 
 test('home shows deals and the bottom navigation', async ({ page }) => {
   await page.goto('/');
@@ -7,13 +13,12 @@ test('home shows deals and the bottom navigation', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Kurtis' })).toBeVisible();
 });
 
-test('product page prices in INR and adds to the bag', async ({ page }) => {
-  await page.goto('/p/mustard-embroidered-cotton-kurta-set');
-  await expect(
-    page.getByRole('heading', { name: 'Mustard embroidered cotton kurta set with dupatta' }),
-  ).toBeVisible();
-  await expect(page.getByText('₹349', { exact: true }).first()).toBeVisible();
-  await expect(page.getByText('65% off').first()).toBeVisible();
+test('product page prices in the market currency and adds to the bag', async ({ page }) => {
+  const m = variant(kurta.slug, 'M');
+  await page.goto(`/p/${kurta.slug}`);
+  await expect(page.getByRole('heading', { name: kurta.title })).toBeVisible();
+  await expect(page.getByText(money(m.amount), { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(`${discountPercent(m.amount, m.mrp)}% off`).first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Share' })).toBeVisible();
   // The marketplace-era button with a referral amount must not come back (T1.1).
   await expect(page.getByRole('button', { name: /&\s*earn/i })).toHaveCount(0);
@@ -23,23 +28,35 @@ test('product page prices in INR and adds to the bag', async ({ page }) => {
   await expect(page.getByRole('link', { name: /Bag, 1 item/ })).toBeVisible();
 });
 
-test('bag prices on the shared rules with the SAVE50 coupon', async ({ page }) => {
-  await page.goto('/p/mustard-embroidered-cotton-kurta-set');
+test('bag prices on the server with the market coupon', async ({ page }) => {
+  await page.goto(`/p/${kurta.slug}`);
   await page.getByRole('radio', { name: 'M', exact: true }).check();
   await page.getByRole('button', { name: 'Add to bag' }).click();
-  await page.goto('/p/lavender-linen-co-ord-set');
+  await page.goto(`/p/${coord.slug}`);
   await page.getByRole('radio', { name: 'S', exact: true }).check();
   await page.getByRole('button', { name: 'Add to bag' }).click();
 
+  // Two kurtas and one co-ord clear the coupon's minimum order in both markets.
+  const totals = expectedTotals([
+    { slug: kurta.slug, size: 'M', quantity: 2 },
+    { slug: coord.slug, size: 'S' },
+  ]);
   await page.goto('/bag');
   await expect(page.getByRole('heading', { name: 'My bag' })).toBeVisible();
   await expect(page.getByText('2 items')).toBeVisible();
+  await page
+    .getByRole('group', { name: `Quantity, ${kurta.title}` })
+    .getByRole('button', { name: 'Increase quantity' })
+    .click();
+  await expect(page.getByText('3 items')).toBeVisible();
   await page.getByRole('button', { name: 'Apply a coupon' }).click();
-  await page.getByPlaceholder('Coupon code').fill('SAVE50');
+  await page.getByPlaceholder('Coupon code').fill(coupon.code);
   await page.getByRole('button', { name: 'Apply', exact: true }).click();
-  await expect(page.getByText('SAVE50 applied · ₹50 off')).toBeVisible();
-  await expect(page.getByTestId('order-total')).toHaveText('₹748');
-  await expect(page.getByText('You save ₹1,550')).toBeVisible();
+  await expect(
+    page.getByText(`${coupon.code} applied · ${money(totals.couponDiscount)} off`),
+  ).toBeVisible();
+  await expect(page.getByTestId('order-total')).toHaveText(money(totals.total));
+  await expect(page.getByText(`You save ${money(totals.savings)}`)).toBeVisible();
 });
 
 test('empty bag shows an empty state with a next step', async ({ page }) => {
@@ -52,9 +69,7 @@ test('category page lists products from the API with a result count', async ({ p
   await page.goto('/c/kurtis');
   await expect(page.getByRole('heading', { name: 'Kurtis' })).toBeVisible();
   await expect(page.getByText(/\d+ styles/)).toBeVisible();
-  await expect(
-    page.getByRole('link', { name: /Mustard embroidered cotton kurta set/ }).first(),
-  ).toBeVisible();
+  await expect(page.getByRole('link', { name: new RegExp(kurta.title) }).first()).toBeVisible();
 });
 
 test('search finds kurtis for "kurta" through the search index', async ({ page }) => {
