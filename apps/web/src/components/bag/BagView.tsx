@@ -7,10 +7,8 @@ import Link from 'next/link';
 import { EmptyState } from '@/components/EmptyState';
 import { BagIcon, MinusIcon, PlusIcon } from '@/components/icons';
 import { PageHeader } from '@/components/PageHeader';
-import { usePricedCart } from '@/lib/cart';
-import { useHydrated } from '@/lib/hydration';
+import { useBag } from '@/lib/bag';
 import { market } from '@/lib/market';
-import { useBagStore } from '@/store/bag';
 import { MAX_QUANTITY } from '@/store/bag.logic';
 
 import { CouponBox } from './CouponBox';
@@ -25,17 +23,15 @@ function Skeleton() {
   );
 }
 
-/** The bag. Items live on the device; every price, discount, fee and total comes from the API. */
+/**
+ * The bag. Items live on the device for guests and on the account once signed in; every price,
+ * discount, fee and total comes from the API either way.
+ */
 export function BagView() {
-  const hydrated = useHydrated();
-  const items = useBagStore((s) => s.items);
-  const couponCode = useBagStore((s) => s.couponCode);
-  const setQuantity = useBagStore((s) => s.setQuantity);
-  const remove = useBagStore((s) => s.remove);
-  const removeMany = useBagStore((s) => s.removeMany);
-  const state = usePricedCart(items, couponCode, hydrated, removeMany);
+  const bag = useBag();
+  const { setQuantity, remove, applyCoupon, removeCoupon } = bag;
 
-  if (!hydrated || (items.length > 0 && state.status === 'loading' && !state.cart)) {
+  if (bag.status === 'loading') {
     return (
       <>
         <PageHeader title={t('bag.title')} backHref="/" />
@@ -44,7 +40,7 @@ export function BagView() {
     );
   }
 
-  if (items.length === 0) {
+  if (bag.status === 'empty') {
     return (
       <>
         <PageHeader title={t('bag.title')} backHref="/" />
@@ -58,7 +54,7 @@ export function BagView() {
     );
   }
 
-  if (state.status === 'error' || state.status === 'idle') {
+  if (bag.status === 'error' || !bag.cart) {
     return (
       <>
         <PageHeader title={t('bag.title')} backHref="/" />
@@ -67,8 +63,8 @@ export function BagView() {
     );
   }
 
-  const cart = state.cart!;
-  const busy = state.status === 'loading';
+  const cart = bag.cart;
+  const busy = bag.busy;
   const { totals, lines } = cart;
   const count = totals.itemCount;
   const toFreeDelivery = market.freeDeliveryThreshold - (totals.subtotal - totals.couponDiscount);
@@ -185,6 +181,8 @@ export function BagView() {
             currency={totals.currency}
             subtotal={totals.subtotal}
             busy={busy}
+            applyCoupon={applyCoupon}
+            removeCoupon={removeCoupon}
           />
           {toFreeDelivery > 0 && totals.deliveryFee > 0 && (
             <p className="mt-2 text-xs font-semibold text-success">

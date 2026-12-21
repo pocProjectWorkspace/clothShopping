@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { BagIcon, CheckIcon, ShareIcon } from '@/components/icons';
-import { useBagStore } from '@/store/bag';
+import { useBag } from '@/lib/bag';
 
 export interface VariantOption {
   id: string;
@@ -28,7 +28,7 @@ export function ProductActions({
   trueToSizePct: number;
   sizeChart: ReactNode;
 }) {
-  const add = useBagStore((s) => s.add);
+  const { add } = useBag();
   const [selected, setSelected] = useState<string | null>(
     variants.length === 1 ? variants[0]!.id : null,
   );

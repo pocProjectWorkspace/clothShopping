@@ -3,15 +3,12 @@
 import { t } from '@kapda/catalog';
 import Link from 'next/link';
 
-import { useHydrated } from '@/lib/hydration';
-import { bagCount, useBagStore } from '@/store/bag';
+import { useBag } from '@/lib/bag';
 
 import { BagIcon } from './icons';
 
 export function BagLink() {
-  const hydrated = useHydrated();
-  const count = useBagStore((s) => bagCount(s.items));
-  const shown = hydrated ? count : 0;
+  const shown = useBag().count;
   const label = shown === 1 ? t('bag.item') : t('bag.items', { count: shown });
   return (
     <Link

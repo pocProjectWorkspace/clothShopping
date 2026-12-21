@@ -5,7 +5,6 @@ import type { CouponOutcome, Currency } from '@kapda/catalog';
 import { useState } from 'react';
 
 import { TagIcon } from '@/components/icons';
-import { useBagStore } from '@/store/bag';
 
 /**
  * Coupon entry. The server decides whether a code exists and applies; this only shows the
@@ -16,15 +15,17 @@ export function CouponBox({
   currency,
   subtotal,
   busy,
+  applyCoupon,
+  removeCoupon,
 }: {
   outcome: CouponOutcome | null;
   currency: Currency;
   /** Server subtotal, used only to say how much more unlocks a coupon. */
   subtotal: number;
   busy: boolean;
+  applyCoupon: (code: string) => void;
+  removeCoupon: () => void;
 }) {
-  const applyCoupon = useBagStore((s) => s.applyCoupon);
-  const removeCoupon = useBagStore((s) => s.removeCoupon);
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
   const money = (amount: number) => formatMoney(amount, currency);

@@ -7,11 +7,9 @@ import { EmptyState } from '@/components/EmptyState';
 import { UserIcon } from '@/components/icons';
 import { logout, useSession } from '@/lib/auth';
 import { maskPhone } from '@/lib/otp.logic';
-import { useSessionStore } from '@/store/session';
 
 export function AccountView() {
   const session = useSession();
-  const signOut = useSessionStore((s) => s.signOut);
   const [busy, setBusy] = useState(false);
 
   if (session.status === 'unknown') {
@@ -56,9 +54,8 @@ export function AccountView() {
           try {
             await logout();
           } catch {
-            // The cookie may already be gone; the local session ends either way.
+            // The cookie may already be gone; logout() ends the local session either way.
           } finally {
-            signOut();
             setBusy(false);
           }
         }}
