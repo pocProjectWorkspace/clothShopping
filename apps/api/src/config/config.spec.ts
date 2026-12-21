@@ -45,6 +45,13 @@ describe('loadConfig', () => {
     });
   });
 
+  it('refuses a fake courier in production and demands the partner keys when live', () => {
+    expect(() => loadConfig({ ...valid, NODE_ENV: 'production', COURIER_MODE: 'fake' })).toThrow(
+      /COURIER_MODE/,
+    );
+    expect(() => loadConfig({ ...valid, COURIER_MODE: 'live' })).toThrow(/SHIPROCKET_EMAIL/);
+  });
+
   it('parses MARKET_HOSTS and rejects a bad pair', () => {
     expect(loadConfig({ ...valid, MARKET_HOSTS: 'Shop.Example.in=IN' }).marketHosts).toEqual({
       'shop.example.in': 'IN',
@@ -71,6 +78,17 @@ describe('loadConfig', () => {
       MEDIA_STORAGE: 's3',
       S3_BUCKET_MEDIA: 'b',
       CDN_URL: 'https://cdn.kapda.ae',
+      COURIER_MODE: 'live',
+      SHIPROCKET_EMAIL: 'ops@kapda.in',
+      SHIPROCKET_PASSWORD: 'p',
+      SHIPROCKET_PICKUP_POSTCODE: '110001',
+      UAE_COURIER_URL: 'https://courier.example.ae',
+      UAE_COURIER_API_KEY: 'k',
+    });
+    expect(config.courier).toEqual({
+      mode: 'live',
+      shiprocket: { email: 'ops@kapda.in', password: 'p', pickupPostcode: '110001' },
+      uae: { url: 'https://courier.example.ae', apiKey: 'k' },
     });
     expect(config.port).toBe(4100);
     expect(config.nodeEnv).toBe('production');

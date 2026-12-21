@@ -26,8 +26,9 @@ All configuration comes from environment variables, validated at start-up (task 
 | `S3_BUCKET_MEDIA`, `S3_BUCKET_PRIVATE`, `CDN_URL` | api, web | Images; invoices and labels in the private bucket |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | api (IN) | Payments |
 | `UAE_GATEWAY_*` | api (AE) | Depends on the chosen gateway |
-| `SHIPROCKET_EMAIL`, `SHIPROCKET_PASSWORD` | api (IN) | Courier |
-| `UAE_COURIER_*` | api (AE) | Depends on the chosen courier |
+| `COURIER_MODE` | api | `live` in production; `fake` answers from a rule in tests and development |
+| `SHIPROCKET_EMAIL`, `SHIPROCKET_PASSWORD`, `SHIPROCKET_PICKUP_POSTCODE` | api (IN) | Courier; the pickup postcode is the India warehouse |
+| `UAE_COURIER_URL`, `UAE_COURIER_API_KEY` | api (AE) | Depends on the chosen courier |
 | `MSG91_AUTH_KEY`, `UAE_SMS_*`, `WHATSAPP_*`, `FCM_*`, `EMAIL_*` | api | Notifications |
 | `SENTRY_DSN`, `OTEL_EXPORTER_OTLP_ENDPOINT` | api, web, admin | Observability |
 | `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_MARKET` | web, admin | Public values only |

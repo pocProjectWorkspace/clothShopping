@@ -114,6 +114,18 @@ export interface CartView extends PricedCart {
   skipped?: string[];
 }
 
+/** Answer to GET /serviceability: can we deliver there, when, and is cash on delivery on. */
+export interface ServiceabilityView {
+  market: MarketCode;
+  location: { postal: string } | { region: string };
+  serviceable: boolean;
+  codAvailable: boolean;
+  etaDays: { min: number; max: number } | null;
+  /** Calendar dates (YYYY-MM-DD) the parcel should arrive between. */
+  deliveryWindow: { from: string; to: string } | null;
+  courier: string | null;
+}
+
 /** The signed-in shopper as the API shows them to themselves. */
 export interface PublicUserView {
   id: string;

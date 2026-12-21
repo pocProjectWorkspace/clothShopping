@@ -87,6 +87,16 @@ const EnvSchema = z
     UAE_SMS_URL: url(['https']).optional(),
     UAE_SMS_API_KEY: z.string().min(1).optional(),
     UAE_SMS_SENDER_ID: z.string().min(1).optional(),
+    /** fake answers serviceability from a rule (tests, local dev); live uses Shiprocket for IN and the UAE courier for AE. */
+    COURIER_MODE: z.enum(['fake', 'live']).default('fake'),
+    SHIPROCKET_EMAIL: z.string().min(1).optional(),
+    SHIPROCKET_PASSWORD: z.string().min(1).optional(),
+    SHIPROCKET_PICKUP_POSTCODE: z
+      .string()
+      .regex(/^[1-9][0-9]{5}$/)
+      .optional(),
+    UAE_COURIER_URL: url(['https']).optional(),
+    UAE_COURIER_API_KEY: z.string().min(1).optional(),
   })
   .superRefine((e, ctx) => {
     if (e.NODE_ENV === 'production' && e.MEDIA_STORAGE !== 's3') {
@@ -126,6 +136,29 @@ const EnvSchema = z
           ctx.addIssue({ code: 'custom', path: [key], message: 'is required when SMS_MODE=live' });
       }
     }
+    if (e.NODE_ENV === 'production' && e.COURIER_MODE !== 'live') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['COURIER_MODE'],
+        message: 'must be live in production',
+      });
+    }
+    if (e.COURIER_MODE === 'live') {
+      for (const key of [
+        'SHIPROCKET_EMAIL',
+        'SHIPROCKET_PASSWORD',
+        'SHIPROCKET_PICKUP_POSTCODE',
+        'UAE_COURIER_URL',
+        'UAE_COURIER_API_KEY',
+      ] as const) {
+        if (!e[key])
+          ctx.addIssue({
+            code: 'custom',
+            path: [key],
+            message: 'is required when COURIER_MODE=live',
+          });
+      }
+    }
   });
 
 export interface AppConfig {
@@ -156,6 +189,11 @@ export interface AppConfig {
     mode: 'fake' | 'live';
     msg91: { authKey: string; templateId: string; senderId: string } | null;
     uae: { url: string; apiKey: string; senderId: string } | null;
+  };
+  courier: {
+    mode: 'fake' | 'live';
+    shiprocket: { email: string; password: string; pickupPostcode: string } | null;
+    uae: { url: string; apiKey: string } | null;
   };
 }
 
@@ -212,6 +250,21 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       uae:
         e.UAE_SMS_URL && e.UAE_SMS_API_KEY && e.UAE_SMS_SENDER_ID
           ? { url: e.UAE_SMS_URL, apiKey: e.UAE_SMS_API_KEY, senderId: e.UAE_SMS_SENDER_ID }
+          : null,
+    },
+    courier: {
+      mode: e.COURIER_MODE,
+      shiprocket:
+        e.SHIPROCKET_EMAIL && e.SHIPROCKET_PASSWORD && e.SHIPROCKET_PICKUP_POSTCODE
+          ? {
+              email: e.SHIPROCKET_EMAIL,
+              password: e.SHIPROCKET_PASSWORD,
+              pickupPostcode: e.SHIPROCKET_PICKUP_POSTCODE,
+            }
+          : null,
+      uae:
+        e.UAE_COURIER_URL && e.UAE_COURIER_API_KEY
+          ? { url: e.UAE_COURIER_URL, apiKey: e.UAE_COURIER_API_KEY }
           : null,
     },
   };
