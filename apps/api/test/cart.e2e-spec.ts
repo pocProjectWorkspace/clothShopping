@@ -158,6 +158,25 @@ describe('server cart (T3.1a)', () => {
     expect(same.lines.map((l) => l.quantity)).toEqual([10, 1]);
   });
 
+  it('merges one device bag only once, however many times the request is repeated', async () => {
+    const s = await signIn(app, phone(7));
+    const h = bearer(s.accessToken);
+    const bagId = '7d1b9a1e-2c4f-4c7a-9b1e-5e2c3f4a5b6c';
+    const body = { bagId, items: [{ variantId: kurtaM, quantity: 2 }] };
+    const first = (await api().post('/v1/cart/merge').set(h).send(body).expect(200))
+      .body as CartView;
+    expect(first.lines[0]!.quantity).toBe(2);
+    // The response was lost and the device tried again with the same bag.
+    const again = (await api().post('/v1/cart/merge').set(h).send(body).expect(200))
+      .body as CartView;
+    expect(again.lines[0]!.quantity).toBe(2);
+    // A different bag (new id) does add up.
+    const other = { ...body, bagId: '0f0e0d0c-0b0a-4908-8706-050403020100' };
+    const third = (await api().post('/v1/cart/merge').set(h).send(other).expect(200))
+      .body as CartView;
+    expect(third.lines[0]!.quantity).toBe(4);
+  });
+
   it('keeps a Redis hot copy and falls back to Postgres when it is gone', async () => {
     const s = await signIn(app, phone(5));
     const h = bearer(s.accessToken);

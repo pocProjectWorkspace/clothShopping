@@ -9,7 +9,8 @@ export default defineConfig({
   // A laptop running the API, Next.js and Chromium at once can stall for a few seconds.
   expect: { timeout: 10_000 },
   fullyParallel: true,
-  reporter: process.env['CI'] ? 'github' : 'list',
+  // CI keeps an HTML report next to the retained traces so a failure can be replayed.
+  reporter: process.env['CI'] ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: `http://localhost:${port}`,
     trace: 'retain-on-failure',

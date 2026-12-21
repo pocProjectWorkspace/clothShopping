@@ -149,5 +149,7 @@ jobs:
         if: failure()
         with:
           name: playwright-report-${{ matrix.market }}
-          path: apps/web/playwright-report
+          path: |
+            apps/web/playwright-report
+            apps/web/test-results
           retention-days: 7

@@ -30,9 +30,11 @@ let loading: Promise<void> | null = null;
 
 /**
  * Loads the account cart once per sign-in. If this device still has a guest bag, it is merged
- * into the account first (CART-2) and then cleared, so items are never counted twice.
+ * into the account first (CART-2) and then cleared, so items are never counted twice. The sign-in
+ * form awaits this before it navigates, so a page load cannot interrupt the merge; the bag id
+ * makes a repeated merge harmless anyway.
  */
-function loadAccountCart(): Promise<void> {
+export function syncAccountCart(): Promise<void> {
   loading ??= (async () => {
     const store = useAccountCartStore.getState();
     store.start();
@@ -43,6 +45,7 @@ function loadAccountCart(): Promise<void> {
         cart = await authedFetch<CartView>('/v1/cart/merge', {
           method: 'POST',
           body: {
+            ...(local.id ? { bagId: local.id } : {}),
             items: local.items,
             ...(local.couponCode ? { couponCode: local.couponCode } : {}),
           },
@@ -91,7 +94,7 @@ export function useBag(): Bag {
   );
 
   useEffect(() => {
-    if (signedIn && account.status === 'idle') void loadAccountCart();
+    if (signedIn && account.status === 'idle') void syncAccountCart();
   }, [signedIn, account.status]);
 
   const add = useCallback(
@@ -137,10 +140,11 @@ export function useBag(): Bag {
 
   if (signedIn) {
     const cart = account.cart;
-    const count = cart?.totals.itemCount ?? 0;
+    // Until the account cart has answered, the device bag (not yet merged) is the best count.
+    const count = cart?.totals.itemCount ?? bagCount(local.items);
     if (account.status === 'error')
       return { status: 'error', cart, count, busy: false, ...actions };
-    if (!cart) return { status: 'loading', cart: null, count, busy: account.busy, ...actions };
+    if (!cart) return { status: 'loading', cart: null, count, busy: true, ...actions };
     return {
       status: cart.lines.length === 0 ? 'empty' : 'ready',
       cart,

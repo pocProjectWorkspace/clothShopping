@@ -92,8 +92,27 @@ export class CartService {
     return this.view(userId, rules, await this.store.save(userId, { ...current, couponCode }));
   }
 
-  /** Folds the device bag into the account cart at sign-in (CART-2). */
+  /**
+   * Folds the device bag into the account cart at sign-in (CART-2). With a bag id the merge is
+   * idempotent: the same device bag counts once however often the request arrives.
+   */
   async merge(userId: string, rules: MarketRecord, body: MergeCartBody): Promise<CartView> {
+    if (body.bagId && !(await this.store.claimMerge(userId, body.bagId))) {
+      return { ...(await this.get(userId, rules)), skipped: [] };
+    }
+    try {
+      return await this.mergeInto(userId, rules, body);
+    } catch (err) {
+      if (body.bagId) await this.store.releaseMerge(userId, body.bagId);
+      throw err;
+    }
+  }
+
+  private async mergeInto(
+    userId: string,
+    rules: MarketRecord,
+    body: MergeCartBody,
+  ): Promise<CartView> {
     const current = await this.store.get(userId);
     const hits = await this.repo.findVariants(body.items.map((i) => i.variantId));
     const skipped: string[] = [];

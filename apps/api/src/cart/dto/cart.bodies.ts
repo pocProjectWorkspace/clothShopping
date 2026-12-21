@@ -17,6 +17,8 @@ export type SetCartCouponBody = z.infer<typeof SetCartCouponBodySchema>;
 
 /** The device bag, as the client stored it. Prices never travel. */
 export const MergeCartBodySchema = z.object({
+  /** Stable id of the device bag, so a repeated merge of the same bag is a no-op. */
+  bagId: z.string().uuid().optional(),
   items: z
     .array(
       z.object({

@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 
 import { ApiError } from '@/lib/api';
 import { requestOtp, verifyOtp } from '@/lib/auth';
+import { syncAccountCart } from '@/lib/bag';
 import { market } from '@/lib/market';
 import { OTP_LENGTH } from '@/lib/otp.logic';
 import { useSessionStore } from '@/store/session';
@@ -54,6 +55,8 @@ export function LoginForm({ next = '/account' }: { next?: string }) {
     try {
       const session = await verifyOtp(to, code);
       signIn(session);
+      // Merge the device bag into the account before leaving, so navigation cannot cut it short.
+      await syncAccountCart();
       router.replace(next);
     } catch (err) {
       setError(messageFor(err, 'code'));

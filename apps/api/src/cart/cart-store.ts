@@ -15,6 +15,7 @@ export interface StoredCart {
 
 const EMPTY: StoredCart = { items: [], couponCode: null };
 const HOT_TTL_SECONDS = 7 * 24 * 60 * 60;
+const MERGE_MARK_TTL_SECONDS = 30 * 24 * 60 * 60;
 
 /**
  * Where a shopper's cart lives: Postgres is the source of truth and Redis holds a hot copy that
@@ -59,6 +60,25 @@ export class CartStore {
     return clean;
   }
 
+  /**
+   * Claims a device bag for this account. False when the same bag was merged before, so a
+   * retried or interrupted merge never adds the items twice.
+   */
+  async claimMerge(userId: string, bagId: string): Promise<boolean> {
+    const set = await this.redis.set(
+      mergeKey(userId, bagId),
+      '1',
+      'EX',
+      MERGE_MARK_TTL_SECONDS,
+      'NX',
+    );
+    return set === 'OK';
+  }
+
+  async releaseMerge(userId: string, bagId: string): Promise<void> {
+    await this.redis.del(mergeKey(userId, bagId));
+  }
+
   private async read(userId: string): Promise<StoredCart> {
     const [cart] = await this.db
       .select({ id: carts.id, couponCode: carts.couponCode })
@@ -79,4 +99,8 @@ export class CartStore {
 
 export function hotKey(userId: string): string {
   return `cart:${userId}`;
+}
+
+function mergeKey(userId: string, bagId: string): string {
+  return `cart:${userId}:merged:${bagId}`;
 }
