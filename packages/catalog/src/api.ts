@@ -120,6 +120,8 @@ export interface ServiceabilityView {
   location: { postal: string } | { region: string };
   serviceable: boolean;
   codAvailable: boolean;
+  /** The market's cap on cash collected at the door, in minor units; null means none. */
+  codMaxOrderValue: number | null;
   etaDays: { min: number; max: number } | null;
   /** Calendar dates (YYYY-MM-DD) the parcel should arrive between. */
   deliveryWindow: { from: string; to: string } | null;

@@ -7,7 +7,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { DRIZZLE } from '../src/db/db.module';
 import type { Db } from '../src/db/db.module';
-import { couponRedemptions, stockReservations } from '../src/db/schema';
+import { markets } from '@kapda/catalog';
+
+import { couponRedemptions, payments, stockReservations } from '../src/db/schema';
 import { InventoryService } from '../src/inventory/inventory.service';
 import { createTestApp } from './app';
 import { bearer, freshIp, signIn } from './helpers';
@@ -28,6 +30,7 @@ describe('POST /orders (T3.5)', () => {
   let inventory: InventoryService;
   let kurtaM: string;
   let kurtaL: string;
+  let saree: string;
   const api = () => request(app.getHttpServer());
 
   beforeAll(async () => {
@@ -38,6 +41,8 @@ describe('POST /orders (T3.5)', () => {
     const variants = res.body.variants as { id: string; size: string }[];
     kurtaM = variants.find((v) => v.size === 'M')!.id;
     kurtaL = variants.find((v) => v.size === 'L')!.id;
+    const pricey = await api().get('/v1/products/teal-banarasi-silk-blend-saree').expect(200);
+    saree = (pricey.body.variants as { id: string }[])[0]!.id;
   });
   afterAll(() => app.close());
 
@@ -163,6 +168,40 @@ describe('POST /orders (T3.5)', () => {
     );
     expect(cod.body.code).toBe('cod_unavailable');
     await place(noCod.h, { addressId: noCod.addressId, paymentMethod: 'online' }).expect(201);
+  });
+
+  it('COD is refused above the market cap and where the market excludes it; a COD order has a cod payment row', async () => {
+    const big = await shopper(7, [{ variantId: saree, quantity: 10 }]);
+    const cart = (await api().get('/v1/cart').set(big.h).expect(200)).body as CartView;
+    expect(cart.totals.total).toBeGreaterThan(markets.IN.codMaxOrderValue!);
+    const over = await place(big.h, { addressId: big.addressId, paymentMethod: 'cod' }).expect(422);
+    expect(over.body).toMatchObject({
+      code: 'cod_limit',
+      maxOrderValue: markets.IN.codMaxOrderValue,
+    });
+    await place(big.h, { addressId: big.addressId, paymentMethod: 'online' }).expect(201);
+
+    const islands = await shopper(8, [{ variantId: kurtaM, quantity: 1 }], '744101');
+    const svc = await api().get('/v1/serviceability?postal=744101').expect(200);
+    expect(svc.body).toMatchObject({
+      serviceable: true,
+      codAvailable: false,
+      codMaxOrderValue: markets.IN.codMaxOrderValue,
+    });
+    const excluded = await place(islands.h, {
+      addressId: islands.addressId,
+      paymentMethod: 'cod',
+    }).expect(422);
+    expect(excluded.body.code).toBe('cod_unavailable');
+
+    const cod = await shopper(9, [{ variantId: kurtaM, quantity: 1 }]);
+    const order = (
+      await place(cod.h, { addressId: cod.addressId, paymentMethod: 'cod' }).expect(201)
+    ).body as OrderView;
+    const rows = await db.select().from(payments).where(eq(payments.orderId, order.id));
+    expect(rows).toEqual([
+      expect.objectContaining({ provider: 'cod', status: 'created', amount: order.totals.total }),
+    ]);
   });
 
   it('gives the last unit to exactly one of 20 parallel orders; the rest fail as just sold out (STK-4)', async () => {

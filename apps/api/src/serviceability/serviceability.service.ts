@@ -7,6 +7,7 @@ import { COURIER_PROVIDERS, locationKey } from '../courier/courier.provider';
 import type { CourierProviders, ServiceabilityAnswer } from '../courier/courier.provider';
 import type { MarketRecord } from '../market/market.types';
 import { REDIS } from '../redis/redis.module';
+import { isCodExcluded } from './cod-rules';
 import type { ServiceabilityQueryDto } from './dto/serviceability.query';
 import { deliveryWindow, resolveLocation } from './serviceability.logic';
 
@@ -56,7 +57,12 @@ export class ServiceabilityService {
       market: market.code,
       location,
       serviceable: answer.serviceable,
-      codAvailable: answer.serviceable && answer.codAvailable && market.codAvailable,
+      codAvailable:
+        answer.serviceable &&
+        answer.codAvailable &&
+        market.codAvailable &&
+        !isCodExcluded(market.codExcludedLocations, location),
+      codMaxOrderValue: market.codMaxOrderValue,
       etaDays,
       deliveryWindow: etaDays ? deliveryWindow(new Date(), etaDays) : null,
       courier: answer.serviceable ? answer.courier : null,

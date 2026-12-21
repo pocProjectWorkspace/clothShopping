@@ -39,7 +39,8 @@ erDiagram
 -- market
 markets (code char(2) PK, name, currency char(3), tax_kind ('gst'|'vat'),
   store_tax_id -- GSTIN or TRN, free_delivery_threshold bigint, delivery_fee bigint,
-  return_window_days int, active bool)
+  return_window_days int, cod_available bool, cod_max_order_value bigint NULL -- cap on cash at the door,
+  cod_excluded_locations jsonb -- postal prefixes or region/area names with no COD, active bool)
 
 -- identity
 users (id PK, phone text UNIQUE -- E.164, name, email, status, created_at)

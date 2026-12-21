@@ -42,6 +42,10 @@ export interface MarketConfig {
   freeDeliveryThreshold: number;
   returnWindowDays: number;
   codAvailable: boolean;
+  /** Largest order total (minor units) collectable at the door; null means no cap. */
+  codMaxOrderValue: number | null;
+  /** Postal prefixes or region/area names where cash on delivery is switched off. */
+  codExcludedLocations: string[];
   /** Promised delivery window shown on the product page. */
   deliveryDays: { min: number; max: number };
   /** Shown in the header before the shopper sets a delivery location. */

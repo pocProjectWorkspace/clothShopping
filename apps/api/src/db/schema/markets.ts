@@ -40,6 +40,10 @@ export const markets = pgTable('markets', {
   deliveryFee: bigint('delivery_fee', { mode: 'number' }).notNull(),
   returnWindowDays: integer('return_window_days').notNull(),
   codAvailable: boolean('cod_available').notNull().default(true),
+  /** Largest order total collectable at the door, in minor units; null means no cap. */
+  codMaxOrderValue: bigint('cod_max_order_value', { mode: 'number' }),
+  /** Postal prefixes or region/area names where cash on delivery is off; see cod-rules.ts. */
+  codExcludedLocations: jsonb('cod_excluded_locations').$type<string[]>().notNull().default([]),
   deliveryDaysMin: integer('delivery_days_min').notNull(),
   deliveryDaysMax: integer('delivery_days_max').notNull(),
   defaultLocation: text('default_location').notNull(),

@@ -75,6 +75,10 @@ export const markets: Record<MarketCode, MarketConfig> = {
     freeDeliveryThreshold: 49900,
     returnWindowDays: 7,
     codAvailable: true,
+    // Rs 10,000: cash above that is refused by most courier COD programmes.
+    codMaxOrderValue: 1_000_000,
+    // Andaman and Nicobar PINs (744xxx): couriers collect no cash there.
+    codExcludedLocations: ['744'],
     deliveryDays: { min: 3, max: 5 },
     defaultLocation: '560001 · Bengaluru',
   },
@@ -96,6 +100,9 @@ export const markets: Record<MarketCode, MarketConfig> = {
     freeDeliveryThreshold: 15000,
     returnWindowDays: 7,
     codAvailable: true,
+    // AED 1,000 cap on cash collection.
+    codMaxOrderValue: 100_000,
+    codExcludedLocations: [],
     deliveryDays: { min: 2, max: 4 },
     defaultLocation: 'Dubai Marina · Dubai',
   },

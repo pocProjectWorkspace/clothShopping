@@ -13,7 +13,7 @@ import type Redis from 'ioredis';
 import { CartService } from '../cart/cart.service';
 import { DRIZZLE } from '../db/db.module';
 import type { Db } from '../db/db.module';
-import { couponRedemptions, coupons } from '../db/schema';
+import { couponRedemptions, coupons, payments } from '../db/schema';
 import type { OrderStatus } from '../db/schema';
 import { InventoryService, SoldOutError } from '../inventory/inventory.service';
 import type { MarketRecord } from '../market/market.types';
@@ -22,6 +22,7 @@ import { OrdersService } from '../orders/orders.service';
 import type { OrderWithItems } from '../orders/orders.service';
 import { PaymentTimeoutService } from '../payments/payment-timeout.service';
 import { REDIS } from '../redis/redis.module';
+import { codLimitExceeded } from '../serviceability/cod-rules';
 import { deliveryWindow } from '../serviceability/serviceability.logic';
 import { ServiceabilityService } from '../serviceability/serviceability.service';
 import type { PlaceOrderBody } from './dto/place-order.body';
@@ -117,6 +118,15 @@ export class CheckoutService {
         problem('cod_unavailable', 'Cash on delivery is not available for this address'),
       );
     }
+    if (
+      body.paymentMethod === 'cod' &&
+      codLimitExceeded(market.codMaxOrderValue, cart.totals.total)
+    ) {
+      throw new UnprocessableEntityException({
+        ...problem('cod_limit', 'This order is too large for cash on delivery'),
+        maxOrderValue: market.codMaxOrderValue,
+      });
+    }
 
     const tax = taxTotal(
       cart.lines.map((l) => ({ unitPrice: l.unitPrice, quantity: l.quantity })),
@@ -174,6 +184,16 @@ export class CheckoutService {
           actorId: userId,
           expiresAt,
         });
+        if (body.paymentMethod === 'cod') {
+          // Cash is collected at the door; the courier's remittance marks it captured (T4.1).
+          await tx.insert(payments).values({
+            orderId: created.id,
+            provider: 'cod',
+            amount: cart.totals.total,
+            currency: market.currency,
+            status: 'created',
+          });
+        }
         if (couponCode) {
           const [coupon] = await tx
             .select({ id: coupons.id })
