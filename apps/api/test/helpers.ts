@@ -5,6 +5,12 @@ import { base32Decode, totp } from '../src/auth/totp';
 import { FakeSmsProvider } from '../src/sms/fake-sms.provider';
 import { UsersRepository } from '../src/users/users.repository';
 
+/*
+ * Suites run in parallel against one database, so each needs its own phone series or two
+ * suites sign up the same user at once (unique violation, or one consuming the other's code).
+ * Taken: 98765 identity, 99300 cart, 99400 media, 99401 dev-otp, 99500 wishlist, 99600 account,
+ * 99700 admin, 99800 sessions, 99900 auth.
+ */
 let ipCounter = 0;
 /** A new client IP for every call, so per-IP OTP rate limits never trip inside one suite. */
 export const freshIp = (block = 7) =>

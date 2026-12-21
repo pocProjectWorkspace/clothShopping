@@ -9,7 +9,7 @@ import { REDIS } from '../src/redis/redis.module';
 import { createTestApp } from './app';
 import { bearer, signIn } from './helpers';
 
-const phone = (n: number) => `+9199600${String(n).padStart(5, '0')}`;
+const phone = (n: number) => `+9199300${String(n).padStart(5, '0')}`;
 
 /** Variant ids of the demo catalogue, by product index and size. */
 async function variantId(api: () => request.Test | request.Agent, slug: string, size: string) {
