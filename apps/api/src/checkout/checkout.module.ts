@@ -5,12 +5,21 @@ import { CartModule } from '../cart/cart.module';
 import { InventoryModule } from '../inventory/inventory.module';
 import { MeModule } from '../me/me.module';
 import { OrdersModule } from '../orders/orders.module';
+import { PaymentsModule } from '../payments/payments.module';
 import { ServiceabilityModule } from '../serviceability/serviceability.module';
 import { CheckoutController } from './checkout.controller';
 import { CheckoutService } from './checkout.service';
 
 @Module({
-  imports: [AuthModule, CartModule, InventoryModule, MeModule, OrdersModule, ServiceabilityModule],
+  imports: [
+    AuthModule,
+    CartModule,
+    InventoryModule,
+    MeModule,
+    OrdersModule,
+    PaymentsModule,
+    ServiceabilityModule,
+  ],
   controllers: [CheckoutController],
   providers: [CheckoutService],
 })

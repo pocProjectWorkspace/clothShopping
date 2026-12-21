@@ -19,7 +19,7 @@ All configuration comes from environment variables, validated at start-up (task 
 | Variable | Used by | Notes |
 | --- | --- | --- |
 | `DATABASE_URL` | api | Postgres connection |
-| `REDIS_URL` | api | Cache, OTP, queues |
+| `REDIS_URL` | api | Cache, OTP, and the BullMQ queues (workers run inside the API process) |
 | `OPENSEARCH_URL` | api | Search |
 | `MARKET_DEFAULT` | api | `IN` or `AE` for this deployment |
 | `JWT_SECRET`, `JWT_REFRESH_SECRET` | api | Rotated every 90 days |

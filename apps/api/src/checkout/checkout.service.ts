@@ -20,6 +20,7 @@ import type { MarketRecord } from '../market/market.types';
 import { AddressesService } from '../me/addresses.service';
 import { OrdersService } from '../orders/orders.service';
 import type { OrderWithItems } from '../orders/orders.service';
+import { PaymentTimeoutService } from '../payments/payment-timeout.service';
 import { REDIS } from '../redis/redis.module';
 import { deliveryWindow } from '../serviceability/serviceability.logic';
 import { ServiceabilityService } from '../serviceability/serviceability.service';
@@ -39,6 +40,7 @@ export class CheckoutService {
     private readonly serviceability: ServiceabilityService,
     private readonly inventory: InventoryService,
     private readonly orders: OrdersService,
+    private readonly timeouts: PaymentTimeoutService,
   ) {}
 
   /**
@@ -195,6 +197,10 @@ export class CheckoutService {
       throw err;
     }
 
+    // Outside the transaction: the clock starts only once the order exists.
+    if (expiresAt) {
+      await this.timeouts.schedule(order.id, PENDING_PAYMENT_MINUTES * 60_000);
+    }
     // The bag became an order; a failure here would only leave a stale bag behind.
     await this.cart.clear(userId);
     return order;

@@ -17,6 +17,7 @@ import { CatalogueEventsModule } from './catalogue/catalogue.events';
 import { DevModule } from './dev/dev.module';
 import { CheckoutModule } from './checkout/checkout.module';
 import { InventoryModule } from './inventory/inventory.module';
+import { QueueModule } from './jobs/queue.module';
 import { OrdersModule } from './orders/orders.module';
 import { PaymentsModule } from './payments/payments.module';
 import { ServiceabilityModule } from './serviceability/serviceability.module';
@@ -34,6 +35,7 @@ import { UsersModule } from './users/users.module';
     CommonModule,
     DbModule,
     RedisModule,
+    QueueModule,
     MarketModule,
     UsersModule,
     AuthModule,

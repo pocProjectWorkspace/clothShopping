@@ -7,6 +7,7 @@ import type { AppConfig } from '../config/config';
 import { InventoryModule } from '../inventory/inventory.module';
 import { OrdersModule } from '../orders/orders.module';
 import { FakePaymentProvider } from './fake-payment.provider';
+import { PaymentTimeoutService } from './payment-timeout.service';
 import { PAYMENT_PROVIDERS } from './payment.provider';
 import type { PaymentProvider, PaymentProviders } from './payment.provider';
 import { PaymentsController } from './payments.controller';
@@ -41,7 +42,8 @@ export function buildPaymentProviders(
       useFactory: buildPaymentProviders,
     },
     PaymentsService,
+    PaymentTimeoutService,
   ],
-  exports: [PAYMENT_PROVIDERS, FakePaymentProvider, PaymentsService],
+  exports: [PAYMENT_PROVIDERS, FakePaymentProvider, PaymentsService, PaymentTimeoutService],
 })
 export class PaymentsModule {}
