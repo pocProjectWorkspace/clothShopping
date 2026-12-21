@@ -98,6 +98,16 @@ describe('payments: POST /orders/:id/pay and POST /webhooks/:provider (T3.6a)', 
     await api().post(`/v1/orders/${order.id}/pay`).set(cod.h).expect(404);
   });
 
+  it("prices the gateway order in the order's own currency, whatever market the request names", async () => {
+    const { h, order } = await orderFor(7, 'online');
+    // An INR order asked for from the UAE market must not become an AED (fils) payment.
+    await api().post(`/v1/orders/${order.id}/pay`).set(h).set('X-Market', 'AE').expect(404);
+    const intent = (await api().post(`/v1/orders/${order.id}/pay`).set(h).expect(201))
+      .body as PaymentIntentView;
+    expect(intent.currency).toBe('INR');
+    expect(await db.select().from(payments).where(eq(payments.orderId, order.id))).toHaveLength(1);
+  });
+
   it('a verified capture places the order and keeps its stock; a replay is ignored', async () => {
     const { h, order } = await orderFor(3, 'online');
     const intent = (await api().post(`/v1/orders/${order.id}/pay`).set(h).expect(201))

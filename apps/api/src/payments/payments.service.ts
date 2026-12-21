@@ -6,7 +6,7 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
-import type { PaymentIntentView } from '@kapda/catalog';
+import type { Currency, PaymentIntentView } from '@kapda/catalog';
 import { and, eq, inArray } from 'drizzle-orm';
 
 import { DRIZZLE } from '../db/db.module';
@@ -47,10 +47,13 @@ export class PaymentsService {
     if (!/^[0-9a-f-]{36}$/.test(orderId)) throw new NotFoundException('Order not found');
     const order = await this.orders.findForUser(orderId, userId);
     if (!order) throw new NotFoundException('Order not found');
+    // The order's own market prices it; a request from the other market must not re-denominate it.
+    if (order.market !== market.code) throw new NotFoundException('Order not found');
     if (order.status !== 'pending_payment') {
       throw new ConflictException('This order is not awaiting payment');
     }
-    const provider = this.providers.for(market.code);
+    const currency = order.currency.trim() as Currency;
+    const provider = this.providers.for(order.market);
     const [open] = await this.db
       .select()
       .from(payments)
@@ -69,7 +72,7 @@ export class PaymentsService {
       orderId: order.id,
       orderNumber: order.number,
       amount: order.total,
-      currency: market.currency,
+      currency,
     });
     const [row] = await this.db
       .insert(payments)
@@ -78,7 +81,7 @@ export class PaymentsService {
         provider: provider.name,
         providerOrderId: created.providerOrderId,
         amount: order.total,
-        currency: market.currency,
+        currency,
         status: 'created',
         raw: { client: created.client } satisfies IntentRaw,
       })
@@ -146,7 +149,14 @@ export class PaymentsService {
         return true;
       }
 
-      if (event.amount !== payment.amount || event.currency !== payment.currency.trim()) {
+      const order = await this.orders.findById(payment.orderId, tx);
+      if (
+        !order ||
+        event.amount !== payment.amount ||
+        event.currency !== payment.currency.trim() ||
+        event.amount !== order.total ||
+        event.currency !== order.currency.trim()
+      ) {
         // Never place an order for money we did not receive; support sees it in the stored event.
         this.log.error({ paymentId: payment.id, event: event.eventId }, 'Capture does not match');
         return false;
@@ -161,8 +171,7 @@ export class PaymentsService {
           updatedAt: new Date(),
         })
         .where(eq(payments.id, payment.id));
-      const order = await this.orders.findById(payment.orderId, tx);
-      if (order?.status === 'pending_payment') {
+      if (order.status === 'pending_payment') {
         await this.orders.transition(
           order.id,
           { to: 'placed', actorId: null, reason: 'payment verified' },
