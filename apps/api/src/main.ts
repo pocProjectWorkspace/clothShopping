@@ -18,7 +18,9 @@ async function bootstrap(): Promise<void> {
   loadDotEnv();
   // Validate before Nest boots so a bad environment prints one clear message, not a stack trace.
   loadConfig();
-  const app = configureApp(await NestFactory.create(AppModule, { bufferLogs: true }));
+  const app = configureApp(
+    await NestFactory.create(AppModule, { bufferLogs: true, rawBody: true }),
+  );
   const config = app.get<AppConfig>(APP_CONFIG);
   app.enableShutdownHooks();
   await app.listen(config.port);

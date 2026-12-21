@@ -78,6 +78,13 @@
       "when": 1797882476075,
       "tag": "0010_inventory",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797883607194,
+      "tag": "0011_payments",
+      "breakpoints": true
     }
   ]
 }

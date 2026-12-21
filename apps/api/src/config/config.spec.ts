@@ -45,6 +45,16 @@ describe('loadConfig', () => {
     });
   });
 
+  it('refuses a fake payment gateway in production and demands the keys when live', () => {
+    expect(() => loadConfig({ ...valid, NODE_ENV: 'production', PAYMENT_MODE: 'fake' })).toThrow(
+      /PAYMENT_MODE/,
+    );
+    expect(() => loadConfig({ ...valid, PAYMENT_MODE: 'live' })).toThrow(/RAZORPAY_KEY_ID/);
+    expect(() => loadConfig({ ...valid, PAYMENT_MODE: 'live' })).toThrow(
+      /UAE_GATEWAY_WEBHOOK_SECRET/,
+    );
+  });
+
   it('refuses a fake courier in production and demands the partner keys when live', () => {
     expect(() => loadConfig({ ...valid, NODE_ENV: 'production', COURIER_MODE: 'fake' })).toThrow(
       /COURIER_MODE/,
@@ -84,6 +94,13 @@ describe('loadConfig', () => {
       SHIPROCKET_PICKUP_POSTCODE: '110001',
       UAE_COURIER_URL: 'https://courier.example.ae',
       UAE_COURIER_API_KEY: 'k',
+      PAYMENT_MODE: 'live',
+      RAZORPAY_KEY_ID: 'rzp_live_x',
+      RAZORPAY_KEY_SECRET: 's',
+      RAZORPAY_WEBHOOK_SECRET: 'w',
+      UAE_GATEWAY_URL: 'https://pay.example.ae',
+      UAE_GATEWAY_API_KEY: 'g',
+      UAE_GATEWAY_WEBHOOK_SECRET: 'gw',
     });
     expect(config.courier).toEqual({
       mode: 'live',

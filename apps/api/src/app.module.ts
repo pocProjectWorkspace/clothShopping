@@ -18,6 +18,7 @@ import { DevModule } from './dev/dev.module';
 import { CheckoutModule } from './checkout/checkout.module';
 import { InventoryModule } from './inventory/inventory.module';
 import { OrdersModule } from './orders/orders.module';
+import { PaymentsModule } from './payments/payments.module';
 import { ServiceabilityModule } from './serviceability/serviceability.module';
 import { MediaModule } from './media/media.module';
 import { SearchModule } from './search/search.module';
@@ -43,6 +44,7 @@ import { UsersModule } from './users/users.module';
     OrdersModule,
     InventoryModule,
     CheckoutModule,
+    PaymentsModule,
     DevModule,
     MeModule,
     AdminModule,

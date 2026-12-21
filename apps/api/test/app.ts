@@ -54,7 +54,7 @@ export async function createTestApp(opts: TestAppOptions = {}): Promise<INestApp
     builder = builder.overrideProvider(APP_CONFIG).useValue(opts.config(loadConfig(process.env)));
   }
   const moduleRef = await builder.compile();
-  const app = configureApp(moduleRef.createNestApplication({ bufferLogs: true }));
+  const app = configureApp(moduleRef.createNestApplication({ bufferLogs: true, rawBody: true }));
   await app.init();
   return app;
 }

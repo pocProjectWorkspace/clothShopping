@@ -86,8 +86,11 @@ No code exists yet; the docs describe the monorepo the later phases assume. Phas
   - Acceptance: a unit test proves every disallowed transition throws.
 - [x] **T3.5 Place order with stock reservation.** `POST /orders` re-prices the cart, reserves stock through the inventory service (T5.3 may start early for this), snapshots titles, prices and address, and takes an idempotency key. Covers CHK-1, STK-3, STK-4.
   - Acceptance: a concurrency test with 20 parallel orders for the last unit produces exactly 1 order.
-- [ ] **T3.6 Payments.** `PaymentProvider` with Razorpay (IN: UPI, cards, wallets, EMI) and the chosen UAE gateway (cards, Apple Pay); `POST /orders/:id/pay`; signed webhooks into `webhook_events`; the order moves to `placed` only on a verified capture. Covers CHK-2.
-  - Acceptance: a replayed webhook is ignored; a failed payment keeps the order in `pending_payment` and releases stock after 30 minutes (BullMQ job).
+- [ ] **T3.6 Payments.** `PaymentProvider` with Razorpay (IN: UPI, cards, wallets, EMI) and the chosen UAE gateway (cards, Apple Pay); `POST /orders/:id/pay`; signed webhooks into `webhook_events`; the order moves to `placed` only on a verified capture. Covers CHK-2. Split:
+  - [x] **T3.6a Provider, pay and webhooks.** `payments` and `webhook_events` tables; `PaymentProvider` with a Razorpay adapter, a generic UAE gateway adapter and a fake, chosen by `PAYMENT_MODE`; `POST /orders/:id/pay` creates the gateway order once per order; `POST /webhooks/:provider` verifies the signature, stores the event and moves the order to `placed` only on a capture whose amount and currency match.
+    - Acceptance: a replayed webhook is ignored; a bad signature is refused and stored nowhere; a failed payment keeps the order in `pending_payment` with its stock held, and a later capture still places it.
+  - [ ] **T3.6b Payment timeout.** A BullMQ job queued when an online order is created cancels it and releases its stock if it is still `pending_payment` after 30 minutes.
+    - Acceptance: the job is a no-op for an order that was paid in time.
 - [ ] **T3.7 Cash on delivery.** COD choice places the order immediately; a COD limit per order value and per PIN or area.
 - [ ] **T3.8 Tax invoices.** Invoice per order with the store's GSTIN or TRN, sequential numbering per market and financial year, and a PDF in S3. Covers INVC-1.
 - [ ] **T3.9 Checkout UI.** `/checkout` with address picker, delivery date, payment options, COD note and order summary; `/orders/[id]/success`.

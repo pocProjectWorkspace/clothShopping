@@ -113,6 +113,14 @@ export class InventoryService {
     }
   }
 
+  /** Payment arrived: the order's holds no longer expire. They are consumed when it ships. */
+  async confirmHold(tx: Tx, orderId: string): Promise<void> {
+    await tx
+      .update(stockReservations)
+      .set({ expiresAt: null, updatedAt: new Date() })
+      .where(and(eq(stockReservations.orderId, orderId), eq(stockReservations.status, 'held')));
+  }
+
   /** Lets go of every held reservation of an order (payment failed, timed out, or cancelled). */
   async release(
     tx: Tx,

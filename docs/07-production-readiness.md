@@ -25,7 +25,8 @@ All configuration comes from environment variables, validated at start-up (task 
 | `JWT_SECRET`, `JWT_REFRESH_SECRET` | api | Rotated every 90 days |
 | `S3_BUCKET_MEDIA`, `S3_BUCKET_PRIVATE`, `CDN_URL` | api, web | Images; invoices and labels in the private bucket |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | api (IN) | Payments |
-| `UAE_GATEWAY_*` | api (AE) | Depends on the chosen gateway |
+| `PAYMENT_MODE` | api | `live` in production; `fake` never calls a gateway and accepts signed test webhooks at `/webhooks/fake` |
+| `UAE_GATEWAY_URL`, `UAE_GATEWAY_API_KEY`, `UAE_GATEWAY_WEBHOOK_SECRET` | api (AE) | Depends on the chosen gateway; the adapter speaks a plain hosted-checkout API until then |
 | `COURIER_MODE` | api | `live` in production; `fake` answers from a rule in tests and development |
 | `SHIPROCKET_EMAIL`, `SHIPROCKET_PASSWORD`, `SHIPROCKET_PICKUP_POSTCODE` | api (IN) | Courier; the pickup postcode is the India warehouse |
 | `UAE_COURIER_URL`, `UAE_COURIER_API_KEY` | api (AE) | Depends on the chosen courier |

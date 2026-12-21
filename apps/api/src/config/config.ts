@@ -97,6 +97,14 @@ const EnvSchema = z
       .optional(),
     UAE_COURIER_URL: url(['https']).optional(),
     UAE_COURIER_API_KEY: z.string().min(1).optional(),
+    /** fake never calls a gateway (tests, local dev); live uses Razorpay for IN and the UAE gateway for AE. */
+    PAYMENT_MODE: z.enum(['fake', 'live']).default('fake'),
+    RAZORPAY_KEY_ID: z.string().min(1).optional(),
+    RAZORPAY_KEY_SECRET: z.string().min(1).optional(),
+    RAZORPAY_WEBHOOK_SECRET: z.string().min(1).optional(),
+    UAE_GATEWAY_URL: url(['https']).optional(),
+    UAE_GATEWAY_API_KEY: z.string().min(1).optional(),
+    UAE_GATEWAY_WEBHOOK_SECRET: z.string().min(1).optional(),
   })
   .superRefine((e, ctx) => {
     if (e.NODE_ENV === 'production' && e.MEDIA_STORAGE !== 's3') {
@@ -159,6 +167,30 @@ const EnvSchema = z
           });
       }
     }
+    if (e.NODE_ENV === 'production' && e.PAYMENT_MODE !== 'live') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['PAYMENT_MODE'],
+        message: 'must be live in production',
+      });
+    }
+    if (e.PAYMENT_MODE === 'live') {
+      for (const key of [
+        'RAZORPAY_KEY_ID',
+        'RAZORPAY_KEY_SECRET',
+        'RAZORPAY_WEBHOOK_SECRET',
+        'UAE_GATEWAY_URL',
+        'UAE_GATEWAY_API_KEY',
+        'UAE_GATEWAY_WEBHOOK_SECRET',
+      ] as const) {
+        if (!e[key])
+          ctx.addIssue({
+            code: 'custom',
+            path: [key],
+            message: 'is required when PAYMENT_MODE=live',
+          });
+      }
+    }
   });
 
 export interface AppConfig {
@@ -194,6 +226,11 @@ export interface AppConfig {
     mode: 'fake' | 'live';
     shiprocket: { email: string; password: string; pickupPostcode: string } | null;
     uae: { url: string; apiKey: string } | null;
+  };
+  payments: {
+    mode: 'fake' | 'live';
+    razorpay: { keyId: string; keySecret: string; webhookSecret: string } | null;
+    uae: { url: string; apiKey: string; webhookSecret: string } | null;
   };
 }
 
@@ -265,6 +302,25 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       uae:
         e.UAE_COURIER_URL && e.UAE_COURIER_API_KEY
           ? { url: e.UAE_COURIER_URL, apiKey: e.UAE_COURIER_API_KEY }
+          : null,
+    },
+    payments: {
+      mode: e.PAYMENT_MODE,
+      razorpay:
+        e.PAYMENT_MODE === 'live'
+          ? {
+              keyId: e.RAZORPAY_KEY_ID!,
+              keySecret: e.RAZORPAY_KEY_SECRET!,
+              webhookSecret: e.RAZORPAY_WEBHOOK_SECRET!,
+            }
+          : null,
+      uae:
+        e.PAYMENT_MODE === 'live'
+          ? {
+              url: e.UAE_GATEWAY_URL!,
+              apiKey: e.UAE_GATEWAY_API_KEY!,
+              webhookSecret: e.UAE_GATEWAY_WEBHOOK_SECRET!,
+            }
           : null,
     },
   };

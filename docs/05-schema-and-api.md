@@ -149,7 +149,7 @@ REST under `/v1`, with Zod validation as in the current controllers. Admin route
 | Cart (phase 0) | `POST /cart/price`; phase 3 adds (signed in): `GET /cart`, `PUT /cart/items/:variantId`, `PUT /cart/coupon`, `POST /cart/merge` |
 | Auth | `POST /auth/otp`, `POST /auth/verify`, `POST /auth/refresh`, `POST /auth/logout` |
 | Account | `GET /me`, `GET\|POST\|PATCH\|DELETE /me/addresses`, `GET\|PUT /me/wishlist`, `POST /me/data-export`, `DELETE /me`, `GET\|POST\|DELETE /me/devices` |
-| Checkout | `GET /serviceability?postal=` (or `?region=` in a market without postal codes), `POST /orders` (from the account cart; needs an `Idempotency-Key` header, same key returns the same order; 422 with `code` `empty_cart`, `not_serviceable`, `cod_unavailable` or `sold_out`), `POST /orders/:id/pay`, `POST /webhooks/:provider` |
+| Checkout | `GET /serviceability?postal=` (or `?region=` in a market without postal codes), `POST /orders` (from the account cart; needs an `Idempotency-Key` header, same key returns the same order; 422 with `code` `empty_cart`, `not_serviceable`, `cod_unavailable` or `sold_out`), `POST /orders/:id/pay` (opens the gateway order once; returns the public client parameters), `POST /webhooks/:provider` (signature over the raw body; stored in `webhook_events` before use, so a replay answers `duplicate: true`; a capture places the order only when amount and currency match) |
 | Orders | `GET /orders`, `GET /orders/:id`, `POST /orders/:id/cancel`, `POST /orders/:id/returns` |
 | Admin | `/admin/products`, `/admin/inventory/*`, `/admin/orders`, `/admin/warehouse/queue`, `/admin/returns`, `/admin/refunds`, `/admin/cms`, `/admin/coupons`, `/admin/reports`, `/admin/staff`, `/admin/audit` |
 | Health (phase 0) | `GET /health` |

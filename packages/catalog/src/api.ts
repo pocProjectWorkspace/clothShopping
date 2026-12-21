@@ -188,6 +188,17 @@ export interface OrderView {
   expectedDelivery: { from: string; to: string } | null;
 }
 
+/** Answer to POST /orders/:id/pay: what the client needs to open the gateway's checkout. */
+export interface PaymentIntentView {
+  paymentId: string;
+  provider: 'razorpay' | 'uae_gateway' | 'fake';
+  providerOrderId: string;
+  amount: number;
+  currency: Currency;
+  /** Public parameters for the gateway's client SDK or hosted page (key id, checkout URL). */
+  client: Record<string, string>;
+}
+
 /** The signed-in shopper as the API shows them to themselves. */
 export interface PublicUserView {
   id: string;
