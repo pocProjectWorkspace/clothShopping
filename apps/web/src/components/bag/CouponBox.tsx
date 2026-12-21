@@ -60,7 +60,9 @@ export function CouponBox({
     );
   }
 
-  const invalid = outcome !== null && !outcome.applied && outcome.reason === 'unknown';
+  // Below-minimum was handled above; what is left is a code the server turned down outright.
+  const refused = outcome !== null && !outcome.applied ? outcome : null;
+  const invalid = refused !== null;
 
   if (!open && !invalid) {
     return (
@@ -104,9 +106,13 @@ export function CouponBox({
           {t('bag.couponApply')}
         </button>
       </div>
-      {invalid && (
+      {refused && (
         <p role="alert" className="text-xs font-semibold text-coral">
-          {t('bag.couponInvalid')}
+          {refused.reason === 'expired'
+            ? t('bag.couponExpired', { code: refused.code })
+            : refused.reason === 'limit_reached'
+              ? t('bag.couponLimit', { code: refused.code })
+              : t('bag.couponInvalid')}
         </p>
       )}
     </form>

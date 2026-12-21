@@ -96,7 +96,7 @@ export interface PricedLine {
 
 export type CouponOutcome =
   | { code: string; applied: true; discount: number }
-  | { code: string; applied: false; reason: 'unknown' }
+  | { code: string; applied: false; reason: 'unknown' | 'expired' | 'limit_reached' }
   | { code: string; applied: false; reason: 'below_min_order'; minOrder: number };
 
 export interface PricedCart {

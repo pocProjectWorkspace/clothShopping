@@ -4,13 +4,12 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { demoCoupons, lineTotal, priceBag } from '@kapda/catalog';
+import { lineTotal, priceBag } from '@kapda/catalog';
 import type {
   BagLine,
   BagTotals,
   CartView,
   CouponOutcome,
-  CouponRule,
   MarketCode,
   PricedCart,
   PricedLine,
@@ -18,6 +17,8 @@ import type {
 
 import { CATALOGUE_REPOSITORY } from '../catalogue/catalogue.repository';
 import type { CatalogueRepository, VariantHit } from '../catalogue/catalogue.repository';
+import { CouponsService } from '../coupons/coupons.service';
+import type { CouponEvaluation } from '../coupons/coupon-rules';
 import type { MarketRecord } from '../market/market.types';
 import { mergeItems } from './cart-merge';
 import type { CartLineInput } from './cart-merge';
@@ -39,6 +40,7 @@ export class CartService {
   constructor(
     @Inject(CATALOGUE_REPOSITORY) private readonly repo: CatalogueRepository,
     private readonly store: CartStore,
+    private readonly coupons: CouponsService,
   ) {}
 
   /** Prices a device bag. Anything unavailable is a client error, since the device holds the bag. */
@@ -115,6 +117,7 @@ export class CartService {
       rules,
       stored.items,
       stored.couponCode ?? undefined,
+      userId,
     );
     if (unavailable.length > 0) {
       const gone = new Set(unavailable);
@@ -130,6 +133,7 @@ export class CartService {
     rules: MarketRecord,
     items: readonly CartLineInput[],
     couponCode: string | undefined,
+    userId?: string,
   ): Promise<Priced> {
     const market = rules.code;
     const quantities = mergeQuantities(items);
@@ -162,10 +166,11 @@ export class CartService {
       });
     }
 
-    const rule = findCoupon(market, couponCode);
-    const totals = priceBag({ lines: bagLines, market: rules, coupon: rule ?? undefined });
+    const evaluation = couponCode ? await this.coupons.resolve(market, couponCode, userId) : null;
+    const rule = evaluation?.ok ? evaluation.rule : undefined;
+    const totals = priceBag({ lines: bagLines, market: rules, coupon: rule });
     return {
-      cart: { market, totals, lines, coupon: couponOutcome(couponCode, rule, totals) },
+      cart: { market, totals, lines, coupon: couponOutcome(couponCode, evaluation, totals) },
       unavailable,
     };
   }
@@ -192,19 +197,15 @@ function mergeQuantities(items: readonly CartLineInput[]): Map<string, number> {
   return map;
 }
 
-function findCoupon(market: MarketCode, code: string | undefined): CouponRule | null {
-  if (!code) return null;
-  const upper = code.toUpperCase();
-  return demoCoupons[market].find((c) => c.code === upper) ?? null;
-}
-
 function couponOutcome(
   code: string | undefined,
-  rule: CouponRule | null,
+  evaluation: CouponEvaluation | null,
   totals: BagTotals,
 ): CouponOutcome | null {
-  if (!code) return null;
-  if (!rule) return { code, applied: false, reason: 'unknown' };
+  if (!code || !evaluation) return null;
+  const shown = code.trim().toUpperCase();
+  if (!evaluation.ok) return { code: shown, applied: false, reason: evaluation.reason };
+  const { rule } = evaluation;
   if (totals.couponApplied)
     return { code: rule.code, applied: true, discount: totals.couponDiscount };
   return { code: rule.code, applied: false, reason: 'below_min_order', minOrder: rule.minOrder };

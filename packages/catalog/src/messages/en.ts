@@ -90,6 +90,8 @@ export const en = {
   'bag.couponPlaceholder': 'Coupon code',
   'bag.couponApply': 'Apply',
   'bag.couponInvalid': 'That code did not work.',
+  'bag.couponExpired': '{code} has expired.',
+  'bag.couponLimit': '{code} has been used as many times as it allows.',
   'bag.couponBelowMin': 'Add {amount} more to use {code}.',
   'bag.priceDetails': 'Price details',
   'bag.totalMrp': 'Total MRP',

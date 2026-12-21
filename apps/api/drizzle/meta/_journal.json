@@ -57,6 +57,13 @@
       "when": 1797877755083,
       "tag": "0007_carts",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797879817934,
+      "tag": "0008_coupons",
+      "breakpoints": true
     }
   ]
 }
