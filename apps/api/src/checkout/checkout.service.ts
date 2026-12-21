@@ -1,0 +1,250 @@
+import {
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import { taxTotal } from '@kapda/catalog';
+import type { OrderItemView, OrderView } from '@kapda/catalog';
+import { and, eq } from 'drizzle-orm';
+import type Redis from 'ioredis';
+
+import { CartService } from '../cart/cart.service';
+import { DRIZZLE } from '../db/db.module';
+import type { Db } from '../db/db.module';
+import { couponRedemptions, coupons } from '../db/schema';
+import type { OrderStatus } from '../db/schema';
+import { InventoryService, SoldOutError } from '../inventory/inventory.service';
+import type { MarketRecord } from '../market/market.types';
+import { AddressesService } from '../me/addresses.service';
+import { OrdersService } from '../orders/orders.service';
+import type { OrderWithItems } from '../orders/orders.service';
+import { REDIS } from '../redis/redis.module';
+import { deliveryWindow } from '../serviceability/serviceability.logic';
+import { ServiceabilityService } from '../serviceability/serviceability.service';
+import type { PlaceOrderBody } from './dto/place-order.body';
+
+/** How long an unpaid online order keeps its stock (docs/03-app-flow.md). */
+export const PENDING_PAYMENT_MINUTES = 30;
+const IDEMPOTENCY_TTL_SECONDS = 24 * 60 * 60;
+
+@Injectable()
+export class CheckoutService {
+  constructor(
+    @Inject(DRIZZLE) private readonly db: Db,
+    @Inject(REDIS) private readonly redis: Redis,
+    private readonly cart: CartService,
+    private readonly addresses: AddressesService,
+    private readonly serviceability: ServiceabilityService,
+    private readonly inventory: InventoryService,
+    private readonly orders: OrdersService,
+  ) {}
+
+  /**
+   * Places an order from the account cart (CHK-1, STK-3, STK-4). The cart is re-priced on the
+   * server, the address is snapshotted, stock is reserved in the same transaction as the order
+   * row, and the same Idempotency-Key returns the same order instead of a second one.
+   */
+  async place(
+    userId: string,
+    market: MarketRecord,
+    body: PlaceOrderBody,
+    idempotencyKey: string,
+  ): Promise<{ order: OrderView; created: boolean }> {
+    const idemKey = `idem:orders:${userId}:${idempotencyKey}`;
+    const claimed = await this.redis.set(idemKey, 'pending', 'EX', IDEMPOTENCY_TTL_SECONDS, 'NX');
+    if (claimed !== 'OK') {
+      const existing = await this.redis.get(idemKey);
+      if (!existing || existing === 'pending') {
+        throw new ConflictException('This order is already being placed');
+      }
+      const order = await this.orders.findForUser(existing, userId);
+      if (!order) throw new NotFoundException('Order not found');
+      return { order: this.view(order, market), created: false };
+    }
+
+    try {
+      const order = await this.create(userId, market, body);
+      await this.redis.set(idemKey, order.id, 'EX', IDEMPOTENCY_TTL_SECONDS);
+      return { order: this.view(order, market), created: true };
+    } catch (err) {
+      await this.redis.del(idemKey);
+      throw err;
+    }
+  }
+
+  async get(userId: string, market: MarketRecord, orderId: string): Promise<OrderView> {
+    if (!/^[0-9a-f-]{36}$/.test(orderId)) throw new NotFoundException('Order not found');
+    const order = await this.orders.findForUser(orderId, userId);
+    if (!order) throw new NotFoundException('Order not found');
+    return this.view(order, market);
+  }
+
+  async list(userId: string, market: MarketRecord): Promise<OrderView[]> {
+    return (await this.orders.listForUser(userId)).map((o) => this.view(o, market));
+  }
+
+  private async create(
+    userId: string,
+    market: MarketRecord,
+    body: PlaceOrderBody,
+  ): Promise<OrderWithItems> {
+    const address = await this.addresses.get(userId, body.addressId);
+    const cart = await this.cart.get(userId, market);
+    if (cart.lines.length === 0) {
+      throw new UnprocessableEntityException(problem('empty_cart', 'Your bag is empty'));
+    }
+    if (cart.coupon && !cart.coupon.applied) {
+      throw new UnprocessableEntityException(
+        problem('coupon_rejected', 'The coupon cannot be used on this order'),
+      );
+    }
+
+    const place = await this.serviceability.lookup(market, {
+      postal: address.postalCode ?? undefined,
+      region: address.region,
+    });
+    if (!place.serviceable) {
+      throw new UnprocessableEntityException(
+        problem('not_serviceable', 'We do not deliver to this address yet'),
+      );
+    }
+    if (body.paymentMethod === 'cod' && !place.codAvailable) {
+      throw new UnprocessableEntityException(
+        problem('cod_unavailable', 'Cash on delivery is not available for this address'),
+      );
+    }
+
+    const tax = taxTotal(
+      cart.lines.map((l) => ({ unitPrice: l.unitPrice, quantity: l.quantity })),
+      market,
+    );
+    const status: OrderStatus = body.paymentMethod === 'cod' ? 'placed' : 'pending_payment';
+    const now = new Date();
+    const expiresAt =
+      status === 'pending_payment'
+        ? new Date(now.getTime() + PENDING_PAYMENT_MINUTES * 60_000)
+        : null;
+    const warehouse = await this.inventory.warehouseFor(market.code);
+    const { id: _addressId, isDefault: _isDefault, ...snapshot } = address;
+    const couponCode = cart.coupon?.applied ? cart.coupon.code : null;
+
+    let order: OrderWithItems;
+    try {
+      order = await this.db.transaction(async (tx) => {
+        const created = await this.orders.insert(
+          tx,
+          {
+            userId,
+            market: market.code,
+            warehouseId: warehouse.id,
+            currency: market.currency,
+            addressSnapshot: snapshot,
+            status,
+            paymentMethod: body.paymentMethod,
+            totalMrp: cart.totals.totalMrp,
+            productDiscount: cart.totals.productDiscount,
+            couponDiscount: cart.totals.couponDiscount,
+            deliveryFee: cart.totals.deliveryFee,
+            taxTotal: tax.taxTotal,
+            total: cart.totals.total,
+            couponCode,
+            placedAt: status === 'placed' ? now : null,
+          },
+          cart.lines.map((l, i) => ({
+            variantId: l.variantId,
+            titleSnapshot: l.title,
+            size: l.size,
+            colour: l.colour,
+            quantity: l.quantity,
+            unitPrice: l.unitPrice,
+            unitMrp: l.unitMrp,
+            taxRateBp: tax.lines[i]!.rateBp,
+            taxAmount: tax.lines[i]!.tax,
+          })),
+          userId,
+        );
+        await this.inventory.reserve(tx, {
+          orderId: created.id,
+          warehouseId: warehouse.id,
+          lines: cart.lines.map((l) => ({ variantId: l.variantId, qty: l.quantity })),
+          actorId: userId,
+          expiresAt,
+        });
+        if (couponCode) {
+          const [coupon] = await tx
+            .select({ id: coupons.id })
+            .from(coupons)
+            .where(and(eq(coupons.market, market.code), eq(coupons.code, couponCode)));
+          if (coupon) {
+            await tx
+              .insert(couponRedemptions)
+              .values({ couponId: coupon.id, userId, orderId: created.id });
+          }
+        }
+        return created;
+      });
+    } catch (err) {
+      if (err instanceof SoldOutError) {
+        throw new UnprocessableEntityException({
+          ...problem('sold_out', 'Just sold out'),
+          variantIds: err.variantIds,
+        });
+      }
+      throw err;
+    }
+
+    // The bag became an order; a failure here would only leave a stale bag behind.
+    await this.cart.clear(userId);
+    return order;
+  }
+
+  private view(order: OrderWithItems, market: MarketRecord): OrderView {
+    const items: OrderItemView[] = order.items.map((i) => ({
+      id: i.id,
+      variantId: i.variantId,
+      title: i.titleSnapshot,
+      size: i.size,
+      colour: i.colour,
+      quantity: i.quantity,
+      unitPrice: i.unitPrice,
+      unitMrp: i.unitMrp,
+      taxRateBp: i.taxRateBp,
+      taxAmount: i.taxAmount,
+    }));
+    const onItsWay =
+      order.status === 'pending_payment' || order.status === 'placed' || order.status === 'packed';
+    return {
+      id: order.id,
+      number: order.number,
+      market: order.market,
+      currency: order.currency.trim() as OrderView['currency'],
+      status: order.status,
+      paymentMethod: order.paymentMethod,
+      totals: {
+        totalMrp: order.totalMrp,
+        productDiscount: order.productDiscount,
+        couponDiscount: order.couponDiscount,
+        deliveryFee: order.deliveryFee,
+        taxTotal: order.taxTotal,
+        total: order.total,
+      },
+      couponCode: order.couponCode,
+      address: order.addressSnapshot,
+      items,
+      placedAt: order.placedAt?.toISOString() ?? null,
+      createdAt: order.createdAt.toISOString(),
+      expectedDelivery: onItsWay
+        ? deliveryWindow(order.placedAt ?? order.createdAt, {
+            min: market.deliveryDaysMin,
+            max: market.deliveryDaysMax,
+          })
+        : null,
+    };
+  }
+}
+
+function problem(code: string, message: string) {
+  return { statusCode: 422, error: 'Unprocessable Entity', code, message };
+}

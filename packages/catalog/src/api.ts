@@ -126,6 +126,68 @@ export interface ServiceabilityView {
   courier: string | null;
 }
 
+export type OrderStatusView =
+  | 'pending_payment'
+  | 'placed'
+  | 'packed'
+  | 'shipped'
+  | 'delivered'
+  | 'cancelled'
+  | 'rto'
+  | 'return_requested'
+  | 'closed';
+
+export interface OrderItemView {
+  id: string;
+  variantId: string;
+  title: string;
+  size: string;
+  colour: string;
+  quantity: number;
+  unitPrice: number;
+  unitMrp: number;
+  taxRateBp: number;
+  taxAmount: number;
+}
+
+/** The delivery address as it was when the order was placed. */
+export interface OrderAddressView {
+  name: string;
+  phone: string;
+  line1: string;
+  line2?: string | null;
+  landmark?: string | null;
+  area?: string | null;
+  city: string;
+  region: string;
+  postalCode?: string | null;
+}
+
+/** An order as the shopper sees it (GET /orders, POST /orders). Money in minor units of `currency`. */
+export interface OrderView {
+  id: string;
+  number: string;
+  market: MarketCode;
+  currency: Currency;
+  status: OrderStatusView;
+  paymentMethod: 'cod' | 'online';
+  totals: {
+    totalMrp: number;
+    productDiscount: number;
+    couponDiscount: number;
+    deliveryFee: number;
+    taxTotal: number;
+    total: number;
+  };
+  couponCode: string | null;
+  address: OrderAddressView;
+  items: OrderItemView[];
+  placedAt: string | null;
+  createdAt: string;
+  /** Calendar dates the parcel should arrive between, while the order is on its way to dispatch. */
+  expectedDelivery: { from: string; to: string } | null;
+}
+
 /** The signed-in shopper as the API shows them to themselves. */
 export interface PublicUserView {
   id: string;

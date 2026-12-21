@@ -22,12 +22,17 @@ export class ServiceabilityService {
     private readonly rateLimit: RateLimitService,
   ) {}
 
+  /** The public route: rate-limited per client, then the same lookup checkout uses. */
   async check(
     market: MarketRecord,
     query: ServiceabilityQueryDto,
     ip: string,
   ): Promise<ServiceabilityView> {
     await this.rateLimit.enforce(`svc:ip:${ip}`, REQUESTS_PER_MINUTE, 60);
+    return this.lookup(market, query);
+  }
+
+  async lookup(market: MarketRecord, query: ServiceabilityQueryDto): Promise<ServiceabilityView> {
     const resolved = resolveLocation(market.addressRules, query);
     if (!resolved.ok) throw new BadRequestException(resolved.message);
     const { location } = resolved;

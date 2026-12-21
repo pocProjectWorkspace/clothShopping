@@ -7,6 +7,7 @@ import { markets } from './schema';
 import type { NewMarketRow } from './schema';
 import { seedCatalogue } from './seed-catalogue';
 import { seedCoupons } from './seed-coupons';
+import { seedInventory } from './seed-inventory';
 
 /** Upserts the IN and AE market rows from the shared market rules. Safe to run repeatedly. */
 export async function seedMarkets(db: Db): Promise<void> {
@@ -58,6 +59,7 @@ export async function seedAll(db: Db): Promise<void> {
   await seedMarkets(db);
   await seedCatalogue(db);
   await seedCoupons(db);
+  await seedInventory(db);
 }
 
 if (require.main === module) {
@@ -68,7 +70,7 @@ if (require.main === module) {
   }
   const { pool, db } = createDb(url);
   seedAll(db)
-    .then(() => console.log('Seeded markets, demo catalogue and coupons'))
+    .then(() => console.log('Seeded markets, demo catalogue, coupons and demo stock'))
     .catch((err: unknown) => {
       console.error(err);
       process.exit(1);

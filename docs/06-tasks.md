@@ -84,7 +84,7 @@ No code exists yet; the docs describe the monorepo the later phases assume. Phas
 - [x] **T3.3 Serviceability and delivery date.** `GET /serviceability?postal=` through `CourierProvider` (Shiprocket for IN, a UAE adapter for AE) with Redis caching.
 - [x] **T3.4 Order model.** `orders`, `order_items`, `order_events`, and the single-status state machine from `03-app-flow.md`, with guarded transitions. Covers ORD-1.
   - Acceptance: a unit test proves every disallowed transition throws.
-- [ ] **T3.5 Place order with stock reservation.** `POST /orders` re-prices the cart, reserves stock through the inventory service (T5.3 may start early for this), snapshots titles, prices and address, and takes an idempotency key. Covers CHK-1, STK-3, STK-4.
+- [x] **T3.5 Place order with stock reservation.** `POST /orders` re-prices the cart, reserves stock through the inventory service (T5.3 may start early for this), snapshots titles, prices and address, and takes an idempotency key. Covers CHK-1, STK-3, STK-4.
   - Acceptance: a concurrency test with 20 parallel orders for the last unit produces exactly 1 order.
 - [ ] **T3.6 Payments.** `PaymentProvider` with Razorpay (IN: UPI, cards, wallets, EMI) and the chosen UAE gateway (cards, Apple Pay); `POST /orders/:id/pay`; signed webhooks into `webhook_events`; the order moves to `placed` only on a verified capture. Covers CHK-2.
   - Acceptance: a replayed webhook is ignored; a failed payment keeps the order in `pending_payment` and releases stock after 30 minutes (BullMQ job).
@@ -110,7 +110,9 @@ No code exists yet; the docs describe the monorepo the later phases assume. Phas
 
 - [ ] **T5.1 Admin app shell.** `apps/admin` (Next.js 16) with staff sign-in plus TOTP, role-based navigation, a shared `packages/ui` with the Bazaar Pop tokens, and data tables.
 - [ ] **T5.2 Product management.** Create and edit products, variants and prices per market; switch a product on per market; bulk image upload; spreadsheet import and export. Covers ADM-1, STK-13.
-- [ ] **T5.3 Inventory core.** `warehouses`, `stock_levels`, `stock_movements`, `stock_reservations`, and an `InventoryService` with `reserve`, `release`, `consume`, `adjust`, `receive` and `count`, all in single transactions with row locks. Covers STK-1 to STK-4.
+- [ ] **T5.3 Inventory core.** `warehouses`, `stock_levels`, `stock_movements`, `stock_reservations`, and an `InventoryService` with `reserve`, `release`, `consume`, `adjust`, `receive` and `count`, all in single transactions with row locks. Covers STK-1 to STK-4. Split:
+  - [x] **T5.3a Stock tables and reservations** (started early for T3.5, as allowed). The four tables, one warehouse per market seeded with demo stock, and `InventoryService.reserve`, `release`, `consume`, `receive` and `adjust`: every call locks the `stock_levels` rows, writes a `stock_movements` row in the same transaction, and `reserve` fails with a clean "just sold out" when `on_hand - reserved` is short. Covers STK-1 to STK-4.
+  - [ ] **T5.3b Counts, approvals and availability.** `count`, the second approver for large adjustments (STK-7), bin locations, and the catalogue and search reading `inStock` from available stock instead of `true`.
   - Acceptance: property-based tests show `on_hand` and `reserved` never go negative and always equal the sum of movements.
 - [ ] **T5.4 Suppliers, purchase orders and receiving.** CRUD for suppliers and POs; partial receipts by barcode scan on a tablet; over- and short-delivery recorded; weighted average cost updated. Covers STK-5, STK-6, STK-11.
 - [ ] **T5.5 Adjustments and stock counts.** Adjustments need a reason, and those above a set value need a second approver; full and cycle counts by bin or category with a variance review and approval. Covers STK-7, STK-8.

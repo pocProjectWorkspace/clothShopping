@@ -15,6 +15,7 @@ import {
 
 import { variants } from './catalogue';
 import { users } from './identity';
+import { warehouses } from './inventory';
 import { markets } from './markets';
 
 export const ORDER_STATUSES = [
@@ -52,8 +53,7 @@ export interface AddressSnapshot {
 
 /**
  * One status per order: the store ships the whole order as one parcel from its market's
- * warehouse (ORD-1). Money is in minor units of `currency`. `warehouse_id` gains its foreign
- * key when the warehouses table lands with the inventory module.
+ * warehouse (ORD-1). Money is in minor units of `currency`.
  */
 export const orders = pgTable(
   'orders',
@@ -68,7 +68,7 @@ export const orders = pgTable(
       .notNull()
       .references(() => markets.code)
       .$type<MarketCode>(),
-    warehouseId: uuid('warehouse_id'),
+    warehouseId: uuid('warehouse_id').references(() => warehouses.id),
     currency: char('currency', { length: 3 }).notNull(),
     addressSnapshot: jsonb('address_snapshot').$type<AddressSnapshot>().notNull(),
     status: orderStatus('status').notNull(),

@@ -62,6 +62,11 @@ export class CartService {
     return this.view(userId, rules, await this.store.get(userId));
   }
 
+  /** Empties the account cart, for instance once its lines became an order. */
+  async clear(userId: string): Promise<void> {
+    await this.store.save(userId, { items: [], couponCode: null });
+  }
+
   /** Sets one line's quantity (0 removes it). The variant must be sold in the market. */
   async setItem(
     userId: string,

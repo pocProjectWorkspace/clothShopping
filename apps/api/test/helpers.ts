@@ -8,13 +8,15 @@ import { UsersRepository } from '../src/users/users.repository';
 /*
  * Suites run in parallel against one database, so each needs its own phone series or two
  * suites sign up the same user at once (unique violation, or one consuming the other's code).
- * Taken: 98765 identity, 99100 orders-model, 99200 coupons, 99300 cart, 99400 media, 99401 dev-otp, 99500 wishlist, 99600 account,
+ * Taken: 98765 identity, 98900 inventory, 99000 checkout, 99100 orders-model, 99200 coupons, 99300 cart, 99400 media, 99401 dev-otp, 99500 wishlist, 99600 account,
  * 99700 admin, 99800 sessions, 99900 auth.
  */
 let ipCounter = 0;
-/** A new client IP for every call, so per-IP OTP rate limits never trip inside one suite. */
+/** Suites run in their own workers, so the third octet is per process or they would share IPs. */
+const processOctet = process.pid % 250;
+/** A new client IP for every call, so per-IP OTP rate limits never trip across parallel suites. */
 export const freshIp = (block = 7) =>
-  `10.${block}.${Math.floor(ipCounter / 250)}.${(ipCounter++ % 250) + 1}`;
+  `10.${block + Math.floor(ipCounter / 250)}.${processOctet}.${(ipCounter++ % 250) + 1}`;
 
 export const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
 

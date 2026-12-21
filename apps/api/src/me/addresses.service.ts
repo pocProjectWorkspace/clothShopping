@@ -29,6 +29,11 @@ export interface AddressView {
 export class AddressesService {
   constructor(@Inject(DRIZZLE) private readonly db: Db) {}
 
+  /** One of the shopper's addresses, or 404. */
+  async get(userId: string, id: string): Promise<AddressView> {
+    return toView(await this.find(userId, id));
+  }
+
   async list(userId: string): Promise<AddressView[]> {
     const rows = await this.db
       .select()
