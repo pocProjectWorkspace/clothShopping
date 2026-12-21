@@ -3,3 +3,4 @@ export * from './identity';
 export * from './markets';
 export * from './cart';
 export * from './coupons';
+export * from './orders';

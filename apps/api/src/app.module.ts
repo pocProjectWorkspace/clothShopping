@@ -15,6 +15,7 @@ import { LoggingModule } from './logging/logging.module';
 import { MarketMiddleware } from './market/market.middleware';
 import { CatalogueEventsModule } from './catalogue/catalogue.events';
 import { DevModule } from './dev/dev.module';
+import { OrdersModule } from './orders/orders.module';
 import { ServiceabilityModule } from './serviceability/serviceability.module';
 import { MediaModule } from './media/media.module';
 import { SearchModule } from './search/search.module';
@@ -37,6 +38,7 @@ import { UsersModule } from './users/users.module';
     MediaModule,
     SearchModule,
     ServiceabilityModule,
+    OrdersModule,
     DevModule,
     MeModule,
     AdminModule,

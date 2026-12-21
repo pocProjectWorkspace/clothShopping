@@ -82,7 +82,7 @@ No code exists yet; the docs describe the monorepo the later phases assume. Phas
     - Acceptance: a Playwright test adds an item as a guest, signs in, and sees the item in the bag and the count in the header.
 - [x] **T3.2 Coupons and fees per market.** `coupons` and `coupon_redemptions`; flat and percent coupons, minimum order, per-user limits; delivery fee and free-delivery threshold from `markets`.
 - [x] **T3.3 Serviceability and delivery date.** `GET /serviceability?postal=` through `CourierProvider` (Shiprocket for IN, a UAE adapter for AE) with Redis caching.
-- [ ] **T3.4 Order model.** `orders`, `order_items`, `order_events`, and the single-status state machine from `03-app-flow.md`, with guarded transitions. Covers ORD-1.
+- [x] **T3.4 Order model.** `orders`, `order_items`, `order_events`, and the single-status state machine from `03-app-flow.md`, with guarded transitions. Covers ORD-1.
   - Acceptance: a unit test proves every disallowed transition throws.
 - [ ] **T3.5 Place order with stock reservation.** `POST /orders` re-prices the cart, reserves stock through the inventory service (T5.3 may start early for this), snapshots titles, prices and address, and takes an idempotency key. Covers CHK-1, STK-3, STK-4.
   - Acceptance: a concurrency test with 20 parallel orders for the last unit produces exactly 1 order.

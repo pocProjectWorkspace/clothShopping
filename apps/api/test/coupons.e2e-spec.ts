@@ -1,13 +1,13 @@
 import type { INestApplication } from '@nestjs/common';
 import type { CartView, PricedCart } from '@kapda/catalog';
 import { eq } from 'drizzle-orm';
-import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { DRIZZLE } from '../src/db/db.module';
 import type { Db } from '../src/db/db.module';
 import { couponRedemptions, coupons } from '../src/db/schema';
+import { OrdersService } from '../src/orders/orders.service';
 import { createTestApp } from './app';
 import { bearer, signIn } from './helpers';
 
@@ -56,6 +56,36 @@ describe('coupons from the database (T3.2)', () => {
       .onConflictDoNothing();
   });
   afterAll(() => app.close());
+
+  /** A redemption belongs to an order, so make a minimal placed order to hang it on. */
+  async function orderFor(userId: string): Promise<string> {
+    const service = app.get(OrdersService);
+    const order = await db.transaction((tx) =>
+      service.insert(
+        tx,
+        {
+          userId,
+          market: 'IN',
+          currency: 'INR',
+          addressSnapshot: {
+            name: 'A',
+            phone: '+919992000001',
+            line1: '1',
+            city: 'C',
+            region: 'R',
+          },
+          status: 'placed',
+          paymentMethod: 'cod',
+          totalMrp: 1000,
+          productDiscount: 0,
+          total: 1000,
+        },
+        [],
+        userId,
+      ),
+    );
+    return order.id;
+  }
 
   const price = (couponCode: string, quantity = 2) =>
     api()
@@ -118,7 +148,7 @@ describe('coupons from the database (T3.2)', () => {
       .where(eq(coupons.code, 'ONCE'));
     await db
       .insert(couponRedemptions)
-      .values({ couponId: once!.id, userId: s.user.id, orderId: randomUUID() });
+      .values({ couponId: once!.id, userId: s.user.id, orderId: await orderFor(s.user.id) });
     const after = (await api().get('/v1/cart').set(h).expect(200)).body as CartView;
     expect(after.coupon).toEqual({ code: 'ONCE', applied: false, reason: 'limit_reached' });
 
@@ -130,7 +160,7 @@ describe('coupons from the database (T3.2)', () => {
       .where(eq(coupons.code, 'RARE'));
     await db
       .insert(couponRedemptions)
-      .values({ couponId: rare!.id, userId: s.user.id, orderId: randomUUID() });
+      .values({ couponId: rare!.id, userId: s.user.id, orderId: await orderFor(s.user.id) });
     expect((await price('RARE')).coupon).toEqual({
       code: 'RARE',
       applied: false,

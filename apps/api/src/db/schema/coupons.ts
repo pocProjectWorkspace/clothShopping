@@ -14,6 +14,7 @@ import {
 
 import { users } from './identity';
 import { markets } from './markets';
+import { orders } from './orders';
 
 export const couponKind = pgEnum('coupon_kind', ['flat', 'percent']);
 
@@ -43,10 +44,7 @@ export const coupons = pgTable(
   (t) => [uniqueIndex('coupons_market_code_idx').on(t.market, t.code)],
 );
 
-/**
- * One row per order that used a coupon. `order_id` gains its foreign key when the orders table
- * lands (T3.4); rows are written when an order is placed (T3.5).
- */
+/** One row per order that used a coupon; written when an order is placed (T3.5). */
 export const couponRedemptions = pgTable(
   'coupon_redemptions',
   {
@@ -56,7 +54,9 @@ export const couponRedemptions = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    orderId: uuid('order_id').notNull(),
+    orderId: uuid('order_id')
+      .notNull()
+      .references(() => orders.id, { onDelete: 'cascade' }),
     redeemedAt: timestamp('redeemed_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.couponId, t.orderId] })],
