@@ -146,7 +146,7 @@ REST under `/v1`, with Zod validation as in the current controllers. Admin route
 | Area | Endpoints |
 | --- | --- |
 | Catalogue (phase 0) | `GET /categories`, `GET /products`, `GET /products/:slug` |
-| Cart (phase 0) | `POST /cart/price`; phase 3 adds: `GET /cart`, `PUT /cart/items/:variantId`, `POST /cart/merge` |
+| Cart (phase 0) | `POST /cart/price`; phase 3 adds (signed in): `GET /cart`, `PUT /cart/items/:variantId`, `PUT /cart/coupon`, `POST /cart/merge` |
 | Auth | `POST /auth/otp`, `POST /auth/verify`, `POST /auth/refresh`, `POST /auth/logout` |
 | Account | `GET /me`, `GET\|POST\|PATCH\|DELETE /me/addresses`, `GET\|PUT /me/wishlist`, `POST /me/data-export`, `DELETE /me`, `GET\|POST\|DELETE /me/devices` |
 | Checkout | `GET /serviceability?postal=`, `POST /orders`, `POST /orders/:id/pay`, `POST /webhooks/:provider` |

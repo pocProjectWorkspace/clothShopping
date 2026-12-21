@@ -50,6 +50,13 @@
       "when": 1797795794305,
       "tag": "0006_product_media_sources",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797877755083,
+      "tag": "0007_carts",
+      "breakpoints": true
     }
   ]
 }

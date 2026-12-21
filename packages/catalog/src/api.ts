@@ -106,6 +106,14 @@ export interface PricedCart {
   coupon: CouponOutcome | null;
 }
 
+/** A signed-in shopper's cart, priced like POST /cart/price. */
+export interface CartView extends PricedCart {
+  /** Variant ids dropped from the cart because they are no longer sold in this market. */
+  removed: string[];
+  /** Guest-bag variant ids a merge could not take, for the same reason. */
+  skipped?: string[];
+}
+
 /** The signed-in shopper as the API shows them to themselves. */
 export interface PublicUserView {
   id: string;

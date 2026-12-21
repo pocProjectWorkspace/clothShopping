@@ -75,7 +75,11 @@ No code exists yet; the docs describe the monorepo the later phases assume. Phas
 
 ## Phase 3: Cart, checkout and payments (weeks 6 to 8)
 
-- [ ] **T3.1 Server cart.** `GET /cart`, `PUT /cart/items/:variantId`, `POST /cart/merge`, with Redis hot copy and Postgres persistence, and the guest bag merged at sign-in. Covers CART-1, CART-2.
+- [ ] **T3.1 Server cart.** `GET /cart`, `PUT /cart/items/:variantId`, `POST /cart/merge`, with Redis hot copy and Postgres persistence, and the guest bag merged at sign-in. Covers CART-1, CART-2. Split:
+  - [x] **T3.1a Cart API.** `carts` and `cart_items` tables (one cart per user), a Redis hot copy read first and rewritten on every change (Postgres is the source of truth), and signed-in routes `GET /cart`, `PUT /cart/items/:variantId` (`{quantity}`, 0 removes), `PUT /cart/coupon` and `POST /cart/merge` (the guest bag's items and coupon; quantities add up to the cap, items not sold in the market are skipped and reported). Every answer is the priced cart from the same pricing code as `POST /cart/price`; lines that have stopped being sold are dropped and listed under `removed`.
+    - Acceptance: e2e tests cover the empty cart, add, change, remove, coupon, merge (sum, cap, skipped items), the hot copy surviving a Postgres-only read, and 401 without a token.
+  - [ ] **T3.1b Web bag on the account.** Signed in, the bag page, the add-to-bag button and the bag count read and write the server cart; as a guest they keep using the device bag and `POST /cart/price`. At sign-in the device bag is merged with `POST /cart/merge` and then cleared.
+    - Acceptance: a Playwright test adds an item as a guest, signs in, and sees the item in the bag and the count in the header.
 - [ ] **T3.2 Coupons and fees per market.** `coupons` and `coupon_redemptions`; flat and percent coupons, minimum order, per-user limits; delivery fee and free-delivery threshold from `markets`.
 - [ ] **T3.3 Serviceability and delivery date.** `GET /serviceability?postal=` through `CourierProvider` (Shiprocket for IN, a UAE adapter for AE) with Redis caching.
 - [ ] **T3.4 Order model.** `orders`, `order_items`, `order_events`, and the single-status state machine from `03-app-flow.md`, with guarded transitions. Covers ORD-1.
