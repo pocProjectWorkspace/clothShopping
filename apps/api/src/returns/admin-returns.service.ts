@@ -1,6 +1,6 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type { AdminReturnView } from '@kapda/catalog';
-import { and, asc, eq, inArray, ne } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 
 import { AuditService } from '../audit/audit.service';
 import { DRIZZLE } from '../db/db.module';
@@ -12,8 +12,9 @@ import type { DocumentStorage, StoredDocument } from '../documents/document-stor
 import { FulfilmentService } from '../fulfilment/fulfilment.service';
 import { InventoryService } from '../inventory/inventory.service';
 import type { MarketRecord } from '../market/market.types';
+import { InvoicesService } from '../invoices/invoices.service';
 import { OrdersService } from '../orders/orders.service';
-import type { Tx } from '../orders/orders.service';
+import { ReturnSettlementService } from './return-settlement.service';
 import type { ReturnWithItems } from './return-rules';
 import { toReturnView } from './return-view';
 
@@ -38,6 +39,8 @@ export class AdminReturnsService {
     private readonly fulfilment: FulfilmentService,
     private readonly inventory: InventoryService,
     private readonly audit: AuditService,
+    private readonly settlement: ReturnSettlementService,
+    private readonly invoices: InvoicesService,
   ) {}
 
   async list(market: MarketRecord, status?: ReturnStatus): Promise<AdminReturnView[]> {
@@ -141,7 +144,7 @@ export class AdminReturnsService {
           updatedAt: new Date(),
         })
         .where(eq(returns.id, ret.id));
-      await this.closeOrderIfSettled(tx, ret.orderId, actor.id);
+      await this.settlement.closeIfSettled(tx, ret.orderId, actor.id);
       await this.audit.record(
         {
           actorId: actor.id,
@@ -161,7 +164,8 @@ export class AdminReturnsService {
   /**
    * The warehouse opens the parcel. Good units go back on the shelf through the inventory
    * service; damaged units are received and written off in the same ledger, so the movements
-   * tell the whole story (STK-2). Settlement (credit note, refund or replacement) is T4.3c.
+   * tell the whole story (STK-2). Then the return settles: a credit note and a refund, or a
+   * replacement order for an exchange; nothing for a parcel that came back damaged.
    */
   async receive(
     market: MarketRecord,
@@ -179,10 +183,11 @@ export class AdminReturnsService {
     if (byItem.size !== lines.length || items.some((i) => !byItem.has(i.orderItemId))) {
       throw new ConflictException('State the condition of every item in the return, once');
     }
-    const orderItems = (await this.orders.findWithItems(order.id))!.items;
+    const fullOrder = (await this.orders.findWithItems(order.id))!;
+    const orderItems = fullOrder.items;
     const warehouse = await this.inventory.warehouseFor(order.market);
 
-    await this.db.transaction(async (tx) => {
+    const outcome = await this.db.transaction(async (tx) => {
       for (const item of items) {
         const line = byItem.get(item.orderItemId)!;
         const variantId = orderItems.find((o) => o.id === item.orderItemId)!.variantId;
@@ -215,6 +220,12 @@ export class AdminReturnsService {
         .update(returns)
         .set({ status: 'received', updatedAt: new Date() })
         .where(eq(returns.id, ret.id));
+      const settled = await this.settlement.settle(tx, {
+        ret,
+        items: items.map((i) => ({ ...i, condition: byItem.get(i.orderItemId)!.condition })),
+        order: fullOrder,
+        actorId: actor.id,
+      });
       await this.audit.record(
         {
           actorId: actor.id,
@@ -225,36 +236,16 @@ export class AdminReturnsService {
           after: {
             status: 'received',
             items: lines.map((l) => ({ orderItemId: l.orderItemId, condition: l.condition })),
+            settlement: settled,
           },
           ip: actor.ip,
         },
         tx,
       );
+      return settled;
     });
+    if (outcome.kind === 'exchange') this.invoices.issueLater(outcome.exchangeOrderId);
     return this.get(market, returnId);
-  }
-
-  /** return_requested → closed once no return on the order is still open. */
-  private async closeOrderIfSettled(tx: Tx, orderId: string, actorId: string): Promise<void> {
-    const open = await tx
-      .select({ id: returns.id })
-      .from(returns)
-      .where(
-        and(
-          eq(returns.orderId, orderId),
-          ne(returns.status, 'rejected'),
-          ne(returns.status, 'refunded'),
-        ),
-      );
-    if (open.length > 0) return;
-    const order = await this.orders.findById(orderId, tx);
-    if (order?.status === 'return_requested') {
-      await this.orders.transition(
-        orderId,
-        { to: 'closed', actorId, reason: 'returns settled' },
-        tx,
-      );
-    }
   }
 
   private async load(market: MarketRecord, returnId: string) {

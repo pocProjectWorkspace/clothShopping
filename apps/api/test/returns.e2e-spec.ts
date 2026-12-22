@@ -1,5 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
-import type { AdminReturnView, OrderView, ReturnView } from '@kapda/catalog';
+import type { AdminReturnView, InvoiceView, OrderView, ReturnView } from '@kapda/catalog';
 import { and, eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
@@ -13,6 +13,7 @@ import { DOCUMENT_STORAGE } from '../src/documents/document-storage';
 import type { DocumentStorage } from '../src/documents/document-storage';
 import { createTestApp } from './app';
 import { InventoryService } from '../src/inventory/inventory.service';
+import { OrderClosingService } from '../src/returns/order-closing.service';
 import { bearer, courierScan, deliverOrder, freshIp, signIn, staffSession } from './helpers';
 
 const phone = (n: number) => `+9199120${String(n).padStart(5, '0')}`;
@@ -335,6 +336,33 @@ describe('return and exchange requests (T4.3a)', () => {
       expect(moves.map((m) => [m.type, m.qty])).toEqual([['receipt', 1]]);
       mine = (await api().get(`/v1/orders/${order.id}`).set(h).expect(200)).body as OrderView;
       expect(mine.status).toBe('return_requested');
+      // Settlement: a credit note for the unit and a refund owed by bank transfer (cash order).
+      const unitPrice = order.items[0]!.unitPrice;
+      expect(mine.refunds).toEqual([
+        expect.objectContaining({
+          amount: unitPrice,
+          currency: 'INR',
+          method: 'bank',
+          status: 'pending',
+          returnId: ret.id,
+        }),
+      ]);
+      const notes = (await api().get(`/v1/orders/${order.id}/credit-notes`).set(h).expect(200))
+        .body as { items: InvoiceView[] };
+      expect(notes.items).toHaveLength(1);
+      expect(notes.items[0]).toMatchObject({ kind: 'credit_note' });
+      expect(notes.items[0]!.number).toMatch(/^IN\/CN\/\d{2}-\d{2}\/\d{6}$/);
+      expect(notes.items[0]!.totals).toMatchObject({
+        subtotal: unitPrice,
+        total: unitPrice,
+        deliveryFee: 0,
+      });
+      const pdf = await api()
+        .get(`/v1/orders/${order.id}/credit-notes/${notes.items[0]!.id}.pdf`)
+        .set(h)
+        .expect(200);
+      expect(pdf.headers['content-type']).toMatch(/application\/pdf/);
+      expect(pdf.body.subarray(0, 5).toString()).toBe('%PDF-');
 
       const audit = await db.select().from(auditLog).where(eq(auditLog.entityId, ret.id));
       expect(audit.map((a) => a.action)).toEqual(['return.approve', 'return.receive']);
@@ -361,6 +389,11 @@ describe('return and exchange requests (T4.3a)', () => {
         .from(stockMovements)
         .where(and(eq(stockMovements.variantId, coordM), eq(stockMovements.type, 'adjustment')));
       expect(writeOff.some((m) => m.qty === -2 && m.reason === 'damaged return: torn')).toBe(true);
+      // Nothing good came back: no credit, no refund, and the order is closed.
+      const mine = (await api().get(`/v1/orders/${order.id}`).set(h).expect(200)).body as OrderView;
+      expect(mine.returns[0]!.status).toBe('rejected');
+      expect(mine.refunds).toEqual([]);
+      expect(mine.status).toBe('closed');
     });
 
     it('rejecting with a note closes the order when nothing else is open', async () => {
@@ -381,6 +414,87 @@ describe('return and exchange requests (T4.3a)', () => {
       expect(mine.canReturn).toBe(false);
       await api().post(`/v1/admin/returns/${ret.id}/approve`).set(support).expect(409);
       await api().get(`/v1/admin/returns/${randomUUID()}`).set(support).expect(404);
+    });
+  });
+
+  describe('settlement (T4.3c)', () => {
+    it('an exchange that comes back good becomes a zero-total replacement order', async () => {
+      const { h, order } = await deliveredOrder(20);
+      const item = order.items[0]!;
+      const ret = (
+        await api()
+          .post(`/v1/orders/${order.id}/returns`)
+          .set(h)
+          .send({
+            kind: 'exchange',
+            reason: 'size_fit',
+            items: [{ orderItemId: item.id, quantity: 1, replacementVariantId: coordL }],
+          })
+          .expect(201)
+      ).body as ReturnView;
+      await api().post(`/v1/admin/returns/${ret.id}/approve`).set(support).expect(200);
+      const reservedBefore = (
+        await db
+          .select()
+          .from(stockLevels)
+          .where(and(eq(stockLevels.variantId, coordL), eq(stockLevels.warehouseId, warehouseId)))
+      )[0]!.reserved;
+      const received = (
+        await api()
+          .post(`/v1/admin/returns/${ret.id}/receive`)
+          .set(warehouse)
+          .send({ items: [{ orderItemId: item.id, condition: 'good' }] })
+          .expect(200)
+      ).body as AdminReturnView;
+      expect(received.status).toBe('refunded');
+      expect(received.exchangeOrderId).not.toBeNull();
+
+      const replacement = (
+        await api().get(`/v1/orders/${received.exchangeOrderId}`).set(h).expect(200)
+      ).body as OrderView;
+      expect(replacement).toMatchObject({
+        status: 'placed',
+        paymentMethod: order.paymentMethod,
+        couponCode: 'EXCHANGE',
+        totals: { total: 0, deliveryFee: 0, taxTotal: 0 },
+      });
+      expect(replacement.items).toEqual([
+        expect.objectContaining({ variantId: coordL, quantity: 1, unitPrice: item.unitPrice }),
+      ]);
+      expect(replacement.address).toEqual(order.address);
+      const reservedAfter = (
+        await db
+          .select()
+          .from(stockLevels)
+          .where(and(eq(stockLevels.variantId, coordL), eq(stockLevels.warehouseId, warehouseId)))
+      )[0]!.reserved;
+      expect(reservedAfter).toBe(reservedBefore + 1);
+      const queue = (await api().get('/v1/admin/warehouse/queue').set(warehouse).expect(200))
+        .body as { items: { id: string }[] };
+      expect(queue.items.map((q) => q.id)).toContain(replacement.id);
+
+      const original = (await api().get(`/v1/orders/${order.id}`).set(h).expect(200))
+        .body as OrderView;
+      expect(original.status).toBe('closed');
+      expect(original.refunds).toEqual([]);
+      const notes = (await api().get(`/v1/orders/${order.id}/credit-notes`).set(h).expect(200))
+        .body as { items: InvoiceView[] };
+      expect(notes.items).toHaveLength(1);
+      expect(notes.items[0]!.totals.total).toBe(item.unitPrice);
+    });
+
+    it('the nightly job closes delivered orders once their window has ended', async () => {
+      const tenDaysAgo = new Date(Date.now() - 10 * 86_400_000);
+      const old = await deliveredOrder(21, tenDaysAgo);
+      const fresh = await deliveredOrder(22);
+      const closed = await app.get(OrderClosingService).closeExpired();
+      expect(closed).toBeGreaterThanOrEqual(1);
+      expect(
+        (await api().get(`/v1/orders/${old.order.id}`).set(old.h).expect(200)).body.status,
+      ).toBe('closed');
+      expect(
+        (await api().get(`/v1/orders/${fresh.order.id}`).set(fresh.h).expect(200)).body.status,
+      ).toBe('delivered');
     });
   });
 });

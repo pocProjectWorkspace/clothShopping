@@ -224,6 +224,8 @@ export interface ReturnView {
   pickup: ShipmentView | null;
   /** Staff's note when rejecting. */
   decisionNote: string | null;
+  /** For an exchange: the replacement order placed once the parcel was back. */
+  exchangeOrderId: string | null;
   requestedAt: string;
   resolvedAt: string | null;
 }
@@ -242,6 +244,8 @@ export interface RefundView {
   currency: Currency;
   method: 'original' | 'bank' | 'wallet';
   status: 'pending' | 'processing' | 'refunded' | 'failed';
+  /** Set when the refund settles a return rather than a cancellation. */
+  returnId: string | null;
   createdAt: string;
 }
 

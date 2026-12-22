@@ -20,6 +20,7 @@ export function toReturnView(row: ReturnWithItems, pickup: ShipmentRow | null): 
     })),
     pickup: pickup ? toShipmentView(pickup) : null,
     decisionNote: row.decisionNote,
+    exchangeOrderId: row.exchangeOrderId,
     requestedAt: row.requestedAt.toISOString(),
     resolvedAt: row.resolvedAt?.toISOString() ?? null,
   };

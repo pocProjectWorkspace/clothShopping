@@ -16,6 +16,10 @@ export const PAYMENTS_QUEUE = Symbol('PaymentsQueue');
 export const QUEUE_CONNECTION = Symbol('QueueConnection');
 export const PAYMENTS_QUEUE_NAME = 'payments';
 
+export type OrdersQueue = Queue<Record<string, never>, unknown, 'close-delivered'>;
+export const ORDERS_QUEUE = Symbol('OrdersQueue');
+export const ORDERS_QUEUE_NAME = 'orders';
+
 /** BullMQ opens its own connections (workers block on Redis), so it gets options, not our client. */
 export function queueConnection(redisUrl: string): ConnectionOptions {
   const url = new URL(redisUrl);
@@ -32,8 +36,9 @@ export function queueConnection(redisUrl: string): ConnectionOptions {
 }
 
 /**
- * Background jobs on Redis through BullMQ (docs/02). One queue so far: `payments`, whose
- * `expire` jobs cancel orders nobody paid for. Workers run inside the API process.
+ * Background jobs on Redis through BullMQ (docs/02). `payments` carries the `expire` jobs that
+ * cancel orders nobody paid for; `orders` carries the nightly `close-delivered` job that closes
+ * delivered orders whose return window has ended. Workers run inside the API process.
  */
 @Global()
 @Module({
@@ -57,13 +62,25 @@ export function queueConnection(redisUrl: string): ConnectionOptions {
           },
         }),
     },
+    {
+      provide: ORDERS_QUEUE,
+      inject: [QUEUE_CONNECTION],
+      useFactory: (connection: ConnectionOptions): OrdersQueue =>
+        new Queue(ORDERS_QUEUE_NAME, {
+          connection,
+          defaultJobOptions: { attempts: 3, removeOnComplete: 100, removeOnFail: 500 },
+        }),
+    },
   ],
-  exports: [PAYMENTS_QUEUE, QUEUE_CONNECTION],
+  exports: [PAYMENTS_QUEUE, ORDERS_QUEUE, QUEUE_CONNECTION],
 })
 export class QueueModule implements OnApplicationShutdown {
-  constructor(@Inject(PAYMENTS_QUEUE) private readonly payments: PaymentsQueue) {}
+  constructor(
+    @Inject(PAYMENTS_QUEUE) private readonly payments: PaymentsQueue,
+    @Inject(ORDERS_QUEUE) private readonly orders: OrdersQueue,
+  ) {}
 
   async onApplicationShutdown(): Promise<void> {
-    await this.payments.close();
+    await Promise.all([this.payments.close(), this.orders.close()]);
   }
 }

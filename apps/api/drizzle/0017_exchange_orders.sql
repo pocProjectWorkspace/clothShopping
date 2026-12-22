@@ -1,0 +1,2 @@
+ALTER TABLE "returns" ADD COLUMN "exchange_order_id" uuid;--> statement-breakpoint
+ALTER TABLE "returns" ADD CONSTRAINT "returns_exchange_order_id_orders_id_fk" FOREIGN KEY ("exchange_order_id") REFERENCES "public"."orders"("id") ON DELETE no action ON UPDATE no action;

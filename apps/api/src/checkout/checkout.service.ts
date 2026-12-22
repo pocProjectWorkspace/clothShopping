@@ -358,6 +358,7 @@ function toRefundView(row: RefundRow): RefundView {
     currency: row.currency.trim() as RefundView['currency'],
     method: row.method,
     status: row.status,
+    returnId: row.returnId,
     createdAt: row.createdAt.toISOString(),
   };
 }

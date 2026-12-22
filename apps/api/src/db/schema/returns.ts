@@ -65,6 +65,8 @@ export const returns = pgTable(
     pickupShipmentId: uuid('pickup_shipment_id').references(() => shipments.id),
     /** Staff's reason when rejecting. */
     decisionNote: text('decision_note'),
+    /** The zero-total replacement order an exchange turns into once the parcel is back. */
+    exchangeOrderId: uuid('exchange_order_id').references(() => orders.id),
     requestedAt: timestamp('requested_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
     resolvedAt: timestamp('resolved_at', { withTimezone: true }),

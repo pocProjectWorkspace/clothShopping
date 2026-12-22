@@ -15,6 +15,16 @@ export function financialYearLabel(at: Date, startMonth: number): string {
   return `${String(startYear).slice(-2)}-${String(startYear + 1).slice(-2)}`;
 }
 
+/** Credit notes run their own gapless series: the counter row is keyed `CN-26-27`. */
+export function creditNoteCounterLabel(fyLabel: string): string {
+  return `CN-${fyLabel}`;
+}
+
+/** `IN/CN/26-27/000001`: credit notes, sequential within the market and financial year. */
+export function formatCreditNoteNumber(market: MarketCode, fyLabel: string, seq: number): string {
+  return `${market}/CN/${fyLabel}/${String(seq).padStart(6, '0')}`;
+}
+
 /** `IN/26-27/000001`: sequential within the market and financial year, no gaps. */
 export function formatInvoiceNumber(market: MarketCode, fyLabel: string, seq: number): string {
   return `${market}/${fyLabel}/${String(seq).padStart(6, '0')}`;
