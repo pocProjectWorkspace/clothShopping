@@ -2,6 +2,7 @@ import { bigint, index, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-o
 
 import { orders } from './orders';
 import { payments } from './payments';
+import { returns } from './returns';
 
 export const REFUND_METHODS = ['original', 'bank', 'wallet'] as const;
 export type RefundMethod = (typeof REFUND_METHODS)[number];
@@ -20,8 +21,8 @@ export const refunds = pgTable(
     orderId: uuid('order_id')
       .notNull()
       .references(() => orders.id),
-    /** Set when the refund comes from a return (T4.3); no FK until the returns table lands. */
-    returnId: uuid('return_id'),
+    /** Set when the refund comes from a return. */
+    returnId: uuid('return_id').references(() => returns.id),
     /** The captured payment the money goes back to, for refunds to the original method. */
     paymentId: uuid('payment_id').references(() => payments.id),
     amount: bigint('amount', { mode: 'number' }).notNull(),

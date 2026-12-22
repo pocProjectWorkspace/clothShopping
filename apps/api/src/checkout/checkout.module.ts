@@ -7,6 +7,7 @@ import { InvoicesModule } from '../invoices/invoices.module';
 import { MeModule } from '../me/me.module';
 import { OrdersModule } from '../orders/orders.module';
 import { PaymentsModule } from '../payments/payments.module';
+import { ReturnsModule } from '../returns/returns.module';
 import { ServiceabilityModule } from '../serviceability/serviceability.module';
 import { CheckoutController } from './checkout.controller';
 import { CheckoutService } from './checkout.service';
@@ -20,6 +21,7 @@ import { CheckoutService } from './checkout.service';
     MeModule,
     OrdersModule,
     PaymentsModule,
+    ReturnsModule,
     ServiceabilityModule,
   ],
   controllers: [CheckoutController],

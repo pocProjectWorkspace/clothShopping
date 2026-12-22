@@ -25,6 +25,8 @@ import { OrdersService } from '../orders/orders.service';
 import type { OrderWithItems } from '../orders/orders.service';
 import { PaymentTimeoutService } from '../payments/payment-timeout.service';
 import { REDIS } from '../redis/redis.module';
+import { ReturnsService } from '../returns/returns.service';
+import type { ReturnWithItems } from '../returns/return-rules';
 import { codLimitExceeded } from '../serviceability/cod-rules';
 import { deliveryWindow } from '../serviceability/serviceability.logic';
 import { ServiceabilityService } from '../serviceability/serviceability.service';
@@ -46,6 +48,7 @@ export class CheckoutService {
     private readonly orders: OrdersService,
     private readonly timeouts: PaymentTimeoutService,
     private readonly invoices: InvoicesService,
+    private readonly returns: ReturnsService,
   ) {}
 
   /**
@@ -91,9 +94,23 @@ export class CheckoutService {
   async list(userId: string, market: MarketRecord): Promise<OrderView[]> {
     const list = await this.orders.listForUser(userId);
     const ids = list.map((o) => o.id);
-    const [parcels, money] = await Promise.all([this.forwardShipments(ids), this.refundsFor(ids)]);
-    return list.map((o) =>
-      this.render(o, market, parcels.get(o.id) ?? null, money.get(o.id) ?? []),
+    const [parcels, money, rets] = await Promise.all([
+      this.forwardShipments(ids),
+      this.refundsFor(ids),
+      this.returns.returnsFor(ids),
+    ]);
+    const pickups = await this.returns.pickupsFor([...rets.values()].flat());
+    return Promise.all(
+      list.map((o) =>
+        this.render(
+          o,
+          market,
+          parcels.get(o.id) ?? null,
+          money.get(o.id) ?? [],
+          rets.get(o.id) ?? [],
+          pickups,
+        ),
+      ),
     );
   }
 
@@ -237,11 +254,21 @@ export class CheckoutService {
   }
 
   private async view(order: OrderWithItems, market: MarketRecord): Promise<OrderView> {
-    const [parcels, money] = await Promise.all([
+    const [parcels, money, rets] = await Promise.all([
       this.forwardShipments([order.id]),
       this.refundsFor([order.id]),
+      this.returns.returnsFor([order.id]),
     ]);
-    return this.render(order, market, parcels.get(order.id) ?? null, money.get(order.id) ?? []);
+    const mine = rets.get(order.id) ?? [];
+    const pickups = await this.returns.pickupsFor(mine);
+    return this.render(
+      order,
+      market,
+      parcels.get(order.id) ?? null,
+      money.get(order.id) ?? [],
+      mine,
+      pickups,
+    );
   }
 
   private async forwardShipments(orderIds: string[]): Promise<Map<string, ShipmentRow>> {
@@ -267,12 +294,15 @@ export class CheckoutService {
     return out;
   }
 
-  private render(
+  private async render(
     order: OrderWithItems,
     market: MarketRecord,
     parcel: ShipmentRow | null,
     money: RefundRow[],
-  ): OrderView {
+    rets: ReturnWithItems[],
+    pickups: Map<string, ShipmentRow>,
+  ): Promise<OrderView> {
+    const returnFacts = await this.returns.summarise(order, market, parcel, rets, pickups);
     const items: OrderItemView[] = order.items.map((i) => ({
       id: i.id,
       variantId: i.variantId,
@@ -316,6 +346,7 @@ export class CheckoutService {
       shipment: parcel ? toShipmentView(parcel) : null,
       canCancel: canCancel(order.status),
       refunds: money.map(toRefundView),
+      ...returnFacts,
     };
   }
 }

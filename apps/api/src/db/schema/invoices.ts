@@ -15,6 +15,7 @@ import {
 
 import { markets } from './markets';
 import { orders } from './orders';
+import { returns } from './returns';
 
 export const INVOICE_KINDS = ['invoice', 'credit_note'] as const;
 export type InvoiceKind = (typeof INVOICE_KINDS)[number];
@@ -37,8 +38,7 @@ export const invoices = pgTable(
     orderId: uuid('order_id')
       .notNull()
       .references(() => orders.id),
-    /** Gains its foreign key when the returns table lands (T4.3). */
-    returnId: uuid('return_id'),
+    returnId: uuid('return_id').references(() => returns.id),
     kind: invoiceKind('kind').notNull(),
     number: text('number').notNull().unique(),
     totals: jsonb('totals').$type<InvoiceTotals>().notNull(),

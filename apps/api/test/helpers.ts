@@ -1,14 +1,16 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 
+import { randomUUID } from 'node:crypto';
 import { base32Decode, totp } from '../src/auth/totp';
+import { signFakeCourierWebhook } from '../src/courier/fake-courier.provider';
 import { FakeSmsProvider } from '../src/sms/fake-sms.provider';
 import { UsersRepository } from '../src/users/users.repository';
 
 /*
  * Suites run in parallel against one database, so each needs its own phone series or two
  * suites sign up the same user at once (unique violation, or one consuming the other's code).
- * Taken: 98765 identity, 98900 inventory, 99000 checkout, 99050 payments, 99060 payment-timeout, 99070 invoices, 99080 fulfilment, 99090 cancellation, 99100 orders-model, 99200 coupons, 99300 cart, 99400 media, 99401 dev-otp, 99500 wishlist, 99600 account,
+ * Taken: 98765 identity, 98900 inventory, 99000 checkout, 99050 payments, 99060 payment-timeout, 99070 invoices, 99080 fulfilment, 99090 cancellation, 99100 orders-model, 99120 returns, 99200 coupons, 99300 cart, 99400 media, 99401 dev-otp, 99500 wishlist, 99600 account,
  * 99700 admin, 99800 sessions, 99900 auth.
  */
 let ipCounter = 0;
@@ -58,4 +60,37 @@ export async function staffSession(
     .send({ code: totp(secret) })
     .expect(200);
   return bearer(up.body.accessToken as string);
+}
+
+/** Posts a signed fake-courier scan, as the courier would. */
+export async function courierScan(
+  app: INestApplication,
+  awb: string,
+  status: string,
+  at: Date = new Date(),
+): Promise<void> {
+  const raw = JSON.stringify({ id: `scan_${randomUUID()}`, awb, status, at: at.toISOString() });
+  await request(app.getHttpServer())
+    .post('/v1/webhooks/courier/fake')
+    .set('Content-Type', 'application/json')
+    .set('X-Fake-Signature', signFakeCourierWebhook(raw))
+    .send(raw)
+    .expect(200);
+}
+
+/** Packs a placed order as warehouse staff and runs the fake courier through to delivery. */
+export async function deliverOrder(
+  app: INestApplication,
+  warehouse: Record<string, string>,
+  orderId: string,
+  deliveredAt: Date = new Date(),
+): Promise<string> {
+  const packed = await request(app.getHttpServer())
+    .post(`/v1/admin/orders/${orderId}/pack`)
+    .set(warehouse)
+    .expect(201);
+  const awb = packed.body.awb as string;
+  await courierScan(app, awb, 'picked_up', new Date(deliveredAt.getTime() - 86_400_000));
+  await courierScan(app, awb, 'delivered', deliveredAt);
+  return awb;
 }

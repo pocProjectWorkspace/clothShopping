@@ -15,6 +15,7 @@ import type { Request, Response } from 'express';
 
 import { LocalMediaStorage } from './local-media-storage';
 import { MAX_UPLOAD_BYTES, UPLOAD_CONTENT_TYPES, isSafeKey } from './media-keys';
+import { readRawBody } from '../common/read-body';
 import { MEDIA_STORAGE } from './media-storage';
 import type { MediaStorage } from './media-storage';
 
@@ -42,7 +43,7 @@ export class LocalMediaController {
     const contentType = req.header('content-type')?.split(';')[0]?.trim() ?? '';
     if (!(contentType in UPLOAD_CONTENT_TYPES))
       throw new UnauthorizedException('Unsupported content type');
-    const body = await readBody(req, MAX_UPLOAD_BYTES);
+    const body = await readRawBody(req, MAX_UPLOAD_BYTES);
     await local.put(key, body, contentType);
   }
 
@@ -64,22 +65,4 @@ export class LocalMediaController {
 
 function joinKey(param: string | string[]): string {
   return Array.isArray(param) ? param.join('/') : param;
-}
-
-function readBody(req: Request, limit: number): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    const chunks: Buffer[] = [];
-    let size = 0;
-    req.on('data', (chunk: Buffer) => {
-      size += chunk.length;
-      if (size > limit) {
-        req.destroy();
-        reject(new UnauthorizedException('Upload too large'));
-        return;
-      }
-      chunks.push(chunk);
-    });
-    req.on('end', () => resolve(Buffer.concat(chunks)));
-    req.on('error', reject);
-  });
 }

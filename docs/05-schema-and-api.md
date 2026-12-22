@@ -112,9 +112,11 @@ webhook_events (id PK, provider, event_id, payload jsonb, received_at, processed
 shipments (id PK, order_id FK, kind ('forward'|'return'), courier, awb UNIQUE, label_s3_key,
   status, promised_by date, shipped_at, delivered_at)
 shipment_events (id PK, shipment_id FK, status, location, at, raw jsonb)
-returns (id PK, order_id FK, kind ('return'|'exchange'), reason, photos jsonb,
-  status ('requested'|'approved'|'picked_up'|'received'|'refunded'|'rejected'), pickup_shipment_id FK NULL)
-return_items (return_id FK, order_item_id FK, quantity, condition NULL, PRIMARY KEY (return_id, order_item_id))
+returns (id PK, order_id FK, kind ('return'|'exchange'), reason, note, photos jsonb -- private storage keys,
+  status ('requested'|'approved'|'picked_up'|'received'|'refunded'|'rejected'), pickup_shipment_id FK NULL,
+  decision_note, requested_at, resolved_at)
+return_items (return_id FK, order_item_id FK, quantity, condition NULL ('good'|'damaged'),
+  replacement_variant_id FK NULL -- exchanges, PRIMARY KEY (return_id, order_item_id))
 
 -- finance
 invoices (id PK, order_id FK, return_id FK NULL, kind ('invoice'|'credit_note'), number UNIQUE -- IN/26-27/000001,
@@ -153,7 +155,7 @@ REST under `/v1`, with Zod validation as in the current controllers. Admin route
 | Auth | `POST /auth/otp`, `POST /auth/verify`, `POST /auth/refresh`, `POST /auth/logout` |
 | Account | `GET /me`, `GET\|POST\|PATCH\|DELETE /me/addresses`, `GET\|PUT /me/wishlist`, `POST /me/data-export`, `DELETE /me`, `GET\|POST\|DELETE /me/devices` |
 | Checkout | `GET /serviceability?postal=` (or `?region=` in a market without postal codes), `POST /orders` (from the account cart; needs an `Idempotency-Key` header, same key returns the same order; 422 with `code` `empty_cart`, `not_serviceable`, `cod_unavailable` or `sold_out`), `POST /orders/:id/pay` (opens the gateway order once; returns the public client parameters), `POST /webhooks/:provider` (signature over the raw body; stored in `webhook_events` before use, so a replay answers `duplicate: true`; a capture places the order only when amount and currency match). An online order also queues a BullMQ `payments` job that cancels it and releases its stock if it is still `pending_payment` after 30 minutes |
-| Orders | `GET /orders`, `GET /orders/:id`, `GET /orders/:id/invoice` (and `/invoice.pdf`, streamed to the owner), `POST /orders/:id/cancel` (while `placed` or `packed`: stock released, a booked parcel withdrawn from the courier, a captured payment gets a `pending` refund to the original method; 409 once dispatched), `POST /orders/:id/returns`. `OrderView` carries `canCancel`, `shipment` and `refunds` so clients never work these out |
+| Orders | `GET /orders`, `GET /orders/:id`, `GET /orders/:id/invoice` (and `/invoice.pdf`, streamed to the owner), `POST /orders/:id/cancel` (while `placed` or `packed`: stock released, a booked parcel withdrawn from the courier, a captured payment gets a `pending` refund to the original method; 409 once dispatched), `POST /orders/:id/returns/photos` (raw image bytes to private storage, answers the key), `POST /orders/:id/returns` (a delivered order within `return_window_days` of the delivery scan; items never above what is left to return; 422 `return_window_closed`, `nothing_to_return`, `replacement_required`, `replacement_invalid`, `replacement_sold_out`, `photo_invalid`; the order moves to `return_requested`). `OrderView` carries `canCancel`, `shipment`, `refunds`, `returns`, `canReturn` and `returnableUntil` so clients never work these out |
 | Support | `POST /admin/orders/:id/cancel` (support or admin, reason required, audit row) |
 | Warehouse | `GET /admin/warehouse/queue` (placed orders, oldest promised date first), `POST /admin/orders/:id/pack` (books the courier, stores the label, order to `packed`, audit row), `GET /admin/orders/:id/label.pdf`. Courier tracking callbacks arrive at `POST /webhooks/courier/:provider` (verified, stored in `webhook_events`, appended to `shipment_events`; the first moving scan takes the order to `shipped` and sells its reservations, then `delivered` or `rto`) |
 | Admin | `/admin/products`, `/admin/inventory/*`, `/admin/orders`, `/admin/warehouse/queue`, `/admin/returns`, `/admin/refunds`, `/admin/cms`, `/admin/coupons`, `/admin/reports`, `/admin/staff`, `/admin/audit` |

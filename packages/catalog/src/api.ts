@@ -194,6 +194,30 @@ export interface OrderView {
   canCancel: boolean;
   /** Money on its way back to the shopper, newest first. */
   refunds: RefundView[];
+  /** Return and exchange requests on this order, newest first. */
+  returns: ReturnView[];
+  /** Whether another return may start: delivered, inside the window, with units left. */
+  canReturn: boolean;
+  /** End of the return window, once the parcel has been delivered. */
+  returnableUntil: string | null;
+}
+
+export type ReturnReasonView =
+  'size_fit' | 'damaged' | 'defective' | 'not_as_described' | 'wrong_item' | 'changed_mind';
+
+/** A return or exchange request and where it stands. */
+export interface ReturnView {
+  id: string;
+  kind: 'return' | 'exchange';
+  status: 'requested' | 'approved' | 'picked_up' | 'received' | 'refunded' | 'rejected';
+  reason: ReturnReasonView;
+  note: string | null;
+  photoCount: number;
+  items: { orderItemId: string; quantity: number; replacementVariantId: string | null }[];
+  /** The reverse pickup once support has approved. */
+  pickup: ShipmentView | null;
+  requestedAt: string;
+  resolvedAt: string | null;
 }
 
 /** A refund owed or sent for an order. */
