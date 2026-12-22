@@ -14,6 +14,7 @@ import type { Db } from '../db/db.module';
 import { payments, webhookEvents } from '../db/schema';
 import type { PaymentRow } from '../db/schema';
 import { InventoryService } from '../inventory/inventory.service';
+import { InvoicesService } from '../invoices/invoices.service';
 import type { MarketRecord } from '../market/market.types';
 import { OrdersService } from '../orders/orders.service';
 import { PAYMENT_PROVIDERS, WebhookSignatureError } from './payment.provider';
@@ -40,6 +41,7 @@ export class PaymentsService {
     @Inject(PAYMENT_PROVIDERS) private readonly providers: PaymentProviders,
     private readonly orders: OrdersService,
     private readonly inventory: InventoryService,
+    private readonly invoices: InvoicesService,
   ) {}
 
   /** Creates the gateway order once per order; a second call returns the same intent. */
@@ -110,11 +112,29 @@ export class PaymentsService {
     const webhookId = stored[0]!.id;
 
     const applied = event.kind === 'ignored' ? false : await this.apply(provider.name, event);
+    if (applied && event.kind === 'captured') {
+      const payment = await this.paymentFor(provider.name, event.providerOrderId);
+      if (payment) this.invoices.issueLater(payment.orderId);
+    }
     await this.db
       .update(webhookEvents)
       .set({ processedAt: new Date() })
       .where(eq(webhookEvents.id, webhookId));
     return { received: true, duplicate: false, applied };
+  }
+
+  private async paymentFor(
+    providerName: PaymentRow['provider'],
+    providerOrderId: string,
+  ): Promise<PaymentRow | null> {
+    const [row] = await this.db
+      .select()
+      .from(payments)
+      .where(
+        and(eq(payments.provider, providerName), eq(payments.providerOrderId, providerOrderId)),
+      )
+      .limit(1);
+    return row ?? null;
   }
 
   private async apply(

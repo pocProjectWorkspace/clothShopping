@@ -87,6 +87,7 @@ describe('loadConfig', () => {
       UAE_SMS_SENDER_ID: 'KAPDA',
       MEDIA_STORAGE: 's3',
       S3_BUCKET_MEDIA: 'b',
+      S3_BUCKET_PRIVATE: 'p',
       CDN_URL: 'https://cdn.kapda.ae',
       COURIER_MODE: 'live',
       SHIPROCKET_EMAIL: 'ops@kapda.in',
@@ -137,11 +138,13 @@ describe('loadConfig', () => {
       ...valid,
       MEDIA_STORAGE: 's3',
       S3_BUCKET_MEDIA: 'kapda-media-in',
+      S3_BUCKET_PRIVATE: 'kapda-private-in',
       CDN_URL: 'https://cdn.kapda.in',
     });
     expect(s3.media).toMatchObject({
       storage: 's3',
       s3Bucket: 'kapda-media-in',
+      s3PrivateBucket: 'kapda-private-in',
       cdnUrl: 'https://cdn.kapda.in',
     });
     expect(loadConfig(valid).media.storage).toBe('local');

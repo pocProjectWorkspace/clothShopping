@@ -92,7 +92,7 @@ No code exists yet; the docs describe the monorepo the later phases assume. Phas
   - [x] **T3.6b Payment timeout.** A BullMQ job queued when an online order is created cancels it and releases its stock if it is still `pending_payment` after 30 minutes.
     - Acceptance: the job is a no-op for an order that was paid in time.
 - [x] **T3.7 Cash on delivery.** COD choice places the order immediately; a COD limit per order value and per PIN or area.
-- [ ] **T3.8 Tax invoices.** Invoice per order with the store's GSTIN or TRN, sequential numbering per market and financial year, and a PDF in S3. Covers INVC-1.
+- [x] **T3.8 Tax invoices.** Invoice per order with the store's GSTIN or TRN, sequential numbering per market and financial year, and a PDF in S3. Covers INVC-1.
 - [ ] **T3.9 Checkout UI.** `/checkout` with address picker, delivery date, payment options, COD note and order summary; `/orders/[id]/success`.
   - Acceptance: Playwright tests cover a COD order and an online order (fake gateway) in both markets.
 

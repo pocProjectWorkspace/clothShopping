@@ -15,6 +15,8 @@ import { LoggingModule } from './logging/logging.module';
 import { MarketMiddleware } from './market/market.middleware';
 import { CatalogueEventsModule } from './catalogue/catalogue.events';
 import { DevModule } from './dev/dev.module';
+import { DocumentsModule } from './documents/documents.module';
+import { InvoicesModule } from './invoices/invoices.module';
 import { CheckoutModule } from './checkout/checkout.module';
 import { InventoryModule } from './inventory/inventory.module';
 import { QueueModule } from './jobs/queue.module';
@@ -47,6 +49,8 @@ import { UsersModule } from './users/users.module';
     InventoryModule,
     CheckoutModule,
     PaymentsModule,
+    DocumentsModule,
+    InvoicesModule,
     DevModule,
     MeModule,
     AdminModule,

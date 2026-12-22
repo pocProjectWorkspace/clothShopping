@@ -16,6 +16,7 @@ import type { Db } from '../db/db.module';
 import { couponRedemptions, coupons, payments } from '../db/schema';
 import type { OrderStatus } from '../db/schema';
 import { InventoryService, SoldOutError } from '../inventory/inventory.service';
+import { InvoicesService } from '../invoices/invoices.service';
 import type { MarketRecord } from '../market/market.types';
 import { AddressesService } from '../me/addresses.service';
 import { OrdersService } from '../orders/orders.service';
@@ -42,6 +43,7 @@ export class CheckoutService {
     private readonly inventory: InventoryService,
     private readonly orders: OrdersService,
     private readonly timeouts: PaymentTimeoutService,
+    private readonly invoices: InvoicesService,
   ) {}
 
   /**
@@ -223,6 +225,7 @@ export class CheckoutService {
     }
     // The bag became an order; a failure here would only leave a stale bag behind.
     await this.cart.clear(userId);
+    if (status === 'placed') this.invoices.issueLater(order.id);
     return order;
   }
 

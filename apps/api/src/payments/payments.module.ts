@@ -5,6 +5,7 @@ import { AuthModule } from '../auth/auth.module';
 import { APP_CONFIG } from '../config/config';
 import type { AppConfig } from '../config/config';
 import { InventoryModule } from '../inventory/inventory.module';
+import { InvoicesModule } from '../invoices/invoices.module';
 import { OrdersModule } from '../orders/orders.module';
 import { FakePaymentProvider } from './fake-payment.provider';
 import { PaymentTimeoutService } from './payment-timeout.service';
@@ -32,7 +33,7 @@ export function buildPaymentProviders(
 }
 
 @Module({
-  imports: [AuthModule, InventoryModule, OrdersModule],
+  imports: [AuthModule, InventoryModule, InvoicesModule, OrdersModule],
   controllers: [PaymentsController, WebhooksController],
   providers: [
     FakePaymentProvider,

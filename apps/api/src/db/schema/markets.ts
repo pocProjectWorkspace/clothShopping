@@ -44,6 +44,8 @@ export const markets = pgTable('markets', {
   codMaxOrderValue: bigint('cod_max_order_value', { mode: 'number' }),
   /** Postal prefixes or region/area names where cash on delivery is off; see cod-rules.ts. */
   codExcludedLocations: jsonb('cod_excluded_locations').$type<string[]>().notNull().default([]),
+  /** Month (1..12) the financial year starts in; invoices are numbered per year. */
+  fyStartMonth: integer('fy_start_month').notNull().default(1),
   deliveryDaysMin: integer('delivery_days_min').notNull(),
   deliveryDaysMax: integer('delivery_days_max').notNull(),
   defaultLocation: text('default_location').notNull(),

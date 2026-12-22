@@ -40,7 +40,8 @@ erDiagram
 markets (code char(2) PK, name, currency char(3), tax_kind ('gst'|'vat'),
   store_tax_id -- GSTIN or TRN, free_delivery_threshold bigint, delivery_fee bigint,
   return_window_days int, cod_available bool, cod_max_order_value bigint NULL -- cap on cash at the door,
-  cod_excluded_locations jsonb -- postal prefixes or region/area names with no COD, active bool)
+  cod_excluded_locations jsonb -- postal prefixes or region/area names with no COD,
+  fy_start_month int -- 4 in India, 1 in the UAE, active bool)
 
 -- identity
 users (id PK, phone text UNIQUE -- E.164, name, email, status, created_at)
@@ -116,8 +117,9 @@ returns (id PK, order_id FK, kind ('return'|'exchange'), reason, photos jsonb,
 return_items (return_id FK, order_item_id FK, quantity, condition NULL, PRIMARY KEY (return_id, order_item_id))
 
 -- finance
-invoices (id PK, order_id FK, return_id FK NULL, kind ('invoice'|'credit_note'), number UNIQUE,
-  totals jsonb, pdf_s3_key, issued_at)
+invoices (id PK, order_id FK, return_id FK NULL, kind ('invoice'|'credit_note'), number UNIQUE -- IN/26-27/000001,
+  totals jsonb, pdf_s3_key, issued_at, one 'invoice' per order)
+invoice_counters (market FK, fy_label, next int, PRIMARY KEY (market, fy_label)) -- gapless numbering per financial year
 
 -- platform
 cms_blocks (id PK, market FK, placement, payload jsonb, starts_at, ends_at, position)
@@ -151,6 +153,6 @@ REST under `/v1`, with Zod validation as in the current controllers. Admin route
 | Auth | `POST /auth/otp`, `POST /auth/verify`, `POST /auth/refresh`, `POST /auth/logout` |
 | Account | `GET /me`, `GET\|POST\|PATCH\|DELETE /me/addresses`, `GET\|PUT /me/wishlist`, `POST /me/data-export`, `DELETE /me`, `GET\|POST\|DELETE /me/devices` |
 | Checkout | `GET /serviceability?postal=` (or `?region=` in a market without postal codes), `POST /orders` (from the account cart; needs an `Idempotency-Key` header, same key returns the same order; 422 with `code` `empty_cart`, `not_serviceable`, `cod_unavailable` or `sold_out`), `POST /orders/:id/pay` (opens the gateway order once; returns the public client parameters), `POST /webhooks/:provider` (signature over the raw body; stored in `webhook_events` before use, so a replay answers `duplicate: true`; a capture places the order only when amount and currency match). An online order also queues a BullMQ `payments` job that cancels it and releases its stock if it is still `pending_payment` after 30 minutes |
-| Orders | `GET /orders`, `GET /orders/:id`, `POST /orders/:id/cancel`, `POST /orders/:id/returns` |
+| Orders | `GET /orders`, `GET /orders/:id`, `GET /orders/:id/invoice` (and `/invoice.pdf`, streamed to the owner), `POST /orders/:id/cancel`, `POST /orders/:id/returns` |
 | Admin | `/admin/products`, `/admin/inventory/*`, `/admin/orders`, `/admin/warehouse/queue`, `/admin/returns`, `/admin/refunds`, `/admin/cms`, `/admin/coupons`, `/admin/reports`, `/admin/staff`, `/admin/audit` |
 | Health (phase 0) | `GET /health` |

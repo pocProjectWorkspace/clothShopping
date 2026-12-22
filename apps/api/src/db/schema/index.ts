@@ -6,3 +6,4 @@ export * from './coupons';
 export * from './orders';
 export * from './inventory';
 export * from './payments';
+export * from './invoices';

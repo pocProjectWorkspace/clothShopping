@@ -70,6 +70,13 @@ export class OrdersService {
    * Moves an order along the state machine. The row is locked for the duration so two
    * concurrent changes cannot both pass the guard. Throws 409 for a disallowed move.
    */
+  async findWithItems(orderId: string): Promise<OrderWithItems | null> {
+    const row = await this.findById(orderId);
+    if (!row) return null;
+    const items = await this.db.select().from(orderItems).where(eq(orderItems.orderId, row.id));
+    return { ...row, items };
+  }
+
   async findById(orderId: string, tx?: Tx): Promise<OrderRow | null> {
     const [row] = await (tx ?? this.db)
       .select()

@@ -46,6 +46,8 @@ export interface MarketConfig {
   codMaxOrderValue: number | null;
   /** Postal prefixes or region/area names where cash on delivery is switched off. */
   codExcludedLocations: string[];
+  /** Month (1..12) the financial year starts in; invoices are numbered per year. */
+  financialYearStartMonth: number;
   /** Promised delivery window shown on the product page. */
   deliveryDays: { min: number; max: number };
   /** Shown in the header before the shopper sets a delivery location. */

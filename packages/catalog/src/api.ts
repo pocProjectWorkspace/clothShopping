@@ -190,6 +190,23 @@ export interface OrderView {
   expectedDelivery: { from: string; to: string } | null;
 }
 
+/** Answer to GET /orders/:id/invoice. The PDF streams from `pdfPath` with the shopper's token. */
+export interface InvoiceView {
+  id: string;
+  number: string;
+  kind: 'invoice' | 'credit_note';
+  issuedAt: string;
+  totals: {
+    currency: string;
+    subtotal: number;
+    couponDiscount: number;
+    deliveryFee: number;
+    taxTotal: number;
+    total: number;
+  };
+  pdfPath: string;
+}
+
 /** Answer to POST /orders/:id/pay: what the client needs to open the gateway's checkout. */
 export interface PaymentIntentView {
   paymentId: string;

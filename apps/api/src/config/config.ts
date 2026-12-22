@@ -76,6 +76,7 @@ const EnvSchema = z
     MEDIA_STORAGE: z.enum(['local', 's3']).default('local'),
     MEDIA_LOCAL_DIR: z.string().min(1).default('.media'),
     S3_BUCKET_MEDIA: z.string().min(1).optional(),
+    S3_BUCKET_PRIVATE: z.string().min(1).optional(),
     CDN_URL: url(['https', 'http']).optional(),
     AWS_REGION: z.string().min(1).default('ap-south-1'),
     OTP_REQUESTS_PER_HOUR: z.coerce.number().int().min(1).default(5),
@@ -119,6 +120,12 @@ const EnvSchema = z
         ctx.addIssue({
           code: 'custom',
           path: ['S3_BUCKET_MEDIA'],
+          message: 'is required when MEDIA_STORAGE=s3',
+        });
+      if (!e.S3_BUCKET_PRIVATE)
+        ctx.addIssue({
+          code: 'custom',
+          path: ['S3_BUCKET_PRIVATE'],
           message: 'is required when MEDIA_STORAGE=s3',
         });
       if (!e.CDN_URL)
@@ -214,6 +221,8 @@ export interface AppConfig {
     storage: 'local' | 's3';
     localDir: string;
     s3Bucket: string | null;
+    /** Invoices, credit notes and labels; never served through the CDN. */
+    s3PrivateBucket: string | null;
     cdnUrl: string | null;
     awsRegion: string;
   };
@@ -271,6 +280,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       storage: e.MEDIA_STORAGE,
       localDir: e.MEDIA_LOCAL_DIR,
       s3Bucket: e.S3_BUCKET_MEDIA ?? null,
+      s3PrivateBucket: e.S3_BUCKET_PRIVATE ?? null,
       cdnUrl: e.CDN_URL ?? null,
       awsRegion: e.AWS_REGION,
     },

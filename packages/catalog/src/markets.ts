@@ -79,6 +79,8 @@ export const markets: Record<MarketCode, MarketConfig> = {
     codMaxOrderValue: 1_000_000,
     // Andaman and Nicobar PINs (744xxx): couriers collect no cash there.
     codExcludedLocations: ['744'],
+    // Indian financial year: 1 April to 31 March.
+    financialYearStartMonth: 4,
     deliveryDays: { min: 3, max: 5 },
     defaultLocation: '560001 · Bengaluru',
   },
@@ -103,6 +105,7 @@ export const markets: Record<MarketCode, MarketConfig> = {
     // AED 1,000 cap on cash collection.
     codMaxOrderValue: 100_000,
     codExcludedLocations: [],
+    financialYearStartMonth: 1,
     deliveryDays: { min: 2, max: 4 },
     defaultLocation: 'Dubai Marina · Dubai',
   },

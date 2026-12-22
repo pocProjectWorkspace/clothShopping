@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
 import { CartModule } from '../cart/cart.module';
 import { InventoryModule } from '../inventory/inventory.module';
+import { InvoicesModule } from '../invoices/invoices.module';
 import { MeModule } from '../me/me.module';
 import { OrdersModule } from '../orders/orders.module';
 import { PaymentsModule } from '../payments/payments.module';
@@ -15,6 +16,7 @@ import { CheckoutService } from './checkout.service';
     AuthModule,
     CartModule,
     InventoryModule,
+    InvoicesModule,
     MeModule,
     OrdersModule,
     PaymentsModule,

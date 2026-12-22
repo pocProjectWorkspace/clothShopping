@@ -23,7 +23,7 @@ All configuration comes from environment variables, validated at start-up (task 
 | `OPENSEARCH_URL` | api | Search |
 | `MARKET_DEFAULT` | api | `IN` or `AE` for this deployment |
 | `JWT_SECRET`, `JWT_REFRESH_SECRET` | api | Rotated every 90 days |
-| `S3_BUCKET_MEDIA`, `S3_BUCKET_PRIVATE`, `CDN_URL` | api, web | Images; invoices and labels in the private bucket |
+| `S3_BUCKET_MEDIA`, `S3_BUCKET_PRIVATE`, `CDN_URL` | api, web | Images through the CDN; invoices and labels in the private bucket, streamed by the API to their owner |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | api (IN) | Payments |
 | `PAYMENT_MODE` | api | `live` in production; `fake` never calls a gateway and accepts signed test webhooks at `/webhooks/fake` |
 | `UAE_GATEWAY_URL`, `UAE_GATEWAY_API_KEY`, `UAE_GATEWAY_WEBHOOK_SECRET` | api (AE) | Depends on the chosen gateway; the adapter speaks a plain hosted-checkout API until then |
