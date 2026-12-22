@@ -40,6 +40,32 @@ export function expectedTotals(items: { slug: string; size: string; quantity?: n
   return priceBag({ lines, market: rules, coupon });
 }
 
+/** A deliverable address shaped by the market's address rules (PIN and state, or emirate and area). */
+export function addressFor() {
+  const a = rules.address;
+  const postal = a.postalCode.required
+    ? { postalCode: '560001', postalLabel: a.postalCode.label }
+    : {};
+  return {
+    name: 'Asha Rao',
+    line1: '12 MG Road',
+    area: a.areaRequired ? 'Al Barsha' : '',
+    city: a.postalCode.required ? 'Bengaluru' : 'Dubai',
+    region: a.regions.find((r) => r === 'Karnataka' || r === 'Dubai') ?? a.regions[0]!,
+    regionLabel: a.regionLabel,
+    ...postal,
+  } as {
+    name: string;
+    line1: string;
+    area: string;
+    city: string;
+    region: string;
+    regionLabel: string;
+    postalCode?: string;
+    postalLabel?: string;
+  };
+}
+
 /** A fresh, plausible national mobile number for the market, so OTP limits never bite. */
 export function freshNationalPhone(): string {
   const tail = Date.now().toString();

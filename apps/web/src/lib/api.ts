@@ -39,6 +39,8 @@ export interface ApiRequest {
   body?: unknown;
   /** Bearer token for signed-in calls. */
   token?: string;
+  /** Extra request headers, e.g. Idempotency-Key. */
+  headers?: Record<string, string>;
   /** Resolve to null instead of throwing on a 404. */
   nullOn404?: boolean;
   /** Send the refresh cookie (web auth routes). */
@@ -59,6 +61,7 @@ export async function apiFetch<T>(path: string, req: ApiRequest = {}): Promise<T
   const headers = new Headers({ Accept: 'application/json', 'X-Market': marketCode });
   if (req.body !== undefined) headers.set('Content-Type', 'application/json');
   if (req.token) headers.set('Authorization', `Bearer ${req.token}`);
+  for (const [k, v] of Object.entries(req.headers ?? {})) headers.set(k, v);
   const init: RequestInit = {
     method: req.method ?? 'GET',
     headers,

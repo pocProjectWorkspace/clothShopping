@@ -93,8 +93,11 @@ No code exists yet; the docs describe the monorepo the later phases assume. Phas
     - Acceptance: the job is a no-op for an order that was paid in time.
 - [x] **T3.7 Cash on delivery.** COD choice places the order immediately; a COD limit per order value and per PIN or area.
 - [x] **T3.8 Tax invoices.** Invoice per order with the store's GSTIN or TRN, sequential numbering per market and financial year, and a PDF in S3. Covers INVC-1.
-- [ ] **T3.9 Checkout UI.** `/checkout` with address picker, delivery date, payment options, COD note and order summary; `/orders/[id]/success`.
-  - Acceptance: Playwright tests cover a COD order and an online order (fake gateway) in both markets.
+- [ ] **T3.9 Checkout UI.** `/checkout` with address picker, delivery date, payment options, COD note and order summary; `/orders/[id]/success`. Split:
+  - [x] **T3.9a Checkout page.** `/checkout` behind sign-in (`/login?next=`), saved-address picker with an add-address form built from the market's address rules, delivery date from serviceability, payment options with the COD note (cap or location), order summary from the account cart, and place order with an idempotency key; a COD order lands on `/orders/[id]/success`.
+    - Acceptance: Playwright places a COD order in both markets and sees the order number on the success page.
+  - [ ] **T3.9b Payment page.** `/checkout/pay/[orderId]` opens the gateway from the intent `POST /orders/:id/pay` returns (Razorpay Checkout.js, the UAE hosted page, or the fake gateway's dev capture route), polls the order until it is placed, and offers a retry; `/orders/[id]/success` shows number, delivery window and total.
+    - Acceptance: Playwright pays an online order through the fake gateway in both markets.
 
 **Gate 3:** a shopper can place and pay for a real order in both markets on staging.
 

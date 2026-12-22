@@ -15,8 +15,10 @@ const tabs = [
 
 export function BottomNav() {
   const pathname = usePathname();
-  // Product and bag pages own the bottom of the screen with their sticky action bars.
-  if (pathname.startsWith('/p/') || pathname === '/bag') return null;
+  // Product, bag and checkout carry their own sticky action bar where the tabs would sit.
+  if (pathname.startsWith('/p/') || pathname === '/bag' || pathname.startsWith('/checkout')) {
+    return null;
+  }
   return (
     <nav
       aria-label={t('nav.home')}
