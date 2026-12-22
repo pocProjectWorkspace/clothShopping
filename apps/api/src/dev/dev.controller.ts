@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
+  Body,
   Controller,
   Get,
   HttpCode,
@@ -22,9 +23,16 @@ import { PaymentsService } from '../payments/payments.service';
 import { signFakeCourierWebhook } from '../courier/fake-courier.provider';
 import { FulfilmentService } from '../fulfilment/fulfilment.service';
 import { OrdersService } from '../orders/orders.service';
+import { STAFF_ROLES } from '../auth/roles';
 import { FakeSmsProvider } from '../sms/fake-sms.provider';
+import { UsersRepository } from '../users/users.repository';
+import { ZodValidationPipe } from '../common/zod-validation.pipe';
 
 const QuerySchema = z.object({ phone: z.string().trim().min(5).max(20) });
+const StaffBodySchema = z.object({
+  phone: z.string().trim().min(5).max(20),
+  role: z.enum(STAFF_ROLES),
+});
 
 /**
  * Development helpers. With SMS_MODE=fake no text message leaves the machine, so the code a
@@ -39,7 +47,27 @@ export class DevController {
     private readonly payments: PaymentsService,
     private readonly fulfilment: FulfilmentService,
     private readonly orders: OrdersService,
+    private readonly users: UsersRepository,
   ) {}
+
+  /**
+   * Gives a phone number a staff role so a browser test can sign in to the console. Only with
+   * SMS_MODE=fake (404 otherwise), which production refuses; the account is created if needed.
+   */
+  @Post('staff')
+  @HttpCode(200)
+  async staff(
+    @Market() market: MarketRecord,
+    @Body(new ZodValidationPipe(StaffBodySchema)) body: z.infer<typeof StaffBodySchema>,
+  ) {
+    if (this.config.sms.mode !== 'fake') throw new NotFoundException();
+    const phone = normalisePhone(body.phone, market.dialCode);
+    if (!phone) throw new BadRequestException('Not a phone number');
+    const user = (await this.users.findByPhone(phone)) ?? (await this.users.create({ phone }));
+    await this.users.grantRole(user.id, body.role);
+    const fresh = await this.users.findById(user.id);
+    return { id: user.id, roles: fresh?.roles ?? [] };
+  }
 
   /**
    * Walks a placed order through pack, pickup and delivery with the fake courier, so a browser

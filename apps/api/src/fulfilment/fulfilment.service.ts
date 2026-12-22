@@ -6,7 +6,7 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
-import type { ShipmentView } from '@kapda/catalog';
+import type { ShipmentView, WarehouseQueueEntryView } from '@kapda/catalog';
 import { and, asc, eq } from 'drizzle-orm';
 
 import { AuditService } from '../audit/audit.service';
@@ -43,16 +43,7 @@ export interface StaffActor {
   ip?: string | undefined;
 }
 
-export interface QueueEntry {
-  id: string;
-  number: string;
-  placedAt: string;
-  promisedBy: string;
-  paymentMethod: 'cod' | 'online';
-  itemCount: number;
-  total: number;
-  currency: string;
-}
+export type QueueEntry = WarehouseQueueEntryView;
 
 const DEFAULT_ITEM_WEIGHT_G = 350;
 

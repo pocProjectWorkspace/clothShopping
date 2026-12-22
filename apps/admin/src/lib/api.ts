@@ -12,9 +12,9 @@ export class ApiError extends Error {
     super(body.message);
     this.name = 'ApiError';
   }
-  /** Machine-readable reason some answers carry, e.g. `totp_required`. */
+  /** Machine-readable reason some answers carry (`reason`), e.g. `totp_required`. */
   get code(): string | null {
-    return typeof this.body['code'] === 'string' ? this.body['code'] : null;
+    return typeof this.body['reason'] === 'string' ? this.body['reason'] : null;
   }
 }
 

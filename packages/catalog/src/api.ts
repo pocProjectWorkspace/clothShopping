@@ -254,6 +254,18 @@ export interface RefundView {
   createdAt: string;
 }
 
+/** One order waiting to be packed, as the warehouse queue lists it (oldest promised date first). */
+export interface WarehouseQueueEntryView {
+  id: string;
+  number: string;
+  placedAt: string;
+  promisedBy: string;
+  paymentMethod: 'cod' | 'online';
+  itemCount: number;
+  total: number;
+  currency: string;
+}
+
 /** What finance sees of a refund. Payout details are shown here and nowhere else. */
 export interface AdminRefundView extends RefundView {
   orderId: string;

@@ -32,7 +32,7 @@ All configuration comes from environment variables, validated at start-up (task 
 | `UAE_COURIER_URL`, `UAE_COURIER_API_KEY`, `UAE_COURIER_WEBHOOK_SECRET` | api (AE) | Depends on the chosen courier; the secret signs its tracking callbacks |
 | `MSG91_AUTH_KEY`, `UAE_SMS_*`, `WHATSAPP_MODE`, `MSG91_WHATSAPP_NUMBER`, `MSG91_WHATSAPP_TEMPLATE`, `UAE_WHATSAPP_URL`, `UAE_WHATSAPP_API_KEY`, `EMAIL_MODE`, `EMAIL_API_URL`, `EMAIL_API_KEY`, `EMAIL_FROM`, `PUSH_MODE`, `WEB_URL`, `FCM_*` | api | Notifications (ORD-3). `*_MODE` must be `live` in production (`PUSH_MODE=off` until T7.6); `WEB_URL` is the public origin used in message links |
 | `SENTRY_DSN`, `OTEL_EXPORTER_OTLP_ENDPOINT` | api, web, admin | Observability |
-| `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_MARKET` | web, admin | Public values only |
+| `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_MARKET` | web, admin | Public values only. The console also needs its origin in the API's `CORS_ORIGINS` |
 | `EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_MARKET` | mobile | Public values only, set per EAS build profile |
 | `EXPO_TOKEN`, `APNS_*` | CI, api | EAS Build and Update; Apple push. Android push uses `FCM_*` above |
 
