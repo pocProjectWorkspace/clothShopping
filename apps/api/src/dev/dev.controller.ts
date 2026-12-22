@@ -1,9 +1,13 @@
+import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   Controller,
   Get,
+  HttpCode,
   Inject,
   NotFoundException,
+  Param,
+  Post,
   Query,
 } from '@nestjs/common';
 import { z } from 'zod';
@@ -13,6 +17,8 @@ import { APP_CONFIG } from '../config/config';
 import type { AppConfig } from '../config/config';
 import { Market } from '../market/market.decorator';
 import type { MarketRecord } from '../market/market.types';
+import { signFakeWebhook } from '../payments/fake-payment.provider';
+import { PaymentsService } from '../payments/payments.service';
 import { FakeSmsProvider } from '../sms/fake-sms.provider';
 
 const QuerySchema = z.object({ phone: z.string().trim().min(5).max(20) });
@@ -27,6 +33,7 @@ export class DevController {
   constructor(
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly fake: FakeSmsProvider,
+    private readonly payments: PaymentsService,
   ) {}
 
   @Get('otp')
@@ -40,5 +47,32 @@ export class DevController {
     const code = message?.body.match(/\b(\d{6})\b/)?.[1];
     if (!code) throw new NotFoundException('No code has been sent to that phone');
     return { phone, code };
+  }
+
+  /**
+   * Stands in for the fake gateway's hosted page: "pays" the intent by sending the same signed
+   * capture webhook a real gateway would. Only with PAYMENT_MODE=fake (404 otherwise).
+   */
+  @Post('payments/:providerOrderId/capture')
+  @HttpCode(200)
+  async capture(@Param('providerOrderId') providerOrderId: string) {
+    if (this.config.payments.mode !== 'fake') throw new NotFoundException();
+    const payment = await this.payments.findByProviderOrder('fake', providerOrderId);
+    if (!payment) throw new NotFoundException('No such payment');
+    const raw = JSON.stringify({
+      id: `evt_${randomUUID()}`,
+      type: 'payment.captured',
+      payment: {
+        id: `pay_${randomUUID()}`,
+        orderId: providerOrderId,
+        amount: payment.amount,
+        currency: payment.currency.trim(),
+        method: 'fake',
+      },
+    });
+    return this.payments.handleWebhook('fake', {
+      rawBody: Buffer.from(raw),
+      headers: { 'x-fake-signature': signFakeWebhook(raw) },
+    });
   }
 }

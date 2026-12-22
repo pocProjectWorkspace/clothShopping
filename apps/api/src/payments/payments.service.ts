@@ -113,7 +113,7 @@ export class PaymentsService {
 
     const applied = event.kind === 'ignored' ? false : await this.apply(provider.name, event);
     if (applied && event.kind === 'captured') {
-      const payment = await this.paymentFor(provider.name, event.providerOrderId);
+      const payment = await this.findByProviderOrder(provider.name, event.providerOrderId);
       if (payment) this.invoices.issueLater(payment.orderId);
     }
     await this.db
@@ -123,7 +123,7 @@ export class PaymentsService {
     return { received: true, duplicate: false, applied };
   }
 
-  private async paymentFor(
+  async findByProviderOrder(
     providerName: PaymentRow['provider'],
     providerOrderId: string,
   ): Promise<PaymentRow | null> {

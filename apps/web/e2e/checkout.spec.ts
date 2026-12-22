@@ -54,6 +54,25 @@ test('a cash-on-delivery order is placed from checkout and confirmed', async ({
   await expect(page.getByRole('link', { name: 'Bag, 0 items' })).toBeVisible();
 });
 
+test('an online order is paid through the fake gateway and confirmed', async ({
+  page,
+  request,
+}) => {
+  await bagOneKurtaAndSignIn(page, request);
+  await page.goto('/checkout');
+  await fillFirstAddress(page);
+
+  await page.getByRole('radio', { name: 'Pay online' }).check();
+  await page.getByRole('button', { name: /^Pay / }).click();
+  await expect(page).toHaveURL(/\/checkout\/pay\/[0-9a-f-]{36}$/);
+  await expect(page.getByText('Test gateway')).toBeVisible();
+  await page.getByRole('button', { name: /^Pay / }).click();
+
+  await expect(page).toHaveURL(/\/orders\/[0-9a-f-]{36}\/success$/, { timeout: 30_000 });
+  await expect(page.getByTestId('order-number')).toHaveText(orderNumber);
+  await expect(page.getByText(/^Paid .* online\.$/)).toBeVisible();
+});
+
 test('checkout asks a guest to sign in and brings them back', async ({ page, request }) => {
   await page.goto(`/p/${kurta.slug}`);
   await page.getByRole('radio', { name: 'M', exact: true }).check();
