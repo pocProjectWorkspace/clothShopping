@@ -26,6 +26,7 @@ import { QueueModule } from './jobs/queue.module';
 import { OrdersModule } from './orders/orders.module';
 import { PaymentsModule } from './payments/payments.module';
 import { ServiceabilityModule } from './serviceability/serviceability.module';
+import { NotificationsModule } from './notifications/notifications.module';
 import { MediaModule } from './media/media.module';
 import { SearchModule } from './search/search.module';
 import { MeModule } from './me/me.module';
@@ -61,6 +62,7 @@ import { UsersModule } from './users/users.module';
     CancellationModule,
     RefundsModule,
     ReturnsModule,
+    NotificationsModule,
     DevModule,
     MeModule,
     AdminModule,

@@ -14,6 +14,8 @@ export type PaymentsQueue = Queue<ExpirePaymentJob, unknown, 'expire'>;
 
 export const PAYMENTS_QUEUE = Symbol('PaymentsQueue');
 export const QUEUE_CONNECTION = Symbol('QueueConnection');
+/** The Redis key prefix every queue and worker must share (config `QUEUE_PREFIX`). */
+export const QUEUE_PREFIX = Symbol('QueuePrefix');
 export const PAYMENTS_QUEUE_NAME = 'payments';
 
 export type OrdersQueue = Queue<Record<string, never>, unknown, 'close-delivered'>;
@@ -26,6 +28,13 @@ export interface RefundJob {
 export type RefundsQueue = Queue<RefundJob, unknown, 'refund' | 'sweep'>;
 export const REFUNDS_QUEUE = Symbol('RefundsQueue');
 export const REFUNDS_QUEUE_NAME = 'refunds';
+
+export interface NotificationJob {
+  ids?: string[];
+}
+export type NotificationsQueue = Queue<NotificationJob, unknown, 'send' | 'sweep'>;
+export const NOTIFICATIONS_QUEUE = Symbol('NotificationsQueue');
+export const NOTIFICATIONS_QUEUE_NAME = 'notifications';
 
 /** BullMQ opens its own connections (workers block on Redis), so it gets options, not our client. */
 export function queueConnection(redisUrl: string): ConnectionOptions {
@@ -46,7 +55,8 @@ export function queueConnection(redisUrl: string): ConnectionOptions {
  * Background jobs on Redis through BullMQ (docs/02). `payments` carries the `expire` jobs that
  * cancel orders nobody paid for; `orders` carries the nightly `close-delivered` job that closes
  * delivered orders whose return window has ended; `refunds` sends money back through the
- * gateway and sweeps for refunds still pending. Workers run inside the API process.
+ * gateway and sweeps for refunds still pending; `notifications` sends order updates with
+ * retries. Workers run inside the API process.
  */
 @Global()
 @Module({
@@ -57,11 +67,17 @@ export function queueConnection(redisUrl: string): ConnectionOptions {
       useFactory: (config: AppConfig) => queueConnection(config.redisUrl),
     },
     {
+      provide: QUEUE_PREFIX,
+      inject: [APP_CONFIG],
+      useFactory: (config: AppConfig) => config.queuePrefix,
+    },
+    {
       provide: PAYMENTS_QUEUE,
-      inject: [QUEUE_CONNECTION],
-      useFactory: (connection: ConnectionOptions): PaymentsQueue =>
+      inject: [QUEUE_CONNECTION, QUEUE_PREFIX],
+      useFactory: (connection: ConnectionOptions, prefix: string): PaymentsQueue =>
         new Queue(PAYMENTS_QUEUE_NAME, {
           connection,
+          prefix,
           defaultJobOptions: {
             attempts: 5,
             backoff: { type: 'exponential', delay: 30_000 },
@@ -72,19 +88,21 @@ export function queueConnection(redisUrl: string): ConnectionOptions {
     },
     {
       provide: ORDERS_QUEUE,
-      inject: [QUEUE_CONNECTION],
-      useFactory: (connection: ConnectionOptions): OrdersQueue =>
+      inject: [QUEUE_CONNECTION, QUEUE_PREFIX],
+      useFactory: (connection: ConnectionOptions, prefix: string): OrdersQueue =>
         new Queue(ORDERS_QUEUE_NAME, {
           connection,
+          prefix,
           defaultJobOptions: { attempts: 3, removeOnComplete: 100, removeOnFail: 500 },
         }),
     },
     {
       provide: REFUNDS_QUEUE,
-      inject: [QUEUE_CONNECTION],
-      useFactory: (connection: ConnectionOptions): RefundsQueue =>
+      inject: [QUEUE_CONNECTION, QUEUE_PREFIX],
+      useFactory: (connection: ConnectionOptions, prefix: string): RefundsQueue =>
         new Queue(REFUNDS_QUEUE_NAME, {
           connection,
+          prefix,
           defaultJobOptions: {
             attempts: 5,
             backoff: { type: 'exponential', delay: 60_000 },
@@ -93,17 +111,45 @@ export function queueConnection(redisUrl: string): ConnectionOptions {
           },
         }),
     },
+    {
+      provide: NOTIFICATIONS_QUEUE,
+      inject: [QUEUE_CONNECTION, QUEUE_PREFIX],
+      useFactory: (connection: ConnectionOptions, prefix: string): NotificationsQueue =>
+        new Queue(NOTIFICATIONS_QUEUE_NAME, {
+          connection,
+          prefix,
+          defaultJobOptions: {
+            attempts: 6,
+            backoff: { type: 'exponential', delay: 1000 },
+            removeOnComplete: 1000,
+            removeOnFail: 5000,
+          },
+        }),
+    },
   ],
-  exports: [PAYMENTS_QUEUE, ORDERS_QUEUE, REFUNDS_QUEUE, QUEUE_CONNECTION],
+  exports: [
+    PAYMENTS_QUEUE,
+    ORDERS_QUEUE,
+    REFUNDS_QUEUE,
+    NOTIFICATIONS_QUEUE,
+    QUEUE_CONNECTION,
+    QUEUE_PREFIX,
+  ],
 })
 export class QueueModule implements OnApplicationShutdown {
   constructor(
     @Inject(PAYMENTS_QUEUE) private readonly payments: PaymentsQueue,
     @Inject(ORDERS_QUEUE) private readonly orders: OrdersQueue,
     @Inject(REFUNDS_QUEUE) private readonly refunds: RefundsQueue,
+    @Inject(NOTIFICATIONS_QUEUE) private readonly notifications: NotificationsQueue,
   ) {}
 
   async onApplicationShutdown(): Promise<void> {
-    await Promise.all([this.payments.close(), this.orders.close(), this.refunds.close()]);
+    await Promise.all([
+      this.payments.close(),
+      this.orders.close(),
+      this.refunds.close(),
+      this.notifications.close(),
+    ]);
   }
 }

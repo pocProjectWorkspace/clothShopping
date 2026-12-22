@@ -6,7 +6,12 @@ import type { ConnectionOptions, Job } from 'bullmq';
 import { DRIZZLE } from '../db/db.module';
 import type { Db } from '../db/db.module';
 import { InventoryService } from '../inventory/inventory.service';
-import { PAYMENTS_QUEUE, PAYMENTS_QUEUE_NAME, QUEUE_CONNECTION } from '../jobs/queue.module';
+import {
+  PAYMENTS_QUEUE,
+  PAYMENTS_QUEUE_NAME,
+  QUEUE_CONNECTION,
+  QUEUE_PREFIX,
+} from '../jobs/queue.module';
 import type { ExpirePaymentJob, PaymentsQueue } from '../jobs/queue.module';
 import { OrdersService } from '../orders/orders.service';
 
@@ -29,6 +34,7 @@ export class PaymentTimeoutService implements OnApplicationBootstrap, OnApplicat
     @Inject(DRIZZLE) private readonly db: Db,
     @Inject(PAYMENTS_QUEUE) private readonly queue: PaymentsQueue,
     @Inject(QUEUE_CONNECTION) private readonly connection: ConnectionOptions,
+    @Inject(QUEUE_PREFIX) private readonly prefix: string,
     private readonly orders: OrdersService,
     private readonly inventory: InventoryService,
   ) {}
@@ -58,7 +64,7 @@ export class PaymentTimeoutService implements OnApplicationBootstrap, OnApplicat
         const outcome = await this.expire(job.data.orderId);
         this.log.log({ orderId: job.data.orderId, outcome }, 'payment timeout job');
       },
-      { connection: this.connection, concurrency: 5 },
+      { connection: this.connection, prefix: this.prefix, concurrency: 5 },
     );
     this.worker.on('error', (err) => this.log.error({ err }, 'payments worker error'));
     this.worker.on('failed', (job, err) =>

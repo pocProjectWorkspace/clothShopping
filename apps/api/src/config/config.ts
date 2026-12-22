@@ -40,6 +40,11 @@ const EnvSchema = z
     DATABASE_URL: url(['postgres', 'postgresql']),
     DATABASE_URL_TEST: url(['postgres', 'postgresql']).optional(),
     REDIS_URL: url(['redis', 'rediss']),
+    /** Redis key prefix for BullMQ, so several API instances can share one Redis without sharing queues. */
+    QUEUE_PREFIX: z
+      .string()
+      .regex(/^[a-z0-9_-]{1,40}$/)
+      .default('bull'),
     OPENSEARCH_URL: url(['http', 'https']).default('http://localhost:9200'),
     /** Index names start with this, so several environments can share one cluster. */
     OPENSEARCH_INDEX_PREFIX: z
@@ -88,6 +93,24 @@ const EnvSchema = z
     UAE_SMS_URL: url(['https']).optional(),
     UAE_SMS_API_KEY: z.string().min(1).optional(),
     UAE_SMS_SENDER_ID: z.string().min(1).optional(),
+    /** Order updates (ORD-3). fake records; live uses MSG91 WhatsApp for IN and a UAE gateway for AE. */
+    WHATSAPP_MODE: z.enum(['fake', 'live']).default('fake'),
+    MSG91_WHATSAPP_NUMBER: z
+      .string()
+      .regex(/^[0-9]{8,15}$/)
+      .optional(),
+    MSG91_WHATSAPP_TEMPLATE: z.string().min(1).optional(),
+    UAE_WHATSAPP_URL: url(['https']).optional(),
+    UAE_WHATSAPP_API_KEY: z.string().min(1).optional(),
+    /** Transactional email through a JSON API in the market's region. */
+    EMAIL_MODE: z.enum(['fake', 'live']).default('fake'),
+    EMAIL_API_URL: url(['https']).optional(),
+    EMAIL_API_KEY: z.string().min(1).optional(),
+    EMAIL_FROM: z.string().min(3).optional(),
+    /** `off` records pushes as skipped until the Expo adapter lands (T7.6). */
+    PUSH_MODE: z.enum(['fake', 'off']).default('fake'),
+    /** Public web origin for links in messages, e.g. https://kapda.in */
+    WEB_URL: url(['http', 'https']).default('http://localhost:3000'),
     /** fake answers serviceability from a rule (tests, local dev); live uses Shiprocket for IN and the UAE courier for AE. */
     COURIER_MODE: z.enum(['fake', 'live']).default('fake'),
     SHIPROCKET_EMAIL: z.string().min(1).optional(),
@@ -154,6 +177,49 @@ const EnvSchema = z
           ctx.addIssue({ code: 'custom', path: [key], message: 'is required when SMS_MODE=live' });
       }
     }
+    if (e.NODE_ENV === 'production' && e.WHATSAPP_MODE !== 'live') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['WHATSAPP_MODE'],
+        message: 'must be live in production',
+      });
+    }
+    if (e.WHATSAPP_MODE === 'live') {
+      for (const key of [
+        'MSG91_AUTH_KEY',
+        'MSG91_WHATSAPP_NUMBER',
+        'MSG91_WHATSAPP_TEMPLATE',
+        'UAE_WHATSAPP_URL',
+        'UAE_WHATSAPP_API_KEY',
+      ] as const) {
+        if (!e[key])
+          ctx.addIssue({
+            code: 'custom',
+            path: [key],
+            message: 'is required when WHATSAPP_MODE=live',
+          });
+      }
+    }
+    if (e.NODE_ENV === 'production' && e.EMAIL_MODE !== 'live') {
+      ctx.addIssue({ code: 'custom', path: ['EMAIL_MODE'], message: 'must be live in production' });
+    }
+    if (e.EMAIL_MODE === 'live') {
+      for (const key of ['EMAIL_API_URL', 'EMAIL_API_KEY', 'EMAIL_FROM'] as const) {
+        if (!e[key])
+          ctx.addIssue({
+            code: 'custom',
+            path: [key],
+            message: 'is required when EMAIL_MODE=live',
+          });
+      }
+    }
+    if (e.NODE_ENV === 'production' && e.PUSH_MODE === 'fake') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['PUSH_MODE'],
+        message: 'must not be fake in production',
+      });
+    }
     if (e.NODE_ENV === 'production' && e.COURIER_MODE !== 'live') {
       ctx.addIssue({
         code: 'custom',
@@ -213,6 +279,7 @@ export interface AppConfig {
   databaseUrl: string;
   databaseUrlTest: string | null;
   redisUrl: string;
+  queuePrefix: string;
   opensearchUrl: string;
   search: { indexPrefix: string };
   corsOrigins: string[];
@@ -235,6 +302,16 @@ export interface AppConfig {
     mode: 'fake' | 'live';
     msg91: { authKey: string; templateId: string; senderId: string } | null;
     uae: { url: string; apiKey: string; senderId: string } | null;
+  };
+  notifications: {
+    whatsapp: {
+      mode: 'fake' | 'live';
+      msg91: { authKey: string; number: string; template: string } | null;
+      uae: { url: string; apiKey: string } | null;
+    };
+    email: { mode: 'fake' | 'live'; http: { url: string; apiKey: string; from: string } | null };
+    push: { mode: 'fake' | 'off' };
+    webUrl: string;
   };
   courier: {
     mode: 'fake' | 'live';
@@ -278,6 +355,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     databaseUrl: e.DATABASE_URL,
     databaseUrlTest: e.DATABASE_URL_TEST ?? null,
     redisUrl: e.REDIS_URL,
+    queuePrefix: e.QUEUE_PREFIX,
     opensearchUrl: e.OPENSEARCH_URL,
     search: { indexPrefix: e.OPENSEARCH_INDEX_PREFIX },
     corsOrigins: e.CORS_ORIGINS,
@@ -309,6 +387,32 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
         e.UAE_SMS_URL && e.UAE_SMS_API_KEY && e.UAE_SMS_SENDER_ID
           ? { url: e.UAE_SMS_URL, apiKey: e.UAE_SMS_API_KEY, senderId: e.UAE_SMS_SENDER_ID }
           : null,
+    },
+    notifications: {
+      whatsapp: {
+        mode: e.WHATSAPP_MODE,
+        msg91:
+          e.MSG91_AUTH_KEY && e.MSG91_WHATSAPP_NUMBER && e.MSG91_WHATSAPP_TEMPLATE
+            ? {
+                authKey: e.MSG91_AUTH_KEY,
+                number: e.MSG91_WHATSAPP_NUMBER,
+                template: e.MSG91_WHATSAPP_TEMPLATE,
+              }
+            : null,
+        uae:
+          e.UAE_WHATSAPP_URL && e.UAE_WHATSAPP_API_KEY
+            ? { url: e.UAE_WHATSAPP_URL, apiKey: e.UAE_WHATSAPP_API_KEY }
+            : null,
+      },
+      email: {
+        mode: e.EMAIL_MODE,
+        http:
+          e.EMAIL_API_URL && e.EMAIL_API_KEY && e.EMAIL_FROM
+            ? { url: e.EMAIL_API_URL, apiKey: e.EMAIL_API_KEY, from: e.EMAIL_FROM }
+            : null,
+      },
+      push: { mode: e.PUSH_MODE },
+      webUrl: e.WEB_URL.replace(/\/$/, ''),
     },
     courier: {
       mode: e.COURIER_MODE,

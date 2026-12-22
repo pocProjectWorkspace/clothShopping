@@ -11,3 +11,4 @@ export * from './audit';
 export * from './shipments';
 export * from './refunds';
 export * from './returns';
+export * from './notifications';

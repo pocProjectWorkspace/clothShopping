@@ -215,6 +215,31 @@ export const en = {
   'sms.otp':
     '{code} is your {brand} sign-in code. It expires in {minutes} minutes. Never share it.',
 
+  // Order updates by SMS, WhatsApp, email and push (ORD-3). `title` is the email subject
+  // and push title; `body` is the whole message on the other channels. Keep bodies short:
+  // one SMS segment is 160 characters including the link.
+  'notify.placed.title': 'Order {orderNumber} confirmed',
+  'notify.placed.body':
+    'Thanks for shopping with {brand}. Order {orderNumber} for {amount} is confirmed. Track it: {link}',
+  'notify.packed.title': 'Order {orderNumber} is packed',
+  'notify.packed.body':
+    '{brand}: order {orderNumber} is packed and will be handed to {courier} shortly. {link}',
+  'notify.shipped.title': 'Order {orderNumber} is on its way',
+  'notify.shipped.body':
+    '{brand}: order {orderNumber} is on its way with {courier}, tracking number {awb}. Track it: {link}',
+  'notify.delivered.title': 'Order {orderNumber} delivered',
+  'notify.delivered.body':
+    '{brand}: order {orderNumber} was delivered. Not quite right? Returns are open for {returnDays} days: {link}',
+  'notify.cancelled.title': 'Order {orderNumber} cancelled',
+  'notify.cancelled.body':
+    '{brand}: order {orderNumber} is cancelled. Any payment is refunded to the original method within 5 to 7 working days. {link}',
+  'notify.rto.title': 'Order {orderNumber} is coming back to us',
+  'notify.rto.body':
+    '{brand}: order {orderNumber} could not be delivered and is on its way back to us. Any payment is refunded. {link}',
+  'notify.return_requested.title': 'Return request received for order {orderNumber}',
+  'notify.return_requested.body':
+    '{brand}: we have your return request for order {orderNumber} and will confirm the pickup shortly. {link}',
+
   'error.title': 'Something went wrong.',
   'error.retry': 'Try again',
   'notFound.title': 'Page not found',

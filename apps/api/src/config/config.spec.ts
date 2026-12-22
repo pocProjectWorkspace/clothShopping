@@ -60,6 +60,13 @@ describe('loadConfig', () => {
       /COURIER_MODE/,
     );
     expect(() => loadConfig({ ...valid, COURIER_MODE: 'live' })).toThrow(/SHIPROCKET_EMAIL/);
+    expect(() => loadConfig({ ...valid, NODE_ENV: 'production', WHATSAPP_MODE: 'fake' })).toThrow(
+      /WHATSAPP_MODE/,
+    );
+    expect(() => loadConfig({ ...valid, EMAIL_MODE: 'live' })).toThrow(/EMAIL_API_URL/);
+    expect(() => loadConfig({ ...valid, NODE_ENV: 'production', PUSH_MODE: 'fake' })).toThrow(
+      /PUSH_MODE/,
+    );
   });
 
   it('parses MARKET_HOSTS and rejects a bad pair', () => {
@@ -85,6 +92,17 @@ describe('loadConfig', () => {
       UAE_SMS_URL: 'https://sms.example.ae/send',
       UAE_SMS_API_KEY: 'k',
       UAE_SMS_SENDER_ID: 'KAPDA',
+      WHATSAPP_MODE: 'live',
+      MSG91_WHATSAPP_NUMBER: '919999999999',
+      MSG91_WHATSAPP_TEMPLATE: 'order_update',
+      UAE_WHATSAPP_URL: 'https://wa.example.ae/send',
+      UAE_WHATSAPP_API_KEY: 'k',
+      EMAIL_MODE: 'live',
+      EMAIL_API_URL: 'https://mail.example.ae/send',
+      EMAIL_API_KEY: 'k',
+      EMAIL_FROM: 'kapda <orders@kapda.ae>',
+      PUSH_MODE: 'off',
+      WEB_URL: 'https://kapda.ae/',
       MEDIA_STORAGE: 's3',
       S3_BUCKET_MEDIA: 'b',
       S3_BUCKET_PRIVATE: 'p',
@@ -115,6 +133,19 @@ describe('loadConfig', () => {
         webhookToken: 'wt',
       },
       uae: { url: 'https://courier.example.ae', apiKey: 'k', webhookSecret: 'ws' },
+    });
+    expect(config.notifications).toEqual({
+      whatsapp: {
+        mode: 'live',
+        msg91: { authKey: 'k', number: '919999999999', template: 'order_update' },
+        uae: { url: 'https://wa.example.ae/send', apiKey: 'k' },
+      },
+      email: {
+        mode: 'live',
+        http: { url: 'https://mail.example.ae/send', apiKey: 'k', from: 'kapda <orders@kapda.ae>' },
+      },
+      push: { mode: 'off' },
+      webUrl: 'https://kapda.ae',
     });
     expect(config.port).toBe(4100);
     expect(config.nodeEnv).toBe('production');

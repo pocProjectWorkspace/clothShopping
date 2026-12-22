@@ -7,7 +7,12 @@ import { and, eq, isNotNull, lt, sql } from 'drizzle-orm';
 import { DRIZZLE } from '../db/db.module';
 import type { Db } from '../db/db.module';
 import { markets, orders, shipments } from '../db/schema';
-import { ORDERS_QUEUE, ORDERS_QUEUE_NAME, QUEUE_CONNECTION } from '../jobs/queue.module';
+import {
+  ORDERS_QUEUE,
+  ORDERS_QUEUE_NAME,
+  QUEUE_CONNECTION,
+  QUEUE_PREFIX,
+} from '../jobs/queue.module';
 import type { OrdersQueue } from '../jobs/queue.module';
 import { OrdersService } from '../orders/orders.service';
 import { returnableUntil } from './return-rules';
@@ -26,6 +31,7 @@ export class OrderClosingService implements OnApplicationBootstrap, OnApplicatio
     @Inject(DRIZZLE) private readonly db: Db,
     @Inject(ORDERS_QUEUE) private readonly queue: OrdersQueue,
     @Inject(QUEUE_CONNECTION) private readonly connection: ConnectionOptions,
+    @Inject(QUEUE_PREFIX) private readonly prefix: string,
     private readonly orders: OrdersService,
   ) {}
 
@@ -82,7 +88,7 @@ export class OrderClosingService implements OnApplicationBootstrap, OnApplicatio
         const closed = await this.closeExpired();
         this.log.log({ closed }, 'closed delivered orders past their return window');
       },
-      { connection: this.connection, concurrency: 1 },
+      { connection: this.connection, prefix: this.prefix, concurrency: 1 },
     );
     this.worker.on('error', (err) => this.log.error({ err }, 'orders worker error'));
   }

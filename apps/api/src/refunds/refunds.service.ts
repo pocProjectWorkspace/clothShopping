@@ -10,7 +10,12 @@ import { DRIZZLE } from '../db/db.module';
 import type { Db } from '../db/db.module';
 import { orders, payments, refunds } from '../db/schema';
 import type { OrderRow, PayoutDetails, RefundRow, RefundStatus } from '../db/schema';
-import { QUEUE_CONNECTION, REFUNDS_QUEUE, REFUNDS_QUEUE_NAME } from '../jobs/queue.module';
+import {
+  QUEUE_CONNECTION,
+  QUEUE_PREFIX,
+  REFUNDS_QUEUE,
+  REFUNDS_QUEUE_NAME,
+} from '../jobs/queue.module';
 import type { RefundJob, RefundsQueue } from '../jobs/queue.module';
 import type { MarketRecord } from '../market/market.types';
 import { OrdersService } from '../orders/orders.service';
@@ -44,6 +49,7 @@ export class RefundsService implements OnApplicationBootstrap, OnApplicationShut
     @Inject(PAYMENT_PROVIDERS) private readonly providers: PaymentProviders,
     @Inject(REFUNDS_QUEUE) private readonly queue: RefundsQueue,
     @Inject(QUEUE_CONNECTION) private readonly connection: ConnectionOptions,
+    @Inject(QUEUE_PREFIX) private readonly prefix: string,
     private readonly orders: OrdersService,
     private readonly audit: AuditService,
   ) {}
@@ -350,7 +356,7 @@ export class RefundsService implements OnApplicationBootstrap, OnApplicationShut
           this.log.log({ refundId: job.data.refundId, status }, 'refund job');
         }
       },
-      { connection: this.connection, concurrency: 2 },
+      { connection: this.connection, prefix: this.prefix, concurrency: 2 },
     );
     this.worker.on('error', (err) => this.log.error({ err }, 'refunds worker error'));
     this.worker.on('failed', (job, err) =>

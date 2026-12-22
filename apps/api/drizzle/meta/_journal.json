@@ -134,6 +134,13 @@
       "when": 1797967222262,
       "tag": "0018_refund_payouts",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797968838138,
+      "tag": "0019_notifications",
+      "breakpoints": true
     }
   ]
 }

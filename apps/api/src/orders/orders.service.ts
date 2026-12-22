@@ -19,6 +19,18 @@ import { InvalidTransitionError, assertTransition } from './order-status';
 export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 type Executor = Db | Tx;
 
+/**
+ * Runs inside the transition's transaction, after the order and its event are written. Used by
+ * notifications; keep it cheap and let it throw only when the transition itself should fail.
+ */
+export type TransitionListener = (input: {
+  tx: Tx;
+  order: OrderRow;
+  /** Null when the order was just created in `to`. */
+  from: OrderStatus | null;
+  to: OrderStatus;
+}) => Promise<void>;
+
 export interface TransitionInput {
   to: OrderStatus;
   /** The staff member or shopper who acted; null for the system (webhook, timeout job). */
@@ -36,7 +48,14 @@ export interface OrderWithItems extends OrderRow {
  */
 @Injectable()
 export class OrdersService {
+  private readonly listeners: TransitionListener[] = [];
+
   constructor(@Inject(DRIZZLE) private readonly db: Db) {}
+
+  /** Registers a hook for every status change. Modules call this once at bootstrap. */
+  onTransition(listener: TransitionListener): void {
+    this.listeners.push(listener);
+  }
 
   /** Inserts an order with its items and the opening event. Callers (T3.5) run this in their transaction. */
   async insert(
@@ -63,6 +82,9 @@ export class OrdersService {
       actorId,
       reason: 'created',
     });
+    for (const listener of this.listeners) {
+      await listener({ tx: tx as Tx, order: row!, from: null, to: row!.status });
+    }
     return { ...row!, items: inserted };
   }
 
@@ -114,6 +136,9 @@ export class OrdersService {
         reason: input.reason ?? null,
         at: now,
       });
+      for (const listener of this.listeners) {
+        await listener({ tx: t, order: updated!, from: current.status, to: input.to });
+      }
       return updated!;
     };
     return tx ? run(tx) : this.db.transaction(run);
