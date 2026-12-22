@@ -117,6 +117,7 @@ No code exists yet; the docs describe the monorepo the later phases assume. Phas
 - [x] **T4.6 Order tracking UI.** `/orders`, `/orders/[id]` with a status timeline, cancel and return actions, and `/orders/[id]/return`.
 
 **Gate 4:** an order can be packed, shipped, delivered, returned and refunded end to end on staging.
+  - Checked 2026-12-23 locally and in CI: the API e2e suite (152 tests) walks orders through pack with a courier booking and label, tracking webhooks with replay, delivery, cancellation with stock release, return requests with photos, approval with a reverse pickup, warehouse receipt with good and damaged units, settlement by credit note, refund or replacement order, refunds through the fake gateway with its webhook, bank payouts for cash orders, the refund report, and order updates on every channel with retries; Playwright cancels and returns orders from the new order screens for an `IN` build. There is still no staging environment (T6.3 and T6.5 create it), so the end-to-end run on staging carries over to Gate 6. Phase 5 may start.
 
 ## Phase 5: Admin console and inventory (weeks 10 to 13)
 
