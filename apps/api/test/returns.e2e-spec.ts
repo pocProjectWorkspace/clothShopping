@@ -1,13 +1,19 @@
 import type { INestApplication } from '@nestjs/common';
-import type { OrderView, ReturnView } from '@kapda/catalog';
+import type { AdminReturnView, OrderView, ReturnView } from '@kapda/catalog';
+import { and, eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { FakeCourierProvider } from '../src/courier/fake-courier.provider';
+import { DRIZZLE } from '../src/db/db.module';
+import type { Db } from '../src/db/db.module';
+import { auditLog, stockLevels, stockMovements } from '../src/db/schema';
 import { DOCUMENT_STORAGE } from '../src/documents/document-storage';
 import type { DocumentStorage } from '../src/documents/document-storage';
 import { createTestApp } from './app';
-import { bearer, deliverOrder, freshIp, signIn, staffSession } from './helpers';
+import { InventoryService } from '../src/inventory/inventory.service';
+import { bearer, courierScan, deliverOrder, freshIp, signIn, staffSession } from './helpers';
 
 const phone = (n: number) => `+9199120${String(n).padStart(5, '0')}`;
 const address = {
@@ -28,6 +34,9 @@ describe('return and exchange requests (T4.3a)', () => {
   let coordM: string;
   let coordL: string;
   let warehouse: Record<string, string>;
+  let support: Record<string, string>;
+  let db: Db;
+  let warehouseId: string;
   const api = () => request(app.getHttpServer());
 
   beforeAll(async () => {
@@ -37,6 +46,9 @@ describe('return and exchange requests (T4.3a)', () => {
     coordM = variants.find((v) => v.size === 'M')!.id;
     coordL = variants.find((v) => v.size === 'L')!.id;
     warehouse = await staffSession(app, phone(90), 'warehouse');
+    support = await staffSession(app, phone(91), 'support');
+    db = app.get(DRIZZLE);
+    warehouseId = (await app.get(InventoryService).warehouseFor('IN')).id;
   });
   afterAll(() => app.close());
 
@@ -219,5 +231,156 @@ describe('return and exchange requests (T4.3a)', () => {
       .set('Content-Type', 'text/plain')
       .send('nope')
       .expect(400);
+  });
+
+  describe('support decides and the warehouse receives (T4.3b)', () => {
+    const onHand = async (variantId: string) =>
+      (
+        await db
+          .select()
+          .from(stockLevels)
+          .where(
+            and(eq(stockLevels.variantId, variantId), eq(stockLevels.warehouseId, warehouseId)),
+          )
+      )[0]!.onHand;
+    const requestReturn = async (h: Record<string, string>, order: OrderView, quantity = 1) =>
+      (
+        await api()
+          .post(`/v1/orders/${order.id}/returns`)
+          .set(h)
+          .send({
+            kind: 'return',
+            reason: 'damaged',
+            items: [{ orderItemId: order.items[0]!.id, quantity }],
+          })
+          .expect(201)
+      ).body as ReturnView;
+
+    it('approval books a reverse pickup, scans move it along, and good units go back on the shelf', async () => {
+      const { h, order } = await deliveredOrder(10);
+      const photo = (
+        await api()
+          .post(`/v1/orders/${order.id}/returns/photos`)
+          .set(h)
+          .set('Content-Type', 'image/png')
+          .send(PNG)
+          .expect(201)
+      ).body as { key: string };
+      const ret = (
+        await api()
+          .post(`/v1/orders/${order.id}/returns`)
+          .set(h)
+          .send({
+            kind: 'return',
+            reason: 'damaged',
+            photos: [photo.key],
+            items: [{ orderItemId: order.items[0]!.id, quantity: 1 }],
+          })
+          .expect(201)
+      ).body as ReturnView;
+
+      const queue = (await api().get('/v1/admin/returns?status=requested').set(support).expect(200))
+        .body as { items: AdminReturnView[] };
+      expect(queue.items.find((r) => r.id === ret.id)).toMatchObject({
+        orderId: order.id,
+        orderNumber: order.number,
+        market: 'IN',
+        photoCount: 1,
+      });
+      const shot = await api().get(`/v1/admin/returns/${ret.id}/photos/1`).set(support).expect(200);
+      expect(shot.headers['content-type']).toMatch(/image\/png/);
+      expect(Buffer.from(shot.body as Buffer).equals(PNG)).toBe(true);
+      await api().get(`/v1/admin/returns/${ret.id}/photos/2`).set(support).expect(404);
+
+      await api()
+        .post(`/v1/admin/returns/${ret.id}/receive`)
+        .set(warehouse)
+        .send({
+          items: [{ orderItemId: order.items[0]!.id, condition: 'good' }],
+        })
+        .expect(409);
+      await api().post(`/v1/admin/returns/${ret.id}/approve`).set(warehouse).expect(403);
+      const approved = (
+        await api().post(`/v1/admin/returns/${ret.id}/approve`).set(support).expect(200)
+      ).body as AdminReturnView;
+      expect(approved.status).toBe('approved');
+      expect(approved.pickup).toMatchObject({ kind: 'return', courier: 'fake', status: 'booked' });
+      expect(approved.pickup!.awb).toMatch(/^FAKER/);
+      const booking = app
+        .get(FakeCourierProvider)
+        .bookings.find((b) => b.direction === 'return' && b.orderId === order.id);
+      expect(booking?.shipTo.postalCode).toBe(address.postalCode);
+      await api().post(`/v1/admin/returns/${ret.id}/approve`).set(support).expect(409);
+
+      await courierScan(app, approved.pickup!.awb, 'picked_up');
+      let mine = (await api().get(`/v1/orders/${order.id}`).set(h).expect(200)).body as OrderView;
+      expect(mine.returns[0]).toMatchObject({ id: ret.id, status: 'picked_up' });
+      expect(mine.returns[0]!.pickup!.status).toBe('picked_up');
+
+      const before = await onHand(coordM);
+      const received = (
+        await api()
+          .post(`/v1/admin/returns/${ret.id}/receive`)
+          .set(warehouse)
+          .send({ items: [{ orderItemId: order.items[0]!.id, condition: 'good' }] })
+          .expect(200)
+      ).body as AdminReturnView;
+      expect(received.status).toBe('received');
+      expect(received.items[0]!.condition).toBe('good');
+      expect(await onHand(coordM)).toBe(before + 1);
+      const moves = await db
+        .select()
+        .from(stockMovements)
+        .where(and(eq(stockMovements.refType, 'return'), eq(stockMovements.refId, ret.id)));
+      expect(moves.map((m) => [m.type, m.qty])).toEqual([['receipt', 1]]);
+      mine = (await api().get(`/v1/orders/${order.id}`).set(h).expect(200)).body as OrderView;
+      expect(mine.status).toBe('return_requested');
+
+      const audit = await db.select().from(auditLog).where(eq(auditLog.entityId, ret.id));
+      expect(audit.map((a) => a.action)).toEqual(['return.approve', 'return.receive']);
+    });
+
+    it('a damaged unit is received and written off in the same ledger', async () => {
+      const { h, order } = await deliveredOrder(11);
+      const ret = await requestReturn(h, order, 2);
+      await api().post(`/v1/admin/returns/${ret.id}/approve`).set(support).expect(200);
+      const before = await onHand(coordM);
+      await api()
+        .post(`/v1/admin/returns/${ret.id}/receive`)
+        .set(warehouse)
+        .send({ items: [{ orderItemId: order.items[0]!.id, condition: 'damaged', note: 'torn' }] })
+        .expect(200);
+      expect(await onHand(coordM)).toBe(before);
+      const moves = await db
+        .select()
+        .from(stockMovements)
+        .where(and(eq(stockMovements.refType, 'return'), eq(stockMovements.refId, ret.id)));
+      expect(moves.map((m) => [m.type, m.qty])).toEqual([['receipt', 2]]);
+      const writeOff = await db
+        .select()
+        .from(stockMovements)
+        .where(and(eq(stockMovements.variantId, coordM), eq(stockMovements.type, 'adjustment')));
+      expect(writeOff.some((m) => m.qty === -2 && m.reason === 'damaged return: torn')).toBe(true);
+    });
+
+    it('rejecting with a note closes the order when nothing else is open', async () => {
+      const { h, order } = await deliveredOrder(12);
+      const ret = await requestReturn(h, order);
+      await api().post(`/v1/admin/returns/${ret.id}/reject`).set(support).send({}).expect(400);
+      const rejected = (
+        await api()
+          .post(`/v1/admin/returns/${ret.id}/reject`)
+          .set(support)
+          .send({ note: 'Worn and washed' })
+          .expect(200)
+      ).body as AdminReturnView;
+      expect(rejected).toMatchObject({ status: 'rejected', decisionNote: 'Worn and washed' });
+      expect(rejected.resolvedAt).not.toBeNull();
+      const mine = (await api().get(`/v1/orders/${order.id}`).set(h).expect(200)).body as OrderView;
+      expect(mine.status).toBe('closed');
+      expect(mine.canReturn).toBe(false);
+      await api().post(`/v1/admin/returns/${ret.id}/approve`).set(support).expect(409);
+      await api().get(`/v1/admin/returns/${randomUUID()}`).set(support).expect(404);
+    });
   });
 });

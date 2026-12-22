@@ -12,6 +12,7 @@ const config = {
 };
 
 const input: BookingInput = {
+  direction: 'forward',
   orderId: 'o-1',
   orderNumber: 'IN-0000001',
   market: 'IN',

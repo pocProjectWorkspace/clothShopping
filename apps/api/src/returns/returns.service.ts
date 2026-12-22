@@ -72,7 +72,9 @@ export class ReturnsService {
   ): Promise<ReturnView> {
     if (!/^[0-9a-f-]{36}$/.test(orderId)) throw new NotFoundException('Order not found');
     const order = await this.orders.findForUser(orderId, userId);
-    if (!order) throw new NotFoundException('Order not found');
+    // The window, photo keys and stock checks all come from the order's own market, never the
+    // caller's header; an order from another market is not visible here at all.
+    if (!order || order.market !== market.code) throw new NotFoundException('Order not found');
     if (order.status !== 'delivered' && order.status !== 'return_requested') {
       throw new ConflictException('Only a delivered order can be returned');
     }
@@ -149,7 +151,10 @@ export class ReturnsService {
     pickups: Map<string, ShipmentRow>,
   ): Promise<ReturnSummary> {
     const deliveredAt = parcel?.deliveredAt ?? null;
-    const until = deliveredAt ? returnableUntil(deliveredAt, market.returnWindowDays) : null;
+    const until =
+      deliveredAt && order.market === market.code
+        ? returnableUntil(deliveredAt, market.returnWindowDays)
+        : null;
     const left = remainingQuantities(order.items, existing);
     const anyLeft = [...left.values()].some((n) => n > 0);
     const open = order.status === 'delivered' || order.status === 'return_requested';

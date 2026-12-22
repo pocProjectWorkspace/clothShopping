@@ -116,11 +116,14 @@ export class ShiprocketCourierProvider implements CourierProvider {
     };
   }
 
-  /** Create the order, have Shiprocket assign a courier and AWB, then fetch the label. */
+  /**
+   * Create the order (a return order for a reverse pickup), have Shiprocket assign a courier and
+   * AWB, then fetch the label.
+   */
   async book(input: BookingInput): Promise<Booking> {
     const a = input.shipTo;
     const created = await this.post<{ order_id?: number; shipment_id?: number }>(
-      '/orders/create/adhoc',
+      input.direction === 'return' ? '/orders/create/return' : '/orders/create/adhoc',
       {
         order_id: input.orderNumber,
         order_date: new Date().toISOString().slice(0, 19).replace('T', ' '),

@@ -16,8 +16,10 @@ export function toReturnView(row: ReturnWithItems, pickup: ShipmentRow | null): 
       orderItemId: i.orderItemId,
       quantity: i.quantity,
       replacementVariantId: i.replacementVariantId,
+      condition: i.condition,
     })),
     pickup: pickup ? toShipmentView(pickup) : null,
+    decisionNote: row.decisionNote,
     requestedAt: row.requestedAt.toISOString(),
     resolvedAt: row.resolvedAt?.toISOString() ?? null,
   };

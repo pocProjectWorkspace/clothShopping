@@ -53,7 +53,9 @@ export class FakeCourierProvider implements CourierProvider {
 
   async book(input: BookingInput): Promise<Booking> {
     this.bookings.push(input);
-    const awb = `FAKE${Date.now().toString(36).toUpperCase()}${randomInt(1000, 9999)}`;
+    const awb = `${input.direction === 'return' ? 'FAKER' : 'FAKE'}${Date.now()
+      .toString(36)
+      .toUpperCase()}${randomInt(1000, 9999)}`;
     const a = input.shipTo;
     const pdf = await renderLabelPdf({
       awb,

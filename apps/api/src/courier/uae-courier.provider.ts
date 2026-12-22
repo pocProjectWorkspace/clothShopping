@@ -64,6 +64,7 @@ export class UaeCourierProvider implements CourierProvider {
       headers: { 'x-api-key': this.config.apiKey, 'content-type': 'application/json' },
       body: JSON.stringify({
         reference: input.orderNumber,
+        direction: input.direction,
         cod: input.codAmount > 0 ? { amount: input.codAmount, currency: input.currency } : null,
         consignee: input.shipTo,
         pieces: input.items.map((i) => ({ description: i.title, quantity: i.quantity })),

@@ -213,11 +213,26 @@ export interface ReturnView {
   reason: ReturnReasonView;
   note: string | null;
   photoCount: number;
-  items: { orderItemId: string; quantity: number; replacementVariantId: string | null }[];
+  items: {
+    orderItemId: string;
+    quantity: number;
+    replacementVariantId: string | null;
+    /** What the warehouse found, once received. */
+    condition: 'good' | 'damaged' | null;
+  }[];
   /** The reverse pickup once support has approved. */
   pickup: ShipmentView | null;
+  /** Staff's note when rejecting. */
+  decisionNote: string | null;
   requestedAt: string;
   resolvedAt: string | null;
+}
+
+/** What support and the warehouse see of a return. */
+export interface AdminReturnView extends ReturnView {
+  orderId: string;
+  orderNumber: string;
+  market: MarketCode;
 }
 
 /** A refund owed or sent for an order. */

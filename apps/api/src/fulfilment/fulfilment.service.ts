@@ -16,14 +16,22 @@ import { WebhookSignatureError } from '../common/webhook';
 import type { WebhookRequest } from '../common/webhook';
 import { DRIZZLE } from '../db/db.module';
 import type { Db } from '../db/db.module';
-import { markets, orders, shipmentEvents, shipments, variants, webhookEvents } from '../db/schema';
+import {
+  markets,
+  orders,
+  returns,
+  shipmentEvents,
+  shipments,
+  variants,
+  webhookEvents,
+} from '../db/schema';
 import type { OrderRow, OrderStatus, ShipmentRow, ShipmentStatus } from '../db/schema';
 import { DOCUMENT_STORAGE } from '../documents/document-storage';
 import type { DocumentStorage } from '../documents/document-storage';
 import { InventoryService } from '../inventory/inventory.service';
 import type { MarketRecord } from '../market/market.types';
 import { OrdersService } from '../orders/orders.service';
-import type { OrderWithItems } from '../orders/orders.service';
+import type { OrderWithItems, Tx } from '../orders/orders.service';
 import { toShipmentView } from './shipment-view';
 
 export { toShipmentView } from './shipment-view';
@@ -129,6 +137,7 @@ export class FulfilmentService {
       .limit(1);
     const skus = await this.skusFor(order);
     const booking = await this.couriers.for(order.market).book({
+      direction: 'forward',
       orderId: order.id,
       orderNumber: order.number,
       market: order.market,
@@ -252,7 +261,15 @@ export class FulfilmentService {
           updatedAt: new Date(),
         })
         .where(eq(shipments.id, shipment.id));
-      if (shipment.kind !== 'forward') return true;
+      if (shipment.kind !== 'forward') {
+        if (MOVING.includes(scan) || scan === 'delivered') {
+          await tx
+            .update(returns)
+            .set({ status: 'picked_up', updatedAt: new Date() })
+            .where(and(eq(returns.pickupShipmentId, shipment.id), eq(returns.status, 'approved')));
+        }
+        return true;
+      }
 
       const order = await this.orders.findById(shipment.orderId, tx);
       if (!order) return true;
@@ -304,6 +321,43 @@ export class FulfilmentService {
       if (v) out.set(item.variantId, v.sku);
     }
     return out;
+  }
+
+  /** Books a reverse pickup from the shopper for a return and records it as a `return` shipment. */
+  async bookReturnPickup(tx: Tx, order: OrderWithItems, returnId: string): Promise<ShipmentRow> {
+    const skus = await this.skusFor(order);
+    const booking = await this.couriers.for(order.market).book({
+      direction: 'return',
+      orderId: order.id,
+      orderNumber: `${order.number}-R${returnId.slice(0, 8)}`,
+      market: order.market,
+      currency: order.currency.trim() as 'INR' | 'AED',
+      codAmount: 0,
+      shipTo: order.addressSnapshot,
+      items: order.items.map((i) => ({
+        title: i.titleSnapshot,
+        sku: skus.get(i.variantId) ?? i.variantId,
+        quantity: i.quantity,
+        unitPrice: i.unitPrice,
+      })),
+      weightGrams: order.items.reduce((g, i) => g + i.quantity * DEFAULT_ITEM_WEIGHT_G, 0),
+    });
+    const labelKey = await this.storeLabel(order, booking);
+    const [shipment] = await tx
+      .insert(shipments)
+      .values({
+        orderId: order.id,
+        kind: 'return',
+        courier: booking.courier,
+        awb: booking.awb,
+        labelKey,
+        status: 'booked',
+      })
+      .returning();
+    await tx
+      .insert(shipmentEvents)
+      .values({ shipmentId: shipment!.id, status: 'booked', raw: { courier: booking.courier } });
+    return shipment!;
   }
 
   private async storeLabel(order: OrderRow, booking: Booking): Promise<string | null> {

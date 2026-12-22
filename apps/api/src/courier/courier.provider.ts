@@ -33,6 +33,8 @@ export interface BookingAddress {
 }
 
 export interface BookingInput {
+  /** forward: warehouse to shopper; return: a reverse pickup from the shopper back to the warehouse. */
+  direction: 'forward' | 'return';
   orderId: string;
   orderNumber: string;
   market: MarketCode;
