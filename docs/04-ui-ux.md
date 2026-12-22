@@ -32,8 +32,8 @@ Phase 0 puts these in `apps/web/src/app/globals.css`; phase 5 moves them into `p
 | Sign in | `/login` | Phone field, OTP boxes with auto-fill, resend timer | To build |
 | Checkout | `/checkout` | Address, delivery date, payment options, COD note, place order | Placeholder |
 | Order success | `/orders/[id]/success` | Confirmation, delivery date, share | To build |
-| Orders and tracking | `/orders`, `/orders/[id]` | Status timeline, cancel, return | To build |
-| Return | `/orders/[id]/return` | Items to return, reason, photos, pickup slot, refund method | To build |
+| Orders and tracking | `/orders`, `/orders/[id]` | Status timeline, cancel, return | Built (T4.6) |
+| Return | `/orders/[id]/return` | Items to return or exchange, reason, photos; the pickup is booked by support on approval and the refund method follows the payment (bank details are asked for on the order page when needed) | Built (T4.6) |
 | Account | `/account` | Profile, addresses, market, help | Placeholder |
 | Admin console | `admin.` subdomain | Products and prices, inventory (stock, suppliers, purchase orders, receiving, counts, adjustments), orders and refunds, warehouse queue, home page content, coupons, reports, staff, audit log | To build |
 | Mobile app | Expo, iOS and Android | The shopper screens above with native bottom tabs, native payment sheets and push notifications; the same tokens from `packages/ui` | Phase 7 |

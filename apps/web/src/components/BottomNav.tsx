@@ -16,7 +16,12 @@ const tabs = [
 export function BottomNav() {
   const pathname = usePathname();
   // Product, bag and checkout carry their own sticky action bar where the tabs would sit.
-  if (pathname.startsWith('/p/') || pathname === '/bag' || pathname.startsWith('/checkout')) {
+  if (
+    pathname.startsWith('/p/') ||
+    pathname === '/bag' ||
+    pathname.startsWith('/checkout') ||
+    /^\/orders\/[^/]+\/return$/.test(pathname)
+  ) {
     return null;
   }
   return (

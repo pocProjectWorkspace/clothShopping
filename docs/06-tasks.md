@@ -114,7 +114,7 @@ No code exists yet; the docs describe the monorepo the later phases assume. Phas
   - [x] **T4.3c Settle.** A credit note (`invoices` kind `credit_note`) for the received items and a `pending` refund for a return; a replacement order with a zero total for an exchange, reserved and placed into the warehouse queue; the return moves to `refunded`, and the order to `closed` when nothing is open; a nightly job closes delivered orders whose window has ended.
 - [x] **T4.4 Refunds.** `refunds` to the original method through the gateway, and bank or wallet refunds for COD orders; reconciliation report.
 - [x] **T4.5 Notifications.** Template-based SMS, WhatsApp, email and push on each status change, in English, with retries in BullMQ. Covers ORD-3.
-- [ ] **T4.6 Order tracking UI.** `/orders`, `/orders/[id]` with a status timeline, cancel and return actions, and `/orders/[id]/return`.
+- [x] **T4.6 Order tracking UI.** `/orders`, `/orders/[id]` with a status timeline, cancel and return actions, and `/orders/[id]/return`.
 
 **Gate 4:** an order can be packed, shipped, delivered, returned and refunded end to end on staging.
 

@@ -142,6 +142,8 @@ export type OrderStatusView =
 export interface OrderItemView {
   id: string;
   variantId: string;
+  /** The product the variant belongs to, so a client can offer sibling sizes for an exchange. */
+  productSlug: string;
   title: string;
   size: string;
   colour: string;

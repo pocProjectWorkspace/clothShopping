@@ -14,7 +14,15 @@ import { canCancel } from '../cancellation/can-cancel';
 import { CartService } from '../cart/cart.service';
 import { DRIZZLE } from '../db/db.module';
 import type { Db } from '../db/db.module';
-import { couponRedemptions, coupons, payments, refunds, shipments } from '../db/schema';
+import {
+  couponRedemptions,
+  coupons,
+  payments,
+  products,
+  refunds,
+  shipments,
+  variants,
+} from '../db/schema';
 import type { OrderStatus, RefundRow, ShipmentRow } from '../db/schema';
 import { toShipmentView } from '../fulfilment/shipment-view';
 import { InventoryService, SoldOutError } from '../inventory/inventory.service';
@@ -294,6 +302,17 @@ export class CheckoutService {
     return out;
   }
 
+  /** Which product each variant belongs to, so the client can offer sibling sizes for an exchange. */
+  private async productSlugs(variantIds: string[]): Promise<Map<string, string>> {
+    if (variantIds.length === 0) return new Map();
+    const rows = await this.db
+      .select({ variantId: variants.id, slug: products.slug })
+      .from(variants)
+      .innerJoin(products, eq(products.id, variants.productId))
+      .where(inArray(variants.id, variantIds));
+    return new Map(rows.map((r) => [r.variantId, r.slug]));
+  }
+
   private async render(
     order: OrderWithItems,
     market: MarketRecord,
@@ -303,9 +322,11 @@ export class CheckoutService {
     pickups: Map<string, ShipmentRow>,
   ): Promise<OrderView> {
     const returnFacts = await this.returns.summarise(order, market, parcel, rets, pickups);
+    const slugs = await this.productSlugs(order.items.map((i) => i.variantId));
     const items: OrderItemView[] = order.items.map((i) => ({
       id: i.id,
       variantId: i.variantId,
+      productSlug: slugs.get(i.variantId) ?? '',
       title: i.titleSnapshot,
       size: i.size,
       colour: i.colour,

@@ -1,10 +1,11 @@
 'use client';
 
 import { t } from '@kapda/catalog';
+import Link from 'next/link';
 import { useState } from 'react';
 
 import { EmptyState } from '@/components/EmptyState';
-import { UserIcon } from '@/components/icons';
+import { BagIcon, UserIcon } from '@/components/icons';
 import { logout, useSession } from '@/lib/auth';
 import { maskPhone } from '@/lib/otp.logic';
 
@@ -45,7 +46,18 @@ export function AccountView() {
           </p>
         </div>
       </div>
-      <p className="text-sm text-muted">{t('account.ordersSoon')}</p>
+      <Link
+        href="/orders"
+        className="flex items-center gap-3 rounded-card border border-line bg-white p-4 active:bg-cream"
+      >
+        <span className="inline-flex size-10 items-center justify-center rounded-full bg-cream text-ink">
+          <BagIcon size={20} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-bold text-ink">{t('account.orders')}</span>
+          <span className="block text-sm text-muted">{t('account.ordersHint')}</span>
+        </span>
+      </Link>
       <button
         type="button"
         disabled={busy}

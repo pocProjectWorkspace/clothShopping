@@ -1,35 +1,10 @@
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
 
 import { signInViaOtp } from './auth';
-import { addressFor, market, money, product, variant } from './market';
+import { bagOneKurtaAndSignIn, fillFirstAddress, kurta } from './checkout-steps';
+import { market, money, variant } from './market';
 
-const kurta = product('mustard-embroidered-cotton-kurta-set');
 const orderNumber = new RegExp(`Order ${market}-\\d{7}`);
-
-async function bagOneKurtaAndSignIn(page: Page, request: Parameters<typeof signInViaOtp>[1]) {
-  await page.goto(`/p/${kurta.slug}`);
-  await page.getByRole('radio', { name: 'M', exact: true }).check();
-  await page.getByRole('button', { name: 'Add to bag' }).click();
-  await expect(page.getByRole('link', { name: /Bag, 1 item/ })).toBeVisible();
-  await signInViaOtp(page, request);
-}
-
-/** A first-time shopper has no saved address, so the form opens on its own. */
-async function fillFirstAddress(page: Page) {
-  const a = addressFor();
-  await expect(page.getByRole('heading', { name: 'Delivery address' })).toBeVisible();
-  await page.getByLabel('Full name').fill(a.name);
-  await page.getByLabel('House, building, street').fill(a.line1);
-  if (a.area) await page.getByLabel(/^Area/).fill(a.area);
-  await page.getByLabel('City').fill(a.city);
-  await page.getByLabel(a.regionLabel).selectOption(a.region);
-  if (a.postalCode) await page.getByLabel(a.postalLabel!).fill(a.postalCode);
-  await page.getByRole('button', { name: 'Save address' }).click();
-  await expect(
-    page.getByText(/Delivery between \d{4}-\d{2}-\d{2} and \d{4}-\d{2}-\d{2}/),
-  ).toBeVisible();
-}
 
 test('a cash-on-delivery order is placed from checkout and confirmed', async ({
   page,

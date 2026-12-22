@@ -19,6 +19,9 @@ import { Market } from '../market/market.decorator';
 import type { MarketRecord } from '../market/market.types';
 import { signFakeWebhook } from '../payments/fake-payment.provider';
 import { PaymentsService } from '../payments/payments.service';
+import { signFakeCourierWebhook } from '../courier/fake-courier.provider';
+import { FulfilmentService } from '../fulfilment/fulfilment.service';
+import { OrdersService } from '../orders/orders.service';
 import { FakeSmsProvider } from '../sms/fake-sms.provider';
 
 const QuerySchema = z.object({ phone: z.string().trim().min(5).max(20) });
@@ -34,7 +37,35 @@ export class DevController {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly fake: FakeSmsProvider,
     private readonly payments: PaymentsService,
+    private readonly fulfilment: FulfilmentService,
+    private readonly orders: OrdersService,
   ) {}
+
+  /**
+   * Walks a placed order through pack, pickup and delivery with the fake courier, so a browser
+   * test can reach the return flow. Only with COURIER_MODE=fake (404 otherwise). The audit row
+   * names the shopper as the actor, since there is no staff member in the loop.
+   */
+  @Post('orders/:id/deliver')
+  @HttpCode(200)
+  async deliver(@Param('id') id: string) {
+    if (this.config.courier.mode !== 'fake') throw new NotFoundException();
+    const order = await this.orders.findById(id);
+    if (!order) throw new NotFoundException('No such order');
+    const parcel =
+      order.status === 'placed'
+        ? await this.fulfilment.pack(order.id, { id: order.userId })
+        : await this.fulfilment.forwardShipment(order.id);
+    if (!parcel) throw new BadRequestException('The order has no parcel to deliver');
+    for (const status of ['picked_up', 'delivered']) {
+      const raw = JSON.stringify({ id: `scan_${randomUUID()}`, awb: parcel.awb, status });
+      await this.fulfilment.track('fake', {
+        rawBody: Buffer.from(raw),
+        headers: { 'x-fake-signature': signFakeCourierWebhook(raw) },
+      });
+    }
+    return { awb: parcel.awb };
+  }
 
   @Get('otp')
   lastOtp(@Market() market: MarketRecord, @Query() raw: unknown) {

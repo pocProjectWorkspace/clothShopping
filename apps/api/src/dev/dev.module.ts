@@ -1,8 +1,13 @@
 import { Module } from '@nestjs/common';
 
+import { FulfilmentModule } from '../fulfilment/fulfilment.module';
+import { OrdersModule } from '../orders/orders.module';
 import { PaymentsModule } from '../payments/payments.module';
 import { SmsModule } from '../sms/sms.module';
 import { DevController } from './dev.controller';
 
-@Module({ imports: [PaymentsModule, SmsModule], controllers: [DevController] })
+@Module({
+  imports: [FulfilmentModule, OrdersModule, PaymentsModule, SmsModule],
+  controllers: [DevController],
+})
 export class DevModule {}
