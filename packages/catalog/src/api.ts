@@ -190,6 +190,20 @@ export interface OrderView {
   expectedDelivery: { from: string; to: string } | null;
 }
 
+/** A parcel booked with a courier; the shopper and the warehouse both see it. */
+export interface ShipmentView {
+  id: string;
+  kind: 'forward' | 'return';
+  courier: string;
+  awb: string;
+  status:
+    'booked' | 'picked_up' | 'in_transit' | 'out_for_delivery' | 'delivered' | 'failed' | 'rto';
+  /** Calendar date the courier should deliver by. */
+  promisedBy: string | null;
+  shippedAt: string | null;
+  deliveredAt: string | null;
+}
+
 /** Answer to GET /orders/:id/invoice. The PDF streams from `pdfPath` with the shopper's token. */
 export interface InvoiceView {
   id: string;

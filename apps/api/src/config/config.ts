@@ -96,6 +96,7 @@ const EnvSchema = z
       .string()
       .regex(/^[1-9][0-9]{5}$/)
       .optional(),
+    SHIPROCKET_PICKUP_LOCATION: z.string().min(1).default('Primary'),
     UAE_COURIER_URL: url(['https']).optional(),
     UAE_COURIER_API_KEY: z.string().min(1).optional(),
     /** fake never calls a gateway (tests, local dev); live uses Razorpay for IN and the UAE gateway for AE. */
@@ -233,7 +234,12 @@ export interface AppConfig {
   };
   courier: {
     mode: 'fake' | 'live';
-    shiprocket: { email: string; password: string; pickupPostcode: string } | null;
+    shiprocket: {
+      email: string;
+      password: string;
+      pickupPostcode: string;
+      pickupLocation: string;
+    } | null;
     uae: { url: string; apiKey: string } | null;
   };
   payments: {
@@ -307,6 +313,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
               email: e.SHIPROCKET_EMAIL,
               password: e.SHIPROCKET_PASSWORD,
               pickupPostcode: e.SHIPROCKET_PICKUP_POSTCODE,
+              pickupLocation: e.SHIPROCKET_PICKUP_LOCATION,
             }
           : null,
       uae:

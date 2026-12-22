@@ -29,7 +29,8 @@ describe('inventory core: reservations (T5.3a)', () => {
     orders = app.get(OrdersService);
     userId = (await signIn(app, phone(1))).user.id;
     warehouseId = (await inventory.warehouseFor('IN')).id;
-    // The lavender co-ord, size S: seeded with demo stock; this suite owns it.
+    // The lavender co-ord, size S: seeded with demo stock; this suite owns it. (Kurta M and L belong to the
+    // checkout, payments and invoices suites; kurta XL to fulfilment.)
     const res = await request(app.getHttpServer())
       .get('/v1/products/lavender-linen-co-ord-set')
       .expect(200);

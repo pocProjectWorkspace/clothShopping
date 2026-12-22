@@ -3,6 +3,7 @@ import type { MiddlewareConsumer, NestModule } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 
 import { AdminModule } from './admin/admin.module';
+import { AuditModule } from './audit/audit.module';
 import { AuthModule } from './auth/auth.module';
 import { CartModule } from './cart/cart.module';
 import { CatalogueModule } from './catalogue/catalogue.module';
@@ -16,6 +17,7 @@ import { MarketMiddleware } from './market/market.middleware';
 import { CatalogueEventsModule } from './catalogue/catalogue.events';
 import { DevModule } from './dev/dev.module';
 import { DocumentsModule } from './documents/documents.module';
+import { FulfilmentModule } from './fulfilment/fulfilment.module';
 import { InvoicesModule } from './invoices/invoices.module';
 import { CheckoutModule } from './checkout/checkout.module';
 import { InventoryModule } from './inventory/inventory.module';
@@ -38,6 +40,7 @@ import { UsersModule } from './users/users.module';
     DbModule,
     RedisModule,
     QueueModule,
+    AuditModule,
     MarketModule,
     UsersModule,
     AuthModule,
@@ -51,6 +54,7 @@ import { UsersModule } from './users/users.module';
     PaymentsModule,
     DocumentsModule,
     InvoicesModule,
+    FulfilmentModule,
     DevModule,
     MeModule,
     AdminModule,

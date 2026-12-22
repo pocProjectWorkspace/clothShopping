@@ -7,3 +7,5 @@ export * from './orders';
 export * from './inventory';
 export * from './payments';
 export * from './invoices';
+export * from './audit';
+export * from './shipments';

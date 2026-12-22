@@ -2,7 +2,12 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { ShiprocketCourierProvider } from './shiprocket-courier.provider';
 
-const config = { email: 'ops@example.test', password: 'secret', pickupPostcode: '110001' };
+const config = {
+  email: 'ops@example.test',
+  password: 'secret',
+  pickupPostcode: '110001',
+  pickupLocation: 'Primary',
+};
 const query = {
   market: 'IN' as const,
   location: { postal: '560001' },

@@ -105,7 +105,12 @@ describe('loadConfig', () => {
     });
     expect(config.courier).toEqual({
       mode: 'live',
-      shiprocket: { email: 'ops@kapda.in', password: 'p', pickupPostcode: '110001' },
+      shiprocket: {
+        email: 'ops@kapda.in',
+        password: 'p',
+        pickupPostcode: '110001',
+        pickupLocation: 'Primary',
+      },
       uae: { url: 'https://courier.example.ae', apiKey: 'k' },
     });
     expect(config.port).toBe(4100);

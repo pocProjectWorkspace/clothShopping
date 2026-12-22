@@ -1,4 +1,6 @@
 import type {
+  Booking,
+  BookingInput,
   CourierProvider,
   ServiceabilityAnswer,
   ServiceabilityQuery,
@@ -9,6 +11,8 @@ export interface ShiprocketConfig {
   password: string;
   /** Postcode of the India warehouse the parcel leaves from. */
   pickupPostcode: string;
+  /** Nickname of the pickup location registered in the Shiprocket panel. */
+  pickupLocation: string;
 }
 
 interface CourierCompany {
@@ -67,6 +71,76 @@ export class ShiprocketCourierProvider implements CourierProvider {
           : query.fallbackEtaDays,
       courier: this.name,
     };
+  }
+
+  /** Create the order, have Shiprocket assign a courier and AWB, then fetch the label. */
+  async book(input: BookingInput): Promise<Booking> {
+    const a = input.shipTo;
+    const created = await this.post<{ order_id?: number; shipment_id?: number }>(
+      '/orders/create/adhoc',
+      {
+        order_id: input.orderNumber,
+        order_date: new Date().toISOString().slice(0, 19).replace('T', ' '),
+        pickup_location: this.config.pickupLocation,
+        billing_customer_name: a.name,
+        billing_last_name: '',
+        billing_address: a.line1,
+        billing_address_2: [a.line2, a.landmark, a.area].filter(Boolean).join(', '),
+        billing_city: a.city,
+        billing_pincode: a.postalCode ?? '',
+        billing_state: a.region,
+        billing_country: 'India',
+        billing_phone: a.phone.replace(/^\+91/, ''),
+        shipping_is_billing: true,
+        order_items: input.items.map((i) => ({
+          name: i.title,
+          sku: i.sku,
+          units: i.quantity,
+          selling_price: (i.unitPrice / 100).toFixed(2),
+        })),
+        payment_method: input.codAmount > 0 ? 'COD' : 'Prepaid',
+        sub_total: (
+          input.items.reduce((sum, i) => sum + i.unitPrice * i.quantity, 0) / 100
+        ).toFixed(2),
+        length: 30,
+        breadth: 25,
+        height: 5,
+        weight: Math.max(0.1, input.weightGrams / 1000),
+      },
+    );
+    if (!created.shipment_id) throw new Error('Shiprocket created no shipment');
+    const assigned = await this.post<{
+      response?: { data?: { awb_code?: string; courier_name?: string } };
+    }>('/courier/assign/awb', { shipment_id: created.shipment_id });
+    const awb = assigned.response?.data?.awb_code;
+    if (!awb) throw new Error('Shiprocket assigned no AWB');
+    const label = await this.post<{ label_url?: string }>('/courier/generate/label', {
+      shipment_id: [created.shipment_id],
+    });
+    return {
+      awb,
+      courier: assigned.response?.data?.courier_name ?? this.name,
+      label: label.label_url ? { url: label.label_url } : null,
+      etaDays: null,
+    };
+  }
+
+  private async post<T>(path: string, body: unknown): Promise<T> {
+    let res = await this.fetchFn(`${BASE}${path}`, {
+      method: 'POST',
+      headers: { ...(await this.authHeaders()), 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (res.status === 401) {
+      this.token = null;
+      res = await this.fetchFn(`${BASE}${path}`, {
+        method: 'POST',
+        headers: { ...(await this.authHeaders()), 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    }
+    if (!res.ok) throw new Error(`Shiprocket ${path} answered ${res.status}`);
+    return (await res.json()) as T;
   }
 
   private async authHeaders(): Promise<Record<string, string>> {
