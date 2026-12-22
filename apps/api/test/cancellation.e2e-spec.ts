@@ -129,7 +129,8 @@ describe('cancellation before dispatch (T4.2)', () => {
         amount: order.totals.total,
         currency: 'INR',
         method: 'original',
-        status: 'pending',
+        // The refunds worker may already have sent it to the gateway; either way it is owed.
+        status: expect.stringMatching(/^(pending|processing)$/),
       }),
     ]);
     const rows = await db.select().from(refunds).where(eq(refunds.orderId, order.id));
