@@ -11,7 +11,7 @@ import { UsersRepository } from '../src/users/users.repository';
  * Suites run in parallel against one database, so each needs its own phone series or two
  * suites sign up the same user at once (unique violation, or one consuming the other's code).
  * Taken: 98765 identity, 98900 inventory, 99000 checkout, 99050 payments, 99060 payment-timeout, 99070 invoices, 99080 fulfilment, 99090 cancellation, 99100 orders-model, 99120 returns, 99130 refunds, 99140 notifications, 99200 coupons, 99300 cart, 99400 media, 99401 dev-otp, 99402 dev-staff, 99500 wishlist, 99600 account,
- * 99700 admin, 99800 sessions, 99900 auth.
+ * 99700 admin, 99720 admin-products, 99800 sessions, 99900 auth.
  */
 let ipCounter = 0;
 /** Suites run in their own workers, so the third octet is per process or they would share IPs. */

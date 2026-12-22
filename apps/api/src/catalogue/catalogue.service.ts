@@ -67,6 +67,9 @@ export class CatalogueService {
   async getProduct(market: MarketRecord, slug: string): Promise<ProductDetailView | null> {
     const product = await this.repo.getProductBySlug(slug);
     if (!product || !product.markets[market.code].active) return null;
+    // The console refuses to switch on a product without an image or price; if one slips through
+    // (say the last image was detached later) shoppers get "not found" rather than an error.
+    if (!product.media[0] || !fromPrice(product, market.code)) return null;
     const category = await this.repo.getCategoryById(product.categoryId);
     return toDetail(product, category, market);
   }

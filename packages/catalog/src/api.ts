@@ -254,6 +254,39 @@ export interface RefundView {
   createdAt: string;
 }
 
+/** A variant as the console edits it: every field, live or not, with prices per market. */
+export interface AdminVariantView {
+  id: string;
+  sku: string;
+  size: string;
+  colour: string;
+  weightG: number;
+  barcode: string | null;
+  active: boolean;
+  position: number;
+  /** Minor units per market; a market without a row has no price yet and cannot be sold there. */
+  prices: Partial<Record<MarketCode, { price: number; mrp: number }>>;
+}
+
+/** A product as the console edits it (T5.2a). Shoppers see `ProductDetailView` instead. */
+export interface AdminProductView {
+  id: string;
+  slug: string;
+  title: string;
+  description: string;
+  categoryId: string;
+  categorySlug: string;
+  attributes: Record<string, string>;
+  status: 'draft' | 'live' | 'archived';
+  markets: Partial<
+    Record<MarketCode, { active: boolean; freeDelivery: boolean; codAvailable: boolean }>
+  >;
+  media: { id: string; src: string; alt: string; position: number }[];
+  variants: AdminVariantView[];
+  createdAt: string;
+  updatedAt: string;
+}
+
 /** One order waiting to be packed, as the warehouse queue lists it (oldest promised date first). */
 export interface WarehouseQueueEntryView {
   id: string;
