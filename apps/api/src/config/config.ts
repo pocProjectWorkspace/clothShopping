@@ -51,7 +51,7 @@ const EnvSchema = z
       .string()
       .regex(/^[a-z][a-z0-9_]{0,30}$/)
       .default('kapda'),
-    CORS_ORIGINS: csv('http://localhost:3000'),
+    CORS_ORIGINS: csv('http://localhost:3000,http://localhost:3100'),
     /** host=MARKET pairs. A request from a listed host (or its subdomains) is pinned to that market. */
     MARKET_HOSTS: csv('kapda.in=IN,kapda.ae=AE').transform((pairs, ctx) => {
       const hosts: Record<string, 'IN' | 'AE'> = {};

@@ -1,0 +1,12 @@
+import { resolve } from 'node:path';
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({
+  resolve: {
+    alias: {
+      '@kapda/catalog': resolve(__dirname, '../../packages/catalog/src/index.ts'),
+      '@kapda/ui': resolve(__dirname, '../../packages/ui/src/index.ts'),
+    },
+  },
+  test: { environment: 'node', include: ['src/**/*.test.ts'] },
+});

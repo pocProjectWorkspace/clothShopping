@@ -1,0 +1,13 @@
+@import 'tailwindcss';
+@import '@kapda/ui/tokens.css';
+@source '../../../../packages/ui/src';
+
+html {
+  background: var(--color-cream);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+body {
+  min-height: 100dvh;
+}

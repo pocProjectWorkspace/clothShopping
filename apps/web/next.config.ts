@@ -4,7 +4,7 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   reactStrictMode: true,
-  transpilePackages: ['@kapda/catalog'],
+  transpilePackages: ['@kapda/catalog', '@kapda/ui'],
   cacheLife: {
     /**
      * API reads: fresh within a minute, and with `expire` under five minutes they are left out

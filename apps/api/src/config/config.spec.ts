@@ -40,7 +40,7 @@ describe('loadConfig', () => {
       redisUrl: valid.REDIS_URL,
       opensearchUrl: 'http://localhost:9200',
       search: { indexPrefix: 'kapda' },
-      corsOrigins: ['http://localhost:3000'],
+      corsOrigins: ['http://localhost:3000', 'http://localhost:3100'],
       marketHosts: { 'kapda.in': 'IN', 'kapda.ae': 'AE' },
     });
   });

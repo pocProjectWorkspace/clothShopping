@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { OTP_LENGTH, applyOtpInput, maskPhone } from './otp.logic';
+import { OTP_LENGTH, applyOtpInput, maskPhone } from './otp';
 
 describe('applyOtpInput', () => {
   const empty = Array<string>(OTP_LENGTH).fill('');

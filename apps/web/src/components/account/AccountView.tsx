@@ -1,13 +1,13 @@
 'use client';
 
 import { t } from '@kapda/catalog';
+import { maskPhone } from '@kapda/ui';
 import Link from 'next/link';
 import { useState } from 'react';
 
 import { EmptyState } from '@/components/EmptyState';
 import { BagIcon, UserIcon } from '@/components/icons';
 import { logout, useSession } from '@/lib/auth';
-import { maskPhone } from '@/lib/otp.logic';
 
 export function AccountView() {
   const session = useSession();

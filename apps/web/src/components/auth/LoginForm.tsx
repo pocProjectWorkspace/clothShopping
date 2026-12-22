@@ -1,6 +1,7 @@
 'use client';
 
 import { t } from '@kapda/catalog';
+import { OTP_LENGTH, OtpBoxes } from '@kapda/ui';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
@@ -8,10 +9,7 @@ import { ApiError } from '@/lib/api';
 import { requestOtp, verifyOtp } from '@/lib/auth';
 import { syncAccountCart } from '@/lib/bag';
 import { market } from '@/lib/market';
-import { OTP_LENGTH } from '@/lib/otp.logic';
 import { useSessionStore } from '@/store/session';
-
-import { OtpBoxes } from './OtpBoxes';
 
 const RESEND_SECONDS = 30;
 

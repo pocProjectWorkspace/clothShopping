@@ -3,7 +3,7 @@
 import { t } from '@kapda/catalog';
 import { useEffect, useRef } from 'react';
 
-import { OTP_LENGTH, applyOtpInput } from '@/lib/otp.logic';
+import { OTP_LENGTH, applyOtpInput } from './otp.js';
 
 /**
  * Six one-digit boxes. `autocomplete="one-time-code"` lets the browser offer the code from the

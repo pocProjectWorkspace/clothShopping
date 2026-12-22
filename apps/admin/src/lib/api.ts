@@ -1,0 +1,54 @@
+import type { ApiErrorBody } from '@kapda/catalog';
+
+import { marketCode } from './market';
+
+const BASE = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:4000';
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly body: ApiErrorBody,
+  ) {
+    super(body.message);
+    this.name = 'ApiError';
+  }
+  /** Machine-readable reason some answers carry, e.g. `totp_required`. */
+  get code(): string | null {
+    return typeof this.body['code'] === 'string' ? this.body['code'] : null;
+  }
+}
+
+export interface ApiRequest {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  query?: Record<string, string | number | boolean | undefined>;
+  body?: unknown;
+  token?: string;
+  credentials?: RequestCredentials;
+}
+
+/** One fetch wrapper: sets the market, speaks JSON, turns non-2xx answers into ApiError. */
+export async function apiFetch<T>(path: string, req: ApiRequest = {}): Promise<T> {
+  const url = new URL(path, BASE);
+  for (const [k, v] of Object.entries(req.query ?? {})) {
+    if (v !== undefined) url.searchParams.set(k, String(v));
+  }
+  const headers = new Headers({ Accept: 'application/json', 'X-Market': marketCode });
+  if (req.body !== undefined) headers.set('Content-Type', 'application/json');
+  if (req.token) headers.set('Authorization', `Bearer ${req.token}`);
+  const init: RequestInit = {
+    method: req.method ?? 'GET',
+    headers,
+    signal: AbortSignal.timeout(10_000),
+  };
+  if (req.body !== undefined) init.body = JSON.stringify(req.body);
+  if (req.credentials) init.credentials = req.credentials;
+  const res = await fetch(url, init);
+  if (res.status === 204) return null as T;
+  if (res.ok) return (await res.json()) as T;
+  const body = (await res.json().catch(() => ({
+    statusCode: res.status,
+    error: res.statusText,
+    message: res.statusText,
+  }))) as ApiErrorBody;
+  throw new ApiError(res.status, body);
+}

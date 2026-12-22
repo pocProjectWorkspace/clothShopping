@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { maskPhone } from '../src/lib/otp.logic';
+import { maskPhone } from '@kapda/ui';
 import { freshNationalPhone, rules } from './market';
 
 const apiUrl = process.env['API_URL'] ?? 'http://localhost:4000';

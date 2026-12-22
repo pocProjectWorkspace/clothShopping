@@ -30,11 +30,11 @@ If a doc and the code disagree, the doc is the intended behaviour. Fix the code,
 | Path | What it is |
 | --- | --- |
 | `apps/web` | Shopper web app: Next.js 16 (App Router, Cache Components), Tailwind CSS 4, Zustand |
-| `apps/admin` | Admin console, including the warehouse screens (to be created in phase 5, Next.js 16) |
+| `apps/admin` | Staff console on port 3100, including the warehouse screens (Next.js 16; read `apps/admin/AGENTS.md`) |
 | `apps/api` | NestJS 12 modular monolith, Zod validation, Vitest |
 | `apps/mobile` | Shopper mobile app for iOS and Android: Expo with Expo Router (to be created in phase 7) |
 | `packages/catalog` | Shared domain types, pricing rules (minor units), demo data |
-| `packages/ui` | Shared design tokens and components (to be created) |
+| `packages/ui` | Shared design tokens (`tokens.css` for Tailwind, `tokens.ts` for mobile) and components such as the OTP input |
 | `infra/` | Terraform for AWS (to be created) |
 
 ## Commands
@@ -45,6 +45,7 @@ Node 22+ and pnpm 10 are required.
 pnpm install
 pnpm dev:web            # http://localhost:3000
 pnpm dev:api            # http://localhost:4000/v1/products
+pnpm dev:admin          # http://localhost:3100 (staff console)
 pnpm dev:mobile         # Expo dev server, once T7.1 lands
 pnpm test               # unit tests for every package
 pnpm --filter api test:e2e

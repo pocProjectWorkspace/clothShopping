@@ -1,0 +1,58 @@
+/*
+ * Bazaar Pop design tokens (docs/04-ui-ux.md), shared by the shopper web app and the admin
+ * console as a Tailwind CSS 4 theme. The mobile app reads the same values from tokens.ts.
+ * Import after `@import 'tailwindcss';`.
+ */
+@theme {
+  --color-coral: #d9381e;
+  --color-coral-soft: #ffeae3;
+  --color-ink: #1f1b4d;
+  --color-muted: #6b6880;
+  --color-line: #efe3da;
+  --color-cream: #fff8f3;
+  --color-success: #0e8a4f;
+  --color-sun: #ffc83d;
+  --color-white: #ffffff;
+
+  --radius-card: 14px;
+  --radius-pill: 999px;
+
+  --font-sans: var(--font-plus-jakarta), 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-base: 16px;
+  --text-lg: 20px;
+  --text-xl: 28px;
+
+  --shadow-sticky: 0 -8px 24px rgba(31, 27, 77, 0.08);
+  --shadow-card: 0 2px 12px rgba(31, 27, 77, 0.06);
+}
+
+/* Every tappable control is at least 44 px (WCAG 2.2 AA, docs/04-ui-ux.md). */
+.tap {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

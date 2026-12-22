@@ -4,7 +4,7 @@ The shopper app follows the approved [Figma](https://www.figma.com/design/RaNCh4
 
 ## 4.1 Design tokens
 
-Phase 0 puts these in `apps/web/src/app/globals.css`; phase 5 moves them into `packages/ui`, the shared token package for the admin console and the mobile app.
+They live in `packages/ui` (`src/tokens.css` as a Tailwind `@theme`, `src/tokens.ts` as values for the mobile app); the web app and the admin console import them.
 
 | Token | Value | Use |
 | --- | --- | --- |
