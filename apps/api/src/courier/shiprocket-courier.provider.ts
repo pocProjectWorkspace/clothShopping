@@ -168,6 +168,10 @@ export class ShiprocketCourierProvider implements CourierProvider {
     };
   }
 
+  async cancel(awb: string): Promise<void> {
+    await this.post('/orders/cancel/shipment/awbs', { awbs: [awb] });
+  }
+
   /**
    * Tracking callbacks: Shiprocket posts the shipment's current status with its scan history and
    * sends the panel's token in x-api-key. There is no event id, so the body's digest serves.

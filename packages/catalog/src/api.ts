@@ -190,6 +190,20 @@ export interface OrderView {
   expectedDelivery: { from: string; to: string } | null;
   /** The forward parcel once the warehouse has packed the order. */
   shipment: ShipmentView | null;
+  /** Whether the shopper may still cancel (before dispatch). The server decides; the client renders. */
+  canCancel: boolean;
+  /** Money on its way back to the shopper, newest first. */
+  refunds: RefundView[];
+}
+
+/** A refund owed or sent for an order. */
+export interface RefundView {
+  id: string;
+  amount: number;
+  currency: Currency;
+  method: 'original' | 'bank' | 'wallet';
+  status: 'pending' | 'processing' | 'refunded' | 'failed';
+  createdAt: string;
 }
 
 /** A parcel booked with a courier; the shopper and the warehouse both see it. */
@@ -199,7 +213,14 @@ export interface ShipmentView {
   courier: string;
   awb: string;
   status:
-    'booked' | 'picked_up' | 'in_transit' | 'out_for_delivery' | 'delivered' | 'failed' | 'rto';
+    | 'booked'
+    | 'picked_up'
+    | 'in_transit'
+    | 'out_for_delivery'
+    | 'delivered'
+    | 'failed'
+    | 'rto'
+    | 'cancelled';
   /** Calendar date the courier should deliver by. */
   promisedBy: string | null;
   shippedAt: string | null;

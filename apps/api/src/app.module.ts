@@ -5,6 +5,7 @@ import { APP_FILTER } from '@nestjs/core';
 import { AdminModule } from './admin/admin.module';
 import { AuditModule } from './audit/audit.module';
 import { AuthModule } from './auth/auth.module';
+import { CancellationModule } from './cancellation/cancellation.module';
 import { CartModule } from './cart/cart.module';
 import { CatalogueModule } from './catalogue/catalogue.module';
 import { CommonModule } from './common/common.module';
@@ -55,6 +56,7 @@ import { UsersModule } from './users/users.module';
     DocumentsModule,
     InvoicesModule,
     FulfilmentModule,
+    CancellationModule,
     DevModule,
     MeModule,
     AdminModule,

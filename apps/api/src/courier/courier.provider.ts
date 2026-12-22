@@ -73,6 +73,8 @@ export interface CourierProvider {
   book(input: BookingInput): Promise<Booking>;
   /** Verifies a tracking callback and maps it. Throws WebhookSignatureError when it does not verify. */
   parseTracking(request: WebhookRequest): TrackingEvent;
+  /** Withdraws a booking the courier has not picked up yet. Throws when the courier refuses. */
+  cancel(awb: string): Promise<void>;
 }
 
 export interface CourierProviders {

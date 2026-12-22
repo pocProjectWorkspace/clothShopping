@@ -6,23 +6,23 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { taxTotal } from '@kapda/catalog';
-import type { OrderItemView, OrderView } from '@kapda/catalog';
-import { and, eq, inArray } from 'drizzle-orm';
+import type { OrderItemView, OrderView, RefundView } from '@kapda/catalog';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import type Redis from 'ioredis';
 
+import { canCancel } from '../cancellation/can-cancel';
 import { CartService } from '../cart/cart.service';
 import { DRIZZLE } from '../db/db.module';
 import type { Db } from '../db/db.module';
-import { couponRedemptions, coupons, payments, shipments } from '../db/schema';
-import type { ShipmentRow } from '../db/schema';
-import type { OrderStatus } from '../db/schema';
+import { couponRedemptions, coupons, payments, refunds, shipments } from '../db/schema';
+import type { OrderStatus, RefundRow, ShipmentRow } from '../db/schema';
+import { toShipmentView } from '../fulfilment/shipment-view';
 import { InventoryService, SoldOutError } from '../inventory/inventory.service';
 import { InvoicesService } from '../invoices/invoices.service';
 import type { MarketRecord } from '../market/market.types';
 import { AddressesService } from '../me/addresses.service';
 import { OrdersService } from '../orders/orders.service';
 import type { OrderWithItems } from '../orders/orders.service';
-import { toShipmentView } from '../fulfilment/shipment-view';
 import { PaymentTimeoutService } from '../payments/payment-timeout.service';
 import { REDIS } from '../redis/redis.module';
 import { codLimitExceeded } from '../serviceability/cod-rules';
@@ -90,8 +90,11 @@ export class CheckoutService {
 
   async list(userId: string, market: MarketRecord): Promise<OrderView[]> {
     const list = await this.orders.listForUser(userId);
-    const parcels = await this.forwardShipments(list.map((o) => o.id));
-    return list.map((o) => this.render(o, market, parcels.get(o.id) ?? null));
+    const ids = list.map((o) => o.id);
+    const [parcels, money] = await Promise.all([this.forwardShipments(ids), this.refundsFor(ids)]);
+    return list.map((o) =>
+      this.render(o, market, parcels.get(o.id) ?? null, money.get(o.id) ?? []),
+    );
   }
 
   private async create(
@@ -234,8 +237,11 @@ export class CheckoutService {
   }
 
   private async view(order: OrderWithItems, market: MarketRecord): Promise<OrderView> {
-    const parcels = await this.forwardShipments([order.id]);
-    return this.render(order, market, parcels.get(order.id) ?? null);
+    const [parcels, money] = await Promise.all([
+      this.forwardShipments([order.id]),
+      this.refundsFor([order.id]),
+    ]);
+    return this.render(order, market, parcels.get(order.id) ?? null, money.get(order.id) ?? []);
   }
 
   private async forwardShipments(orderIds: string[]): Promise<Map<string, ShipmentRow>> {
@@ -249,10 +255,23 @@ export class CheckoutService {
     return out;
   }
 
+  private async refundsFor(orderIds: string[]): Promise<Map<string, RefundRow[]>> {
+    const out = new Map<string, RefundRow[]>();
+    if (orderIds.length === 0) return out;
+    const rows = await this.db
+      .select()
+      .from(refunds)
+      .where(inArray(refunds.orderId, orderIds))
+      .orderBy(desc(refunds.createdAt));
+    for (const row of rows) out.set(row.orderId, [...(out.get(row.orderId) ?? []), row]);
+    return out;
+  }
+
   private render(
     order: OrderWithItems,
     market: MarketRecord,
     parcel: ShipmentRow | null,
+    money: RefundRow[],
   ): OrderView {
     const items: OrderItemView[] = order.items.map((i) => ({
       id: i.id,
@@ -295,8 +314,21 @@ export class CheckoutService {
           })
         : null,
       shipment: parcel ? toShipmentView(parcel) : null,
+      canCancel: canCancel(order.status),
+      refunds: money.map(toRefundView),
     };
   }
+}
+
+function toRefundView(row: RefundRow): RefundView {
+  return {
+    id: row.id,
+    amount: row.amount,
+    currency: row.currency.trim() as RefundView['currency'],
+    method: row.method,
+    status: row.status,
+    createdAt: row.createdAt.toISOString(),
+  };
 }
 
 function problem(code: string, message: string) {

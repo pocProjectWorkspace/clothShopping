@@ -35,6 +35,7 @@ export class FakeCourierProvider implements CourierProvider {
   readonly name = 'fake';
   readonly calls: ServiceabilityQuery[] = [];
   readonly bookings: BookingInput[] = [];
+  readonly cancellations: string[] = [];
 
   async checkServiceability(query: ServiceabilityQuery): Promise<ServiceabilityAnswer> {
     this.calls.push(query);
@@ -71,6 +72,10 @@ export class FakeCourierProvider implements CourierProvider {
       items: input.items.reduce((n, i) => n + i.quantity, 0),
     });
     return { awb, courier: this.name, label: { pdf }, etaDays: null };
+  }
+
+  async cancel(awb: string): Promise<void> {
+    this.cancellations.push(awb);
   }
 
   /** Body: { id, awb, status, location?, at? } with one of our own shipment statuses. */

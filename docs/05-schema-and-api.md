@@ -103,8 +103,8 @@ order_items (id PK, order_id FK, variant_id FK, title_snapshot, size, colour, qu
 order_events (id PK, order_id FK, from_status, to_status, actor_id, reason, at)
 payments (id PK, order_id FK, provider ('razorpay'|'uae_gateway'|'cod'), provider_order_id,
   provider_payment_id, method, amount bigint, currency, status ('created'|'authorized'|'captured'|'failed'), raw jsonb)
-refunds (id PK, order_id FK, return_id FK NULL, payment_id FK NULL, amount bigint,
-  method ('original'|'bank'|'wallet'), status, provider_refund_id)
+refunds (id PK, order_id FK, return_id FK NULL, payment_id FK NULL, amount bigint, currency,
+  method ('original'|'bank'|'wallet'), status ('pending'|'processing'|'refunded'|'failed'), provider_refund_id, reason)
 webhook_events (id PK, provider, event_id, payload jsonb, received_at, processed_at,
   UNIQUE (provider, event_id))
 
@@ -153,7 +153,8 @@ REST under `/v1`, with Zod validation as in the current controllers. Admin route
 | Auth | `POST /auth/otp`, `POST /auth/verify`, `POST /auth/refresh`, `POST /auth/logout` |
 | Account | `GET /me`, `GET\|POST\|PATCH\|DELETE /me/addresses`, `GET\|PUT /me/wishlist`, `POST /me/data-export`, `DELETE /me`, `GET\|POST\|DELETE /me/devices` |
 | Checkout | `GET /serviceability?postal=` (or `?region=` in a market without postal codes), `POST /orders` (from the account cart; needs an `Idempotency-Key` header, same key returns the same order; 422 with `code` `empty_cart`, `not_serviceable`, `cod_unavailable` or `sold_out`), `POST /orders/:id/pay` (opens the gateway order once; returns the public client parameters), `POST /webhooks/:provider` (signature over the raw body; stored in `webhook_events` before use, so a replay answers `duplicate: true`; a capture places the order only when amount and currency match). An online order also queues a BullMQ `payments` job that cancels it and releases its stock if it is still `pending_payment` after 30 minutes |
-| Orders | `GET /orders`, `GET /orders/:id`, `GET /orders/:id/invoice` (and `/invoice.pdf`, streamed to the owner), `POST /orders/:id/cancel`, `POST /orders/:id/returns` |
+| Orders | `GET /orders`, `GET /orders/:id`, `GET /orders/:id/invoice` (and `/invoice.pdf`, streamed to the owner), `POST /orders/:id/cancel` (while `placed` or `packed`: stock released, a booked parcel withdrawn from the courier, a captured payment gets a `pending` refund to the original method; 409 once dispatched), `POST /orders/:id/returns`. `OrderView` carries `canCancel`, `shipment` and `refunds` so clients never work these out |
+| Support | `POST /admin/orders/:id/cancel` (support or admin, reason required, audit row) |
 | Warehouse | `GET /admin/warehouse/queue` (placed orders, oldest promised date first), `POST /admin/orders/:id/pack` (books the courier, stores the label, order to `packed`, audit row), `GET /admin/orders/:id/label.pdf`. Courier tracking callbacks arrive at `POST /webhooks/courier/:provider` (verified, stored in `webhook_events`, appended to `shipment_events`; the first moving scan takes the order to `shipped` and sells its reservations, then `delivered` or `rto`) |
 | Admin | `/admin/products`, `/admin/inventory/*`, `/admin/orders`, `/admin/warehouse/queue`, `/admin/returns`, `/admin/refunds`, `/admin/cms`, `/admin/coupons`, `/admin/reports`, `/admin/staff`, `/admin/audit` |
 | Health (phase 0) | `GET /health` |

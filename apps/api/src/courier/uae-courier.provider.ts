@@ -26,7 +26,7 @@ export interface UaeCourierConfig {
  * The UAE adapter. The partner is not chosen yet (docs/01-requirements.md), so this speaks a
  * small generic contract: GET {url}/serviceability?area= answering
  * { serviceable, cod, minDays, maxDays }, and POST {url}/shipments answering
- * { awb, courier, labelUrl }. Tracking callbacks post { id, awb, status, location, at } signed with
+ * { awb, courier, labelUrl }, DELETE {url}/shipments/{awb} to withdraw a booking. Tracking callbacks post { id, awb, status, location, at } signed with
  * HMAC-SHA256 in x-signature. Swap the mapping when the contract is signed.
  */
 export class UaeCourierProvider implements CourierProvider {
@@ -79,6 +79,14 @@ export class UaeCourierProvider implements CourierProvider {
       label: body.labelUrl ? { url: body.labelUrl } : null,
       etaDays: null,
     };
+  }
+
+  async cancel(awb: string): Promise<void> {
+    const res = await this.fetchFn(new URL(`shipments/${encodeURIComponent(awb)}`, this.base()), {
+      method: 'DELETE',
+      headers: { 'x-api-key': this.config.apiKey },
+    });
+    if (!res.ok) throw new Error(`UAE courier answered ${res.status}`);
   }
 
   parseTracking(request: WebhookRequest): TrackingEvent {
