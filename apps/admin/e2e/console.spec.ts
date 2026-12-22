@@ -2,6 +2,8 @@ import { expect, test } from '@playwright/test';
 import type { APIRequestContext, Page } from '@playwright/test';
 import { isMarketCode } from '@kapda/catalog';
 
+import { randomInt } from 'node:crypto';
+
 import { base32Decode, totp } from '../../api/src/auth/totp';
 
 const apiUrl = process.env['API_URL'] ?? 'http://localhost:4000';
@@ -9,9 +11,9 @@ const raw = process.env['NEXT_PUBLIC_MARKET'];
 const market = isMarketCode(raw) ? raw : 'IN';
 const headers = { 'X-Market': market };
 
-/** A fresh, plausible national mobile number for the market, so OTP limits never bite. */
+/** A fresh, plausible national mobile number for the market, so OTP limits never bite. Parallel tests must not share one. */
 function freshNationalPhone(): string {
-  const tail = Date.now().toString();
+  const tail = `${Date.now()}${randomInt(1000, 9999)}`;
   return market === 'AE' ? `50${tail.slice(-7)}` : `99${tail.slice(-8)}`;
 }
 
@@ -19,7 +21,7 @@ function freshNationalPhone(): string {
 async function signInAsStaff(page: Page, request: APIRequestContext, role: string) {
   const phone = freshNationalPhone();
   const granted = await request.post(`${apiUrl}/v1/dev/staff`, { headers, data: { phone, role } });
-  expect(granted.ok()).toBeTruthy();
+  expect(granted.ok(), `grant ${role}: ${granted.status()} ${await granted.text()}`).toBeTruthy();
 
   await page.goto('/');
   await expect(page).toHaveURL(/\/login$/);

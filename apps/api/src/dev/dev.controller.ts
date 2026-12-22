@@ -63,7 +63,11 @@ export class DevController {
     if (this.config.sms.mode !== 'fake') throw new NotFoundException();
     const phone = normalisePhone(body.phone, market.dialCode);
     if (!phone) throw new BadRequestException('Not a phone number');
-    const user = (await this.users.findByPhone(phone)) ?? (await this.users.create({ phone }));
+    // Two browser tests may grant the same number at once; whoever loses the insert re-reads.
+    const user =
+      (await this.users.findByPhone(phone)) ??
+      (await this.users.create({ phone }).catch(() => this.users.findByPhone(phone)));
+    if (!user) throw new BadRequestException('Could not create the account');
     await this.users.grantRole(user.id, body.role);
     const fresh = await this.users.findById(user.id);
     return { id: user.id, roles: fresh?.roles ?? [] };
