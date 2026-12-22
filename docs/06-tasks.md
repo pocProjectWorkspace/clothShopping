@@ -100,6 +100,7 @@ No code exists yet; the docs describe the monorepo the later phases assume. Phas
     - Acceptance: Playwright pays an online order through the fake gateway in both markets.
 
 **Gate 3:** a shopper can place and pay for a real order in both markets on staging.
+  - Checked 2026-12-22 locally and in CI: Playwright places a cash-on-delivery order and pays an online order through the fake gateway from the checkout screens for an `IN` build and an `AE` build, and the API e2e suite (128 tests) covers stock reservation under 20 parallel orders, signed payment webhooks with replay, the 30-minute payment timeout, COD limits and invoices. There is still no staging environment and no live gateway keys (T6.3 and T6.5 create staging; the real-gateway run on staging carries to Gate 6). Phase 4 may start.
 
 ## Phase 4: Fulfilment and returns (weeks 9 to 11)
 
