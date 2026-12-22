@@ -1,13 +1,18 @@
 'use client';
 
 import type {
+  AdminProductView,
   AdminRefundView,
   AdminReturnView,
+  CategoryView,
+  MarketCode,
+  Page,
   RefundReportView,
   ShipmentView,
   WarehouseQueueEntryView,
 } from '@kapda/catalog';
 
+import { ApiError } from './api';
 import { authedFetch } from './auth';
 
 export const fetchQueue = async () =>
@@ -56,3 +61,128 @@ export const completeRefund = (id: string, reference: string) =>
 
 export const fetchRefundReport = (from: string, to: string) =>
   authedFetch<RefundReportView>('/v1/admin/reports/refunds', { query: { from, to } });
+
+// Products (T5.2b)
+
+export interface AdminProductsQuery {
+  q?: string | undefined;
+  status?: string | undefined;
+  page?: number | undefined;
+  pageSize?: number | undefined;
+}
+
+export const fetchCategories = async () =>
+  (await authedFetch<{ items: CategoryView[] }>('/v1/categories')).items;
+
+export const fetchAdminProducts = (query: AdminProductsQuery) =>
+  authedFetch<Page<AdminProductView>>('/v1/admin/products', {
+    query: {
+      q: query.q || undefined,
+      status: query.status || undefined,
+      page: query.page,
+      pageSize: query.pageSize,
+    },
+  });
+
+export const fetchAdminProduct = (id: string) =>
+  authedFetch<AdminProductView>(`/v1/admin/products/${id}`);
+
+export interface ProductDetailsBody {
+  slug: string;
+  title: string;
+  description: string;
+  categoryId: string;
+  attributes: Record<string, string>;
+  status: AdminProductView['status'];
+}
+
+export const createProduct = (body: ProductDetailsBody) =>
+  authedFetch<AdminProductView>('/v1/admin/products', { method: 'POST', body });
+
+export const patchProduct = (id: string, body: Partial<ProductDetailsBody>) =>
+  authedFetch<AdminProductView>(`/v1/admin/products/${id}`, { method: 'PATCH', body });
+
+export const setProductMarket = (
+  id: string,
+  market: MarketCode,
+  body: { active: boolean; freeDelivery: boolean; codAvailable: boolean },
+) =>
+  authedFetch<AdminProductView>(`/v1/admin/products/${id}/markets/${market}`, {
+    method: 'PUT',
+    body,
+  });
+
+export interface VariantBody {
+  sku: string;
+  size: string;
+  colour: string;
+  weightG: number;
+  barcode: string | null;
+  active: boolean;
+}
+
+export const createVariant = (productId: string, body: VariantBody) =>
+  authedFetch<AdminProductView>(`/v1/admin/products/${productId}/variants`, {
+    method: 'POST',
+    body,
+  });
+
+export const patchVariant = (productId: string, variantId: string, body: Partial<VariantBody>) =>
+  authedFetch<AdminProductView>(`/v1/admin/products/${productId}/variants/${variantId}`, {
+    method: 'PATCH',
+    body,
+  });
+
+export const deleteVariant = (productId: string, variantId: string) =>
+  authedFetch<void>(`/v1/admin/products/${productId}/variants/${variantId}`, {
+    method: 'DELETE',
+  });
+
+export const setVariantPrice = (
+  productId: string,
+  variantId: string,
+  market: MarketCode,
+  body: { price: number; mrp: number },
+) =>
+  authedFetch<AdminProductView>(
+    `/v1/admin/products/${productId}/variants/${variantId}/prices/${market}`,
+    { method: 'PUT', body },
+  );
+
+/** Uploads through the presigned URL the API hands out, then attaches the image to the product. */
+export async function uploadProductImage(productId: string, file: File, alt: string) {
+  const presign = await authedFetch<{
+    key: string;
+    url: string;
+    method: 'PUT';
+    headers: Record<string, string>;
+  }>('/v1/admin/media/uploads', {
+    method: 'POST',
+    body: { filename: file.name, contentType: file.type, sizeBytes: file.size },
+  });
+  const put = await fetch(presign.url, {
+    method: presign.method,
+    headers: { ...presign.headers, 'Content-Type': file.type },
+    body: file,
+  });
+  if (!put.ok) {
+    throw new ApiError(put.status, {
+      statusCode: put.status,
+      error: 'Upload failed',
+      message: 'The image could not be uploaded',
+    });
+  }
+  return authedFetch<{ id: string }>(`/v1/admin/products/${productId}/media`, {
+    method: 'POST',
+    body: { key: presign.key, alt },
+  });
+}
+
+export const detachProductImage = (productId: string, mediaId: string) =>
+  authedFetch<void>(`/v1/admin/products/${productId}/media/${mediaId}`, { method: 'DELETE' });
+
+export const reorderProductImages = (productId: string, ids: string[]) =>
+  authedFetch<AdminProductView>(`/v1/admin/products/${productId}/media/order`, {
+    method: 'PUT',
+    body: { ids },
+  });

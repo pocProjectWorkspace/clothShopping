@@ -65,6 +65,10 @@ export const PriceBodySchema = z
   .refine((p) => p.price <= p.mrp, { path: ['price'], message: 'Price must not exceed MRP' });
 export type PriceBody = z.infer<typeof PriceBodySchema>;
 
+/** Every image of the product, once, in the order shoppers should see them. */
+export const MediaOrderBodySchema = z.object({ ids: z.array(z.string().uuid()).min(1).max(50) });
+export type MediaOrderBody = z.infer<typeof MediaOrderBodySchema>;
+
 export const MarketParamSchema = z.string().refine(isMarketCode, 'Unknown market');
 
 export const AdminListProductsQuerySchema = z.object({

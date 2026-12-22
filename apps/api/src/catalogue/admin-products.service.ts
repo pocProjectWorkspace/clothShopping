@@ -28,6 +28,7 @@ import type {
   CreateProductBody,
   CreateVariantBody,
   MarketSettingsBody,
+  MediaOrderBody,
   PatchProductBody,
   PatchVariantBody,
   PriceBody,
@@ -202,6 +203,27 @@ export class AdminProductsService {
         before: { variantId, market, ...(before.prices[market] ?? {}) },
         after: { variantId, market, ...body },
       };
+    });
+    return this.get(productId);
+  }
+
+  /** Puts the images in the given order; the list must name each of the product's images once. */
+  async reorderMedia(
+    productId: string,
+    body: MediaOrderBody,
+    actor: StaffActor,
+  ): Promise<AdminProductView> {
+    const before = await this.get(productId);
+    const current = before.media.map((m) => m.id).sort();
+    const given = [...body.ids].sort();
+    if (current.length !== given.length || current.some((id, i) => id !== given[i])) {
+      throw new BadRequestException('List every image of this product exactly once');
+    }
+    await this.write(productId, actor, 'product.media.reorder', async (tx) => {
+      for (const [position, id] of body.ids.entries()) {
+        await tx.update(productMedia).set({ position }).where(eq(productMedia.id, id));
+      }
+      return { before: before.media.map((m) => m.id), after: body.ids };
     });
     return this.get(productId);
   }

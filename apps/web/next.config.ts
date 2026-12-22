@@ -20,6 +20,9 @@ const nextConfig: NextConfig = {
         ? [{ protocol: 'https' as const, hostname: process.env['NEXT_PUBLIC_CDN_HOST'] }]
         : []),
     ],
+    // Next refuses to optimise images from a loopback host unless told so; only development and
+    // browser tests point the API at localhost, production media comes from the CDN.
+    ...(process.env['NEXT_PUBLIC_CDN_HOST'] ? {} : { dangerouslyAllowLocalIP: true }),
   },
   turbopack: {
     rules: {

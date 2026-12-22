@@ -35,7 +35,7 @@ They live in `packages/ui` (`src/tokens.css` as a Tailwind `@theme`, `src/tokens
 | Orders and tracking | `/orders`, `/orders/[id]` | Status timeline, cancel, return | Built (T4.6) |
 | Return | `/orders/[id]/return` | Items to return or exchange, reason, photos; the pickup is booked by support on approval and the refund method follows the payment (bank details are asked for on the order page when needed) | Built (T4.6) |
 | Account | `/account` | Profile, addresses, market, help | Placeholder |
-| Admin console (`apps/admin`, port 3100 locally) | `admin.` subdomain | Products and prices, inventory (stock, suppliers, purchase orders, receiving, counts, adjustments), orders and refunds, warehouse queue, home page content, coupons, reports, staff, audit log | To build |
+| Admin console (`apps/admin`, port 3100 locally) | `admin.` subdomain | Products and prices, inventory (stock, suppliers, purchase orders, receiving, counts, adjustments), orders and refunds, warehouse queue, home page content, coupons, reports, staff, audit log | Shell, data table, warehouse queue, returns, refunds, reports and products built (T5.1, T5.2b); the rest follows in phase 5 |
 | Mobile app | Expo, iOS and Android | The shopper screens above with native bottom tabs, native payment sheets and push notifications; the same tokens from `packages/ui` | Phase 7 |
 
 ## 4.3 Patterns

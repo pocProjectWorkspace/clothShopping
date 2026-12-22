@@ -143,6 +143,46 @@ describe('admin product management (T5.2a)', () => {
     );
   });
 
+  it("reorders a product's images and refuses an order that does not name every image once", async () => {
+    const product = (await api().get(`/v1/admin/products/${productId}`).set(staff).expect(200))
+      .body as { media: { id: string }[] };
+    const png = await sharp({
+      create: { width: 800, height: 1000, channels: 3, background: '#888' },
+    })
+      .png()
+      .toBuffer();
+    const presign = await api()
+      .post('/v1/admin/media/uploads')
+      .set(staff)
+      .send({ filename: 'back.png', contentType: 'image/png', sizeBytes: png.length })
+      .expect(201);
+    const url = new URL(presign.body.url);
+    await api()
+      .put(url.pathname + url.search)
+      .set('Content-Type', 'image/png')
+      .send(png)
+      .expect(204);
+    const second = await api()
+      .post(`/v1/admin/products/${productId}/media`)
+      .set(staff)
+      .send({ key: presign.body.key, alt: 'Back view' })
+      .expect(201);
+    const ids = [second.body.id as string, product.media[0]!.id];
+
+    await api()
+      .put(`/v1/admin/products/${productId}/media/order`)
+      .set(staff)
+      .send({ ids: [ids[0]] })
+      .expect(400);
+    const reordered = await api()
+      .put(`/v1/admin/products/${productId}/media/order`)
+      .set(staff)
+      .send({ ids })
+      .expect(200);
+    expect(reordered.body.media.map((m: { id: string }) => m.id)).toEqual(ids);
+    expect(reordered.body.media.map((m: { position: number }) => m.position)).toEqual([0, 1]);
+  });
+
   it('refuses a price above the MRP, a duplicate slug and a non-catalogue role', async () => {
     const product = (
       await api().get('/v1/admin/products').set(staff).query({ q: slug }).expect(200)

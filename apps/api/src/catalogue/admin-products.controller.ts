@@ -26,6 +26,7 @@ import {
   CreateVariantBodySchema,
   MarketParamSchema,
   MarketSettingsBodySchema,
+  MediaOrderBodySchema,
   PatchProductBodySchema,
   PatchVariantBodySchema,
   PriceBodySchema,
@@ -35,6 +36,7 @@ import type {
   CreateProductBody,
   CreateVariantBody,
   MarketSettingsBody,
+  MediaOrderBody,
   PatchProductBody,
   PatchVariantBody,
   PriceBody,
@@ -85,6 +87,16 @@ export class AdminProductsController {
     @Body(new ZodValidationPipe(MarketSettingsBodySchema)) body: MarketSettingsBody,
   ) {
     return this.products.setMarket(id, market, body, { id: user.id, ip });
+  }
+
+  @Put(':id/media/order')
+  reorderMedia(
+    @CurrentUser() user: AuthenticatedUser,
+    @Ip() ip: string,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(MediaOrderBodySchema)) body: MediaOrderBody,
+  ) {
+    return this.products.reorderMedia(id, body, { id: user.id, ip });
   }
 
   @Post(':id/variants')

@@ -217,6 +217,7 @@ jobs:
       - run: pnpm --filter api db:seed
       - run: pnpm --filter api build
       - run: pnpm --filter admin build
+      - run: pnpm --filter web build
       - run: pnpm --filter admin exec playwright install --with-deps chromium
       - run: pnpm --filter admin test:e2e
       - uses: actions/upload-artifact@v4
