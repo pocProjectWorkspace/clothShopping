@@ -8,6 +8,7 @@ const config = {
   password: 'p',
   pickupPostcode: '560001',
   pickupLocation: 'Primary',
+  webhookToken: 't',
 };
 
 const input: BookingInput = {

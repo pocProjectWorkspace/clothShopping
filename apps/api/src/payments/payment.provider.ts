@@ -1,5 +1,10 @@
-import { timingSafeEqual } from 'node:crypto';
 import type { Currency, MarketCode } from '@kapda/catalog';
+
+import type { WebhookRequest } from '../common/webhook';
+
+/** Shared with the courier adapters; re-exported so the payment adapters read as before. */
+export { WebhookSignatureError, digestsMatch, headerValue, parseJsonBody } from '../common/webhook';
+export type { WebhookRequest } from '../common/webhook';
 
 export interface CreatePaymentInput {
   orderId: string;
@@ -16,11 +21,6 @@ export interface CreatedPayment {
   client: Record<string, string>;
 }
 
-export interface WebhookRequest {
-  rawBody: Buffer;
-  headers: Record<string, string | string[] | undefined>;
-}
-
 /** A verified gateway event, reduced to what the order needs to know. */
 export type PaymentEvent =
   | {
@@ -34,14 +34,6 @@ export type PaymentEvent =
       raw: unknown;
     }
   | { eventId: string; kind: 'ignored'; raw: unknown };
-
-/** The signature did not verify (or was missing). The webhook is refused and not stored. */
-export class WebhookSignatureError extends Error {
-  constructor(message = 'Webhook signature did not verify') {
-    super(message);
-    this.name = 'WebhookSignatureError';
-  }
-}
 
 /** One adapter per market (Razorpay in India, the UAE gateway) plus a fake for tests and dev. */
 export interface PaymentProvider {
@@ -58,24 +50,3 @@ export interface PaymentProviders {
 }
 
 export const PAYMENT_PROVIDERS = Symbol('PaymentProviders');
-
-export function headerValue(headers: WebhookRequest['headers'], name: string): string | undefined {
-  const value = headers[name] ?? headers[name.toLowerCase()];
-  return Array.isArray(value) ? value[0] : value;
-}
-
-/** Constant-time comparison of two hex digests; false when either is missing or malformed. */
-export function digestsMatch(expected: string, given: string | undefined): boolean {
-  if (!given) return false;
-  const a = Buffer.from(expected, 'hex');
-  const b = Buffer.from(given, 'hex');
-  return a.length > 0 && a.length === b.length && timingSafeEqual(a, b);
-}
-
-export function parseJsonBody(raw: Buffer): unknown {
-  try {
-    return JSON.parse(raw.toString('utf8')) as unknown;
-  } catch {
-    throw new WebhookSignatureError('Webhook body is not JSON');
-  }
-}

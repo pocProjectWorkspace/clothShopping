@@ -2,14 +2,16 @@ import { Module } from '@nestjs/common';
 
 import { AuthModule } from '../auth/auth.module';
 import { CourierModule } from '../courier/courier.module';
+import { InventoryModule } from '../inventory/inventory.module';
 import { OrdersModule } from '../orders/orders.module';
 import { UsersModule } from '../users/users.module';
+import { CourierWebhooksController } from './courier-webhooks.controller';
 import { FulfilmentController } from './fulfilment.controller';
 import { FulfilmentService } from './fulfilment.service';
 
 @Module({
-  imports: [AuthModule, CourierModule, OrdersModule, UsersModule],
-  controllers: [FulfilmentController],
+  imports: [AuthModule, CourierModule, InventoryModule, OrdersModule, UsersModule],
+  controllers: [FulfilmentController, CourierWebhooksController],
   providers: [FulfilmentService],
   exports: [FulfilmentService],
 })

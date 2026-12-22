@@ -93,8 +93,10 @@ describe('loadConfig', () => {
       SHIPROCKET_EMAIL: 'ops@kapda.in',
       SHIPROCKET_PASSWORD: 'p',
       SHIPROCKET_PICKUP_POSTCODE: '110001',
+      SHIPROCKET_WEBHOOK_TOKEN: 'wt',
       UAE_COURIER_URL: 'https://courier.example.ae',
       UAE_COURIER_API_KEY: 'k',
+      UAE_COURIER_WEBHOOK_SECRET: 'ws',
       PAYMENT_MODE: 'live',
       RAZORPAY_KEY_ID: 'rzp_live_x',
       RAZORPAY_KEY_SECRET: 's',
@@ -110,8 +112,9 @@ describe('loadConfig', () => {
         password: 'p',
         pickupPostcode: '110001',
         pickupLocation: 'Primary',
+        webhookToken: 'wt',
       },
-      uae: { url: 'https://courier.example.ae', apiKey: 'k' },
+      uae: { url: 'https://courier.example.ae', apiKey: 'k', webhookSecret: 'ws' },
     });
     expect(config.port).toBe(4100);
     expect(config.nodeEnv).toBe('production');

@@ -1,5 +1,8 @@
 import type { Currency, MarketCode } from '@kapda/catalog';
 
+import type { WebhookRequest } from '../common/webhook';
+import type { ShipmentStatus } from '../db/schema/shipments';
+
 /** Where the parcel goes: a postal code where the market uses them, else a region (emirate). */
 export type DeliveryLocation = { postal: string } | { region: string };
 
@@ -50,16 +53,32 @@ export interface Booking {
   etaDays: number | null;
 }
 
+/** A verified courier scan, reduced to what the shipment needs to know. */
+export interface TrackingEvent {
+  /** Unique per callback, so a redelivered webhook is a no-op. */
+  eventId: string;
+  awb: string;
+  /** `ignored` for scans that do not change our status (manifested, bagged, ...). */
+  status: ShipmentStatus | 'ignored';
+  location: string | null;
+  at: Date;
+  raw: unknown;
+}
+
 /** One adapter per market (Shiprocket in India, the UAE courier) plus a fake for tests and dev. */
 export interface CourierProvider {
   readonly name: string;
   checkServiceability(query: ServiceabilityQuery): Promise<ServiceabilityAnswer>;
   /** Books the parcel for pickup and returns the air waybill (FUL-1). */
   book(input: BookingInput): Promise<Booking>;
+  /** Verifies a tracking callback and maps it. Throws WebhookSignatureError when it does not verify. */
+  parseTracking(request: WebhookRequest): TrackingEvent;
 }
 
 export interface CourierProviders {
   for(market: MarketCode): CourierProvider;
+  /** The adapter a webhook URL names, or null when none is configured under that name. */
+  byName(name: string): CourierProvider | null;
 }
 
 export const COURIER_PROVIDERS = Symbol('CourierProviders');

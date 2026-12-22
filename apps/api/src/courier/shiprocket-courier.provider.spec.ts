@@ -7,6 +7,7 @@ const config = {
   password: 'secret',
   pickupPostcode: '110001',
   pickupLocation: 'Primary',
+  webhookToken: 't',
 };
 const query = {
   market: 'IN' as const,

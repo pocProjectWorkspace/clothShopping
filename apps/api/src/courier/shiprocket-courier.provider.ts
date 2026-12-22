@@ -1,9 +1,15 @@
+import { createHash } from 'node:crypto';
+
+import { WebhookSignatureError, headerValue, parseJsonBody, secretsMatch } from '../common/webhook';
+import type { WebhookRequest } from '../common/webhook';
+import type { ShipmentStatus } from '../db/schema/shipments';
 import type {
   Booking,
   BookingInput,
   CourierProvider,
   ServiceabilityAnswer,
   ServiceabilityQuery,
+  TrackingEvent,
 } from './courier.provider';
 
 export interface ShiprocketConfig {
@@ -13,6 +19,43 @@ export interface ShiprocketConfig {
   pickupPostcode: string;
   /** Nickname of the pickup location registered in the Shiprocket panel. */
   pickupLocation: string;
+  /** The token set on the webhook in the Shiprocket panel; it arrives as the x-api-key header. */
+  webhookToken: string;
+}
+
+interface ShiprocketScan {
+  date?: string;
+  location?: string;
+  activity?: string;
+  'sr-status-label'?: string;
+}
+
+/** Shiprocket's status labels, upper-cased, to our shipment statuses. Anything else is ignored. */
+const STATUS_MAP: Record<string, ShipmentStatus> = {
+  'PICKED UP': 'picked_up',
+  'PICKUP COMPLETE': 'picked_up',
+  SHIPPED: 'in_transit',
+  'IN TRANSIT': 'in_transit',
+  'REACHED AT DESTINATION HUB': 'in_transit',
+  'OUT FOR DELIVERY': 'out_for_delivery',
+  DELIVERED: 'delivered',
+  UNDELIVERED: 'failed',
+  'DELIVERY DELAYED': 'failed',
+  LOST: 'failed',
+  DAMAGED: 'failed',
+};
+
+/** Scans run on India time (UTC+05:30) and come as "YYYY-MM-DD HH:mm:ss". */
+export function parseShiprocketDate(value: string | undefined): Date | null {
+  if (!value) return null;
+  const d = new Date(value.replace(' ', 'T') + '+05:30');
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+export function mapShiprocketStatus(label: string | undefined): ShipmentStatus | 'ignored' {
+  const upper = (label ?? '').trim().toUpperCase();
+  if (upper.startsWith('RTO')) return 'rto';
+  return STATUS_MAP[upper] ?? 'ignored';
 }
 
 interface CourierCompany {
@@ -122,6 +165,34 @@ export class ShiprocketCourierProvider implements CourierProvider {
       courier: assigned.response?.data?.courier_name ?? this.name,
       label: label.label_url ? { url: label.label_url } : null,
       etaDays: null,
+    };
+  }
+
+  /**
+   * Tracking callbacks: Shiprocket posts the shipment's current status with its scan history and
+   * sends the panel's token in x-api-key. There is no event id, so the body's digest serves.
+   */
+  parseTracking(request: WebhookRequest): TrackingEvent {
+    if (!secretsMatch(this.config.webhookToken, headerValue(request.headers, 'x-api-key'))) {
+      throw new WebhookSignatureError('Shiprocket webhook token did not match');
+    }
+    const body = parseJsonBody(request.rawBody) as {
+      awb?: string | number;
+      current_status?: string;
+      scans?: ShiprocketScan[];
+    } | null;
+    if (!body?.awb) throw new WebhookSignatureError('Webhook body is incomplete');
+    const latest = [...(body.scans ?? [])]
+      .map((s) => ({ scan: s, at: parseShiprocketDate(s.date) }))
+      .filter((s): s is { scan: ShiprocketScan; at: Date } => s.at !== null)
+      .sort((a, b) => b.at.getTime() - a.at.getTime())[0];
+    return {
+      eventId: createHash('sha256').update(request.rawBody).digest('hex'),
+      awb: String(body.awb),
+      status: mapShiprocketStatus(body.current_status),
+      location: latest?.scan.location ?? null,
+      at: latest?.at ?? new Date(),
+      raw: body,
     };
   }
 

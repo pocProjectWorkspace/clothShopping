@@ -97,8 +97,10 @@ const EnvSchema = z
       .regex(/^[1-9][0-9]{5}$/)
       .optional(),
     SHIPROCKET_PICKUP_LOCATION: z.string().min(1).default('Primary'),
+    SHIPROCKET_WEBHOOK_TOKEN: z.string().min(1).optional(),
     UAE_COURIER_URL: url(['https']).optional(),
     UAE_COURIER_API_KEY: z.string().min(1).optional(),
+    UAE_COURIER_WEBHOOK_SECRET: z.string().min(1).optional(),
     /** fake never calls a gateway (tests, local dev); live uses Razorpay for IN and the UAE gateway for AE. */
     PAYMENT_MODE: z.enum(['fake', 'live']).default('fake'),
     RAZORPAY_KEY_ID: z.string().min(1).optional(),
@@ -164,8 +166,10 @@ const EnvSchema = z
         'SHIPROCKET_EMAIL',
         'SHIPROCKET_PASSWORD',
         'SHIPROCKET_PICKUP_POSTCODE',
+        'SHIPROCKET_WEBHOOK_TOKEN',
         'UAE_COURIER_URL',
         'UAE_COURIER_API_KEY',
+        'UAE_COURIER_WEBHOOK_SECRET',
       ] as const) {
         if (!e[key])
           ctx.addIssue({
@@ -239,8 +243,9 @@ export interface AppConfig {
       password: string;
       pickupPostcode: string;
       pickupLocation: string;
+      webhookToken: string;
     } | null;
-    uae: { url: string; apiKey: string } | null;
+    uae: { url: string; apiKey: string; webhookSecret: string } | null;
   };
   payments: {
     mode: 'fake' | 'live';
@@ -308,17 +313,25 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     courier: {
       mode: e.COURIER_MODE,
       shiprocket:
-        e.SHIPROCKET_EMAIL && e.SHIPROCKET_PASSWORD && e.SHIPROCKET_PICKUP_POSTCODE
+        e.SHIPROCKET_EMAIL &&
+        e.SHIPROCKET_PASSWORD &&
+        e.SHIPROCKET_PICKUP_POSTCODE &&
+        e.SHIPROCKET_WEBHOOK_TOKEN
           ? {
               email: e.SHIPROCKET_EMAIL,
               password: e.SHIPROCKET_PASSWORD,
               pickupPostcode: e.SHIPROCKET_PICKUP_POSTCODE,
               pickupLocation: e.SHIPROCKET_PICKUP_LOCATION,
+              webhookToken: e.SHIPROCKET_WEBHOOK_TOKEN,
             }
           : null,
       uae:
-        e.UAE_COURIER_URL && e.UAE_COURIER_API_KEY
-          ? { url: e.UAE_COURIER_URL, apiKey: e.UAE_COURIER_API_KEY }
+        e.UAE_COURIER_URL && e.UAE_COURIER_API_KEY && e.UAE_COURIER_WEBHOOK_SECRET
+          ? {
+              url: e.UAE_COURIER_URL,
+              apiKey: e.UAE_COURIER_API_KEY,
+              webhookSecret: e.UAE_COURIER_WEBHOOK_SECRET,
+            }
           : null,
     },
     payments: {

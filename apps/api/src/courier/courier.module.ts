@@ -13,12 +13,17 @@ export function buildCourierProviders(
   config: AppConfig,
   fake: FakeCourierProvider,
 ): CourierProviders {
-  if (config.courier.mode === 'fake') return { for: () => fake };
+  if (config.courier.mode === 'fake') {
+    return { for: () => fake, byName: (name) => (name === fake.name ? fake : null) };
+  }
   const live: Record<MarketCode, CourierProvider> = {
     IN: new ShiprocketCourierProvider(config.courier.shiprocket!),
     AE: new UaeCourierProvider(config.courier.uae!),
   };
-  return { for: (market) => live[market] };
+  return {
+    for: (market) => live[market],
+    byName: (name) => Object.values(live).find((p) => p.name === name) ?? null,
+  };
 }
 
 @Module({

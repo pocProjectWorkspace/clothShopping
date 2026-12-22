@@ -1,7 +1,11 @@
-import { randomInt } from 'node:crypto';
+import { createHmac, randomInt } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { formatMoney } from '@kapda/catalog';
 
+import { WebhookSignatureError, digestsMatch, headerValue, parseJsonBody } from '../common/webhook';
+import type { WebhookRequest } from '../common/webhook';
+import { SHIPMENT_STATUSES } from '../db/schema/shipments';
+import type { ShipmentStatus } from '../db/schema/shipments';
 import { locationKey } from './courier.provider';
 import type {
   Booking,
@@ -9,8 +13,17 @@ import type {
   CourierProvider,
   ServiceabilityAnswer,
   ServiceabilityQuery,
+  TrackingEvent,
 } from './courier.provider';
 import { renderLabelPdf } from './label-pdf';
+
+/** Not a secret: the fake only runs in tests and local development. */
+export const FAKE_COURIER_WEBHOOK_SECRET = 'fake-courier-webhook-secret';
+
+/** Signs a fake tracking callback the way the fake courier expects (tests and the dev route use it). */
+export function signFakeCourierWebhook(rawBody: string): string {
+  return createHmac('sha256', FAKE_COURIER_WEBHOOK_SECRET).update(rawBody).digest('hex');
+}
 
 /**
  * Deterministic stand-in for tests and local development: a location key ending in 000 is not
@@ -58,5 +71,32 @@ export class FakeCourierProvider implements CourierProvider {
       items: input.items.reduce((n, i) => n + i.quantity, 0),
     });
     return { awb, courier: this.name, label: { pdf }, etaDays: null };
+  }
+
+  /** Body: { id, awb, status, location?, at? } with one of our own shipment statuses. */
+  parseTracking(request: WebhookRequest): TrackingEvent {
+    const expected = signFakeCourierWebhook(request.rawBody.toString('utf8'));
+    if (!digestsMatch(expected, headerValue(request.headers, 'x-fake-signature'))) {
+      throw new WebhookSignatureError();
+    }
+    const body = parseJsonBody(request.rawBody) as {
+      id?: string;
+      awb?: string;
+      status?: string;
+      location?: string;
+      at?: string;
+    } | null;
+    if (!body?.id || !body.awb) throw new WebhookSignatureError('Webhook body is incomplete');
+    const status = (SHIPMENT_STATUSES as readonly string[]).includes(body.status ?? '')
+      ? (body.status as ShipmentStatus)
+      : 'ignored';
+    return {
+      eventId: body.id,
+      awb: body.awb,
+      status,
+      location: body.location ?? null,
+      at: body.at ? new Date(body.at) : new Date(),
+      raw: body,
+    };
   }
 }

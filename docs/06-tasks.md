@@ -104,9 +104,9 @@ No code exists yet; the docs describe the monorepo the later phases assume. Phas
 
 ## Phase 4: Fulfilment and returns (weeks 9 to 11)
 
-- [ ] **T4.1 Shipments.** `shipments` and `shipment_events`; book the courier and fetch the AWB and label when an order is packed; tracking webhooks move the order to `shipped`, `delivered` or `rto`. Covers FUL-1. Split:
+- [x] **T4.1 Shipments.** `shipments` and `shipment_events`; book the courier and fetch the AWB and label when an order is packed; tracking webhooks move the order to `shipped`, `delivered` or `rto`. Covers FUL-1. Split:
   - [x] **T4.1a Pack and book.** `audit_log` and an `AuditService` (the first warehouse write needs them); `shipments` and `shipment_events`; `CourierProvider.book` on the Shiprocket, UAE and fake adapters; `GET /admin/warehouse/queue` (placed orders, oldest promised date first) and `POST /admin/orders/:id/pack` for the warehouse role, which books the courier, keeps the label in private storage, moves the order to `packed` and writes the audit row; `GET /admin/orders/:id/label.pdf`.
-  - [ ] **T4.1b Tracking.** `POST /webhooks/courier/:provider` verified and stored in `webhook_events`; scans become `shipment_events`; the first pickup scan moves the order to `shipped` and turns its reservations into sales, delivery to `delivered`, a failed return to `rto`; the shopper's order view shows the shipment.
+  - [x] **T4.1b Tracking.** `POST /webhooks/courier/:provider` verified and stored in `webhook_events`; scans become `shipment_events`; the first pickup scan moves the order to `shipped` and turns its reservations into sales, delivery to `delivered`, a failed return to `rto`; the shopper's order view shows the shipment.
 - [ ] **T4.2 Cancellation.** `POST /orders/:id/cancel` before dispatch by the shopper or support; stock released; prepaid refund started.
 - [ ] **T4.3 Returns and exchanges.** `returns` and `return_items`; the shopper picks items, reason and photos within the window from `markets.return_window_days`; reverse pickup booked; a credit note issued. Covers ORD-2.
 - [ ] **T4.4 Refunds.** `refunds` to the original method through the gateway, and bank or wallet refunds for COD orders; reconciliation report.

@@ -7,13 +7,14 @@ import {
 } from '@nestjs/common';
 import { taxTotal } from '@kapda/catalog';
 import type { OrderItemView, OrderView } from '@kapda/catalog';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import type Redis from 'ioredis';
 
 import { CartService } from '../cart/cart.service';
 import { DRIZZLE } from '../db/db.module';
 import type { Db } from '../db/db.module';
-import { couponRedemptions, coupons, payments } from '../db/schema';
+import { couponRedemptions, coupons, payments, shipments } from '../db/schema';
+import type { ShipmentRow } from '../db/schema';
 import type { OrderStatus } from '../db/schema';
 import { InventoryService, SoldOutError } from '../inventory/inventory.service';
 import { InvoicesService } from '../invoices/invoices.service';
@@ -21,6 +22,7 @@ import type { MarketRecord } from '../market/market.types';
 import { AddressesService } from '../me/addresses.service';
 import { OrdersService } from '../orders/orders.service';
 import type { OrderWithItems } from '../orders/orders.service';
+import { toShipmentView } from '../fulfilment/shipment-view';
 import { PaymentTimeoutService } from '../payments/payment-timeout.service';
 import { REDIS } from '../redis/redis.module';
 import { codLimitExceeded } from '../serviceability/cod-rules';
@@ -66,13 +68,13 @@ export class CheckoutService {
       }
       const order = await this.orders.findForUser(existing, userId);
       if (!order) throw new NotFoundException('Order not found');
-      return { order: this.view(order, market), created: false };
+      return { order: await this.view(order, market), created: false };
     }
 
     try {
       const order = await this.create(userId, market, body);
       await this.redis.set(idemKey, order.id, 'EX', IDEMPOTENCY_TTL_SECONDS);
-      return { order: this.view(order, market), created: true };
+      return { order: await this.view(order, market), created: true };
     } catch (err) {
       await this.redis.del(idemKey);
       throw err;
@@ -87,7 +89,9 @@ export class CheckoutService {
   }
 
   async list(userId: string, market: MarketRecord): Promise<OrderView[]> {
-    return (await this.orders.listForUser(userId)).map((o) => this.view(o, market));
+    const list = await this.orders.listForUser(userId);
+    const parcels = await this.forwardShipments(list.map((o) => o.id));
+    return list.map((o) => this.render(o, market, parcels.get(o.id) ?? null));
   }
 
   private async create(
@@ -229,7 +233,27 @@ export class CheckoutService {
     return order;
   }
 
-  private view(order: OrderWithItems, market: MarketRecord): OrderView {
+  private async view(order: OrderWithItems, market: MarketRecord): Promise<OrderView> {
+    const parcels = await this.forwardShipments([order.id]);
+    return this.render(order, market, parcels.get(order.id) ?? null);
+  }
+
+  private async forwardShipments(orderIds: string[]): Promise<Map<string, ShipmentRow>> {
+    const out = new Map<string, ShipmentRow>();
+    if (orderIds.length === 0) return out;
+    const rows = await this.db
+      .select()
+      .from(shipments)
+      .where(and(eq(shipments.kind, 'forward'), inArray(shipments.orderId, orderIds)));
+    for (const row of rows) out.set(row.orderId, row);
+    return out;
+  }
+
+  private render(
+    order: OrderWithItems,
+    market: MarketRecord,
+    parcel: ShipmentRow | null,
+  ): OrderView {
     const items: OrderItemView[] = order.items.map((i) => ({
       id: i.id,
       variantId: i.variantId,
@@ -270,6 +294,7 @@ export class CheckoutService {
             max: market.deliveryDaysMax,
           })
         : null,
+      shipment: parcel ? toShipmentView(parcel) : null,
     };
   }
 }

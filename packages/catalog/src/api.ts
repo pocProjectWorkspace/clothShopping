@@ -188,6 +188,8 @@ export interface OrderView {
   createdAt: string;
   /** Calendar dates the parcel should arrive between, while the order is on its way to dispatch. */
   expectedDelivery: { from: string; to: string } | null;
+  /** The forward parcel once the warehouse has packed the order. */
+  shipment: ShipmentView | null;
 }
 
 /** A parcel booked with a courier; the shopper and the warehouse both see it. */

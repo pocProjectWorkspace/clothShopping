@@ -28,8 +28,8 @@ All configuration comes from environment variables, validated at start-up (task 
 | `PAYMENT_MODE` | api | `live` in production; `fake` never calls a gateway and accepts signed test webhooks at `/webhooks/fake` |
 | `UAE_GATEWAY_URL`, `UAE_GATEWAY_API_KEY`, `UAE_GATEWAY_WEBHOOK_SECRET` | api (AE) | Depends on the chosen gateway; the adapter speaks a plain hosted-checkout API until then |
 | `COURIER_MODE` | api | `live` in production; `fake` answers from a rule in tests and development |
-| `SHIPROCKET_EMAIL`, `SHIPROCKET_PASSWORD`, `SHIPROCKET_PICKUP_POSTCODE`, `SHIPROCKET_PICKUP_LOCATION` | api (IN) | Courier; the pickup postcode and location nickname are the India warehouse as registered with Shiprocket |
-| `UAE_COURIER_URL`, `UAE_COURIER_API_KEY` | api (AE) | Depends on the chosen courier |
+| `SHIPROCKET_EMAIL`, `SHIPROCKET_PASSWORD`, `SHIPROCKET_PICKUP_POSTCODE`, `SHIPROCKET_PICKUP_LOCATION`, `SHIPROCKET_WEBHOOK_TOKEN` | api (IN) | Courier; the pickup postcode and location nickname are the India warehouse as registered with Shiprocket; the webhook token is set on the tracking webhook in the Shiprocket panel and checked on every callback |
+| `UAE_COURIER_URL`, `UAE_COURIER_API_KEY`, `UAE_COURIER_WEBHOOK_SECRET` | api (AE) | Depends on the chosen courier; the secret signs its tracking callbacks |
 | `MSG91_AUTH_KEY`, `UAE_SMS_*`, `WHATSAPP_*`, `FCM_*`, `EMAIL_*` | api | Notifications |
 | `SENTRY_DSN`, `OTEL_EXPORTER_OTLP_ENDPOINT` | api, web, admin | Observability |
 | `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_MARKET` | web, admin | Public values only |

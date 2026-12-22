@@ -1,19 +1,32 @@
-import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import type { ShipmentView } from '@kapda/catalog';
 import { and, asc, eq } from 'drizzle-orm';
 
 import { AuditService } from '../audit/audit.service';
 import { COURIER_PROVIDERS } from '../courier/courier.provider';
-import type { Booking, CourierProviders } from '../courier/courier.provider';
+import type { Booking, CourierProviders, TrackingEvent } from '../courier/courier.provider';
+import { WebhookSignatureError } from '../common/webhook';
+import type { WebhookRequest } from '../common/webhook';
 import { DRIZZLE } from '../db/db.module';
 import type { Db } from '../db/db.module';
-import { markets, orders, shipmentEvents, shipments, variants } from '../db/schema';
-import type { OrderRow, ShipmentRow } from '../db/schema';
+import { markets, orders, shipmentEvents, shipments, variants, webhookEvents } from '../db/schema';
+import type { OrderRow, OrderStatus, ShipmentRow, ShipmentStatus } from '../db/schema';
 import { DOCUMENT_STORAGE } from '../documents/document-storage';
 import type { DocumentStorage } from '../documents/document-storage';
+import { InventoryService } from '../inventory/inventory.service';
 import type { MarketRecord } from '../market/market.types';
 import { OrdersService } from '../orders/orders.service';
 import type { OrderWithItems } from '../orders/orders.service';
+import { toShipmentView } from './shipment-view';
+
+export { toShipmentView } from './shipment-view';
 
 export interface StaffActor {
   id: string;
@@ -32,6 +45,26 @@ export interface QueueEntry {
 }
 
 const DEFAULT_ITEM_WEIGHT_G = 350;
+
+export interface TrackingOutcome {
+  received: true;
+  duplicate: boolean;
+  applied: boolean;
+}
+
+/** Scans that mean the parcel has left us; the first of them moves a packed order to shipped. */
+const MOVING: readonly ShipmentStatus[] = ['picked_up', 'in_transit', 'out_for_delivery'];
+
+/** What a scan does to the order, given where the order is now. */
+export function orderStatusAfterScan(
+  current: OrderStatus,
+  scan: ShipmentStatus,
+): OrderStatus | null {
+  if (current === 'packed' && (MOVING.includes(scan) || scan === 'delivered')) return 'shipped';
+  if (current === 'shipped' && scan === 'delivered') return 'delivered';
+  if (current === 'shipped' && scan === 'rto') return 'rto';
+  return null;
+}
 
 /** Day `days` after `from`, as YYYY-MM-DD in UTC. */
 function promisedDate(from: Date, days: number): string {
@@ -53,7 +86,10 @@ export class FulfilmentService {
     @Inject(DOCUMENT_STORAGE) private readonly storage: DocumentStorage,
     private readonly orders: OrdersService,
     private readonly audit: AuditService,
+    private readonly inventory: InventoryService,
   ) {}
+
+  private readonly log = new Logger(FulfilmentService.name);
 
   /** Orders waiting to be packed in this market, oldest promised date first. */
   async queue(market: MarketRecord): Promise<QueueEntry[]> {
@@ -151,6 +187,94 @@ export class FulfilmentService {
     return toShipmentView(row);
   }
 
+  /**
+   * A courier scan arrives. Verified, stored in webhook_events (so a replay is a no-op), appended
+   * to shipment_events, then the shipment and the order move on. The first scan that shows the
+   * parcel moving turns the order's reservations into sales (STK); delivery and an RTO return
+   * close the loop. Packed orders whose first scan is already "delivered" go through shipped.
+   */
+  async track(providerName: string, request: WebhookRequest): Promise<TrackingOutcome> {
+    const provider = this.couriers.byName(providerName);
+    if (!provider) throw new NotFoundException('Unknown courier');
+    let event: TrackingEvent;
+    try {
+      event = provider.parseTracking(request);
+    } catch (err) {
+      if (err instanceof WebhookSignatureError) throw new UnauthorizedException(err.message);
+      throw err;
+    }
+    const stored = await this.db
+      .insert(webhookEvents)
+      .values({
+        provider: `courier:${provider.name}`,
+        eventId: event.eventId,
+        payload: (event.raw as Record<string, unknown> | null) ?? {},
+      })
+      .onConflictDoNothing()
+      .returning({ id: webhookEvents.id });
+    if (stored.length === 0) return { received: true, duplicate: true, applied: false };
+
+    const applied = await this.applyScan(event);
+    await this.db
+      .update(webhookEvents)
+      .set({ processedAt: new Date() })
+      .where(eq(webhookEvents.id, stored[0]!.id));
+    return { received: true, duplicate: false, applied };
+  }
+
+  private async applyScan(event: TrackingEvent): Promise<boolean> {
+    if (event.status === 'ignored') return false;
+    const scan = event.status;
+    return this.db.transaction(async (tx) => {
+      const [shipment] = await tx
+        .select()
+        .from(shipments)
+        .where(eq(shipments.awb, event.awb))
+        .for('update');
+      if (!shipment) {
+        this.log.warn({ msg: 'tracking scan for an unknown AWB', awb: event.awb });
+        return false;
+      }
+      await tx.insert(shipmentEvents).values({
+        shipmentId: shipment.id,
+        status: scan,
+        location: event.location,
+        at: event.at,
+        raw: event.raw,
+      });
+      await tx
+        .update(shipments)
+        .set({
+          status: scan,
+          shippedAt:
+            shipment.shippedAt ?? (MOVING.includes(scan) || scan === 'delivered' ? event.at : null),
+          deliveredAt: scan === 'delivered' ? event.at : shipment.deliveredAt,
+          updatedAt: new Date(),
+        })
+        .where(eq(shipments.id, shipment.id));
+      if (shipment.kind !== 'forward') return true;
+
+      const order = await this.orders.findById(shipment.orderId, tx);
+      if (!order) return true;
+      let status = order.status;
+      for (
+        let next = orderStatusAfterScan(status, scan);
+        next;
+        next = orderStatusAfterScan(status, scan)
+      ) {
+        await this.orders.transition(
+          order.id,
+          { to: next, actorId: null, reason: `${shipment.courier} ${scan}` },
+          tx,
+        );
+        if (next === 'shipped')
+          await this.inventory.consume(tx, { orderId: order.id, actorId: null });
+        status = next;
+      }
+      return true;
+    });
+  }
+
   async label(orderId: string): Promise<{ shipment: ShipmentRow; body: Buffer }> {
     const shipment = await this.forwardShipment(orderId);
     if (!shipment?.labelKey) throw new NotFoundException('No label for this order');
@@ -195,17 +319,4 @@ export class FulfilmentService {
     await this.storage.put(key, pdf, 'application/pdf');
     return key;
   }
-}
-
-export function toShipmentView(row: ShipmentRow): ShipmentView {
-  return {
-    id: row.id,
-    kind: row.kind,
-    courier: row.courier,
-    awb: row.awb,
-    status: row.status,
-    promisedBy: row.promisedBy,
-    shippedAt: row.shippedAt?.toISOString() ?? null,
-    deliveredAt: row.deliveredAt?.toISOString() ?? null,
-  };
 }
