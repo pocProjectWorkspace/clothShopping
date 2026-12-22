@@ -407,6 +407,15 @@ export const en = {
   'admin.products.hint':
     'Everything in the catalogue, live or not. Shoppers see a product once it is live and switched on for their market.',
   'admin.products.new': 'New product',
+  'admin.products.export': 'Export CSV',
+  'admin.products.import': 'Import CSV',
+  'admin.products.importing': 'Importing…',
+  'admin.products.importHint':
+    'Same columns as the export. Nothing is written unless every row is valid.',
+  'admin.products.imported':
+    'Imported {rows} rows: {created} new variants, {updated} updated, {prices} prices, {stock} stock changes.',
+  'admin.products.importFailed': 'Nothing was imported. {reason}',
+  'admin.products.rowError': 'Row {row}, {column}: {message}',
   'admin.products.search': 'Search by title, slug or SKU',
   'admin.products.emptyHint': 'No products match.',
   'admin.products.product': 'Product',

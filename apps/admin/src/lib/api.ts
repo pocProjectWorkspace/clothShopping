@@ -22,6 +22,10 @@ export interface ApiRequest {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   query?: Record<string, string | number | boolean | undefined>;
   body?: unknown;
+  /** A non-JSON body, e.g. a CSV sheet; sent as-is with this content type. */
+  raw?: { contentType: string; body: BodyInit };
+  /** Read the answer as text (a CSV download) instead of JSON. */
+  accept?: 'json' | 'text';
   token?: string;
   credentials?: RequestCredentials;
 }
@@ -32,8 +36,12 @@ export async function apiFetch<T>(path: string, req: ApiRequest = {}): Promise<T
   for (const [k, v] of Object.entries(req.query ?? {})) {
     if (v !== undefined) url.searchParams.set(k, String(v));
   }
-  const headers = new Headers({ Accept: 'application/json', 'X-Market': marketCode });
+  const headers = new Headers({
+    Accept: req.accept === 'text' ? 'text/csv, text/plain' : 'application/json',
+    'X-Market': marketCode,
+  });
   if (req.body !== undefined) headers.set('Content-Type', 'application/json');
+  if (req.raw) headers.set('Content-Type', req.raw.contentType);
   if (req.token) headers.set('Authorization', `Bearer ${req.token}`);
   const init: RequestInit = {
     method: req.method ?? 'GET',
@@ -41,10 +49,11 @@ export async function apiFetch<T>(path: string, req: ApiRequest = {}): Promise<T
     signal: AbortSignal.timeout(10_000),
   };
   if (req.body !== undefined) init.body = JSON.stringify(req.body);
+  if (req.raw) init.body = req.raw.body;
   if (req.credentials) init.credentials = req.credentials;
   const res = await fetch(url, init);
   if (res.status === 204) return null as T;
-  if (res.ok) return (await res.json()) as T;
+  if (res.ok) return (req.accept === 'text' ? await res.text() : await res.json()) as T;
   const body = (await res.json().catch(() => ({
     statusCode: res.status,
     error: res.statusText,

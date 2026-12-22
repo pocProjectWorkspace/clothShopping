@@ -10,16 +10,23 @@ import {
   Post,
   Put,
   Query,
+  Req,
+  Res,
   UseGuards,
 } from '@nestjs/common';
 import type { MarketCode } from '@kapda/catalog';
+import type { Request, Response } from 'express';
 
 import { AuthGuard, CurrentUser } from '../auth/auth.guard';
 import type { AuthenticatedUser } from '../auth/auth.guard';
 import { Roles } from '../auth/roles';
 import { RolesGuard } from '../auth/roles.guard';
+import { readRawBody } from '../common/read-body';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
+import { Market } from '../market/market.decorator';
+import type { MarketRecord } from '../market/market.types';
 import { AdminProductsService } from './admin-products.service';
+import { ProductSheetService, SHEET_MAX_BYTES } from './product-sheet.service';
 import {
   AdminListProductsQuerySchema,
   CreateProductBodySchema,
@@ -47,11 +54,45 @@ import type {
 @UseGuards(AuthGuard, RolesGuard)
 @Roles('catalogue', 'admin')
 export class AdminProductsController {
-  constructor(private readonly products: AdminProductsService) {}
+  constructor(
+    private readonly products: AdminProductsService,
+    private readonly sheet: ProductSheetService,
+  ) {}
 
   @Get()
   list(@Query(new ZodValidationPipe(AdminListProductsQuerySchema)) query: AdminListProductsQuery) {
     return this.products.list(query);
+  }
+
+  /** Every variant as a spreadsheet, with stock on hand in this market's warehouse (STK-13). */
+  @Get('export.csv')
+  async exportCsv(@Market() market: MarketRecord, @Res() res: Response) {
+    const csv = await this.sheet.exportCsv(market.code);
+    const day = new Date().toISOString().slice(0, 10);
+    res
+      .setHeader('Content-Type', 'text/csv; charset=utf-8')
+      .setHeader('Content-Disposition', `attachment; filename="products-${market.code}-${day}.csv"`)
+      .setHeader('Cache-Control', 'private, no-store')
+      .send(csv);
+  }
+
+  /** The same columns back, as `text/csv`. Validates every row before writing anything. */
+  @Post('import')
+  @HttpCode(200)
+  async importCsv(
+    @CurrentUser() user: AuthenticatedUser,
+    @Ip() ip: string,
+    @Market() market: MarketRecord,
+    @Query('dryRun') dryRun: string | undefined,
+    @Req() req: Request,
+  ) {
+    const body = await readRawBody(req, SHEET_MAX_BYTES);
+    return this.sheet.importCsv(
+      market.code,
+      body.toString('utf8'),
+      { id: user.id, ip },
+      dryRun === 'true',
+    );
   }
 
   @Get(':id')

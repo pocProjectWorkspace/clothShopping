@@ -186,3 +186,21 @@ export const reorderProductImages = (productId: string, ids: string[]) =>
     method: 'PUT',
     body: { ids },
   });
+
+export interface ImportReport {
+  rows: number;
+  variantsCreated: number;
+  variantsUpdated: number;
+  pricesSet: number;
+  stockAdjusted: number;
+  errors: { row: number; column: string; message: string }[];
+}
+
+export const exportProductSheet = () =>
+  authedFetch<string>('/v1/admin/products/export.csv', { accept: 'text' });
+
+export const importProductSheet = (csv: string) =>
+  authedFetch<ImportReport>('/v1/admin/products/import', {
+    method: 'POST',
+    raw: { contentType: 'text/csv', body: csv },
+  });
