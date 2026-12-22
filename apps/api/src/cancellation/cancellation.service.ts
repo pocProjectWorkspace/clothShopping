@@ -1,15 +1,16 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, ne } from 'drizzle-orm';
 
 import { AuditService } from '../audit/audit.service';
 import { COURIER_PROVIDERS } from '../courier/courier.provider';
 import type { CourierProviders } from '../courier/courier.provider';
 import { DRIZZLE } from '../db/db.module';
 import type { Db } from '../db/db.module';
-import { payments, refunds, shipmentEvents, shipments } from '../db/schema';
+import { payments, shipmentEvents, shipments } from '../db/schema';
 import type { OrderRow } from '../db/schema';
 import { InventoryService } from '../inventory/inventory.service';
 import { OrdersService } from '../orders/orders.service';
+import { RefundsService } from '../refunds/refunds.service';
 import type { Tx } from '../orders/orders.service';
 import { canCancel } from './can-cancel';
 
@@ -33,6 +34,7 @@ export class CancellationService {
     private readonly orders: OrdersService,
     private readonly inventory: InventoryService,
     private readonly audit: AuditService,
+    private readonly refunds: RefundsService,
   ) {}
 
   /** The shopper cancels their own order. 404 when it is not theirs. */
@@ -81,7 +83,7 @@ export class CancellationService {
     // Ask the courier first: if they refuse, nothing here changes and the caller sees the error.
     if (parcel) await this.couriers.for(order.market).cancel(parcel.awb);
 
-    return this.db.transaction(async (tx) => {
+    const { updated, refund } = await this.db.transaction(async (tx) => {
       const fresh = await this.orders.findById(order.id, tx);
       if (!fresh || !canCancel(fresh.status)) {
         throw new ConflictException('This order can no longer be cancelled');
@@ -101,10 +103,12 @@ export class CancellationService {
           .insert(shipmentEvents)
           .values({ shipmentId: parcel.id, status: 'cancelled', raw: { reason } });
       }
-      await this.refundCaptured(tx, order, reason);
+      const refund = await this.refundCaptured(tx, order, reason);
       await also?.(tx);
-      return updated;
+      return { updated, refund };
     });
+    if (refund) await this.refunds.kick(refund);
+    return updated;
   }
 
   private async openForwardShipment(orderId: string) {
@@ -116,23 +120,20 @@ export class CancellationService {
     return row && row.status === 'booked' ? row : null;
   }
 
-  /** A captured payment is owed back in full, to where it came from. COD has nothing to return. */
-  private async refundCaptured(tx: Tx, order: OrderRow, reason: string): Promise<void> {
-    const captured = await tx
-      .select()
+  /** A captured gateway payment is owed back in full; a cash order has nothing to return. */
+  private async refundCaptured(tx: Tx, order: OrderRow, reason: string) {
+    const [captured] = await tx
+      .select({ id: payments.id })
       .from(payments)
-      .where(and(eq(payments.orderId, order.id), eq(payments.status, 'captured')));
-    for (const payment of captured) {
-      if (payment.provider === 'cod') continue;
-      await tx.insert(refunds).values({
-        orderId: order.id,
-        paymentId: payment.id,
-        amount: payment.amount,
-        currency: payment.currency.trim(),
-        method: 'original',
-        status: 'pending',
-        reason,
-      });
-    }
+      .where(
+        and(
+          eq(payments.orderId, order.id),
+          eq(payments.status, 'captured'),
+          ne(payments.provider, 'cod'),
+        ),
+      )
+      .limit(1);
+    if (!captured) return null;
+    return this.refunds.owe(tx, { order, amount: order.total, reason: `cancelled: ${reason}` });
   }
 }

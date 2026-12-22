@@ -12,6 +12,8 @@ import type {
   CreatedPayment,
   PaymentEvent,
   PaymentProvider,
+  RefundInput,
+  RefundResult,
   WebhookRequest,
 } from './payment.provider';
 import { parseGatewayEvent } from './uae-payment.provider';
@@ -33,11 +35,19 @@ export function signFakeWebhook(rawBody: string): string {
 export class FakePaymentProvider implements PaymentProvider {
   readonly name = 'fake' as const;
   readonly created: (CreatePaymentInput & { providerOrderId: string })[] = [];
+  readonly refunds: (RefundInput & { providerRefundId: string })[] = [];
 
   async createPayment(input: CreatePaymentInput): Promise<CreatedPayment> {
     const providerOrderId = `fake_${randomUUID()}`;
     this.created.push({ ...input, providerOrderId });
     return { providerOrderId, client: { checkoutUrl: `/dev/pay/${providerOrderId}` } };
+  }
+
+  /** Accepts every refund and leaves it processing until a signed `refund.processed` arrives. */
+  async refund(input: RefundInput): Promise<RefundResult> {
+    const providerRefundId = `rfnd_${randomUUID()}`;
+    this.refunds.push({ ...input, providerRefundId });
+    return { providerRefundId, status: 'processing' };
   }
 
   parseWebhook(request: WebhookRequest): PaymentEvent {

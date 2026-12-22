@@ -20,6 +20,13 @@ export type OrdersQueue = Queue<Record<string, never>, unknown, 'close-delivered
 export const ORDERS_QUEUE = Symbol('OrdersQueue');
 export const ORDERS_QUEUE_NAME = 'orders';
 
+export interface RefundJob {
+  refundId?: string;
+}
+export type RefundsQueue = Queue<RefundJob, unknown, 'refund' | 'sweep'>;
+export const REFUNDS_QUEUE = Symbol('RefundsQueue');
+export const REFUNDS_QUEUE_NAME = 'refunds';
+
 /** BullMQ opens its own connections (workers block on Redis), so it gets options, not our client. */
 export function queueConnection(redisUrl: string): ConnectionOptions {
   const url = new URL(redisUrl);
@@ -38,7 +45,8 @@ export function queueConnection(redisUrl: string): ConnectionOptions {
 /**
  * Background jobs on Redis through BullMQ (docs/02). `payments` carries the `expire` jobs that
  * cancel orders nobody paid for; `orders` carries the nightly `close-delivered` job that closes
- * delivered orders whose return window has ended. Workers run inside the API process.
+ * delivered orders whose return window has ended; `refunds` sends money back through the
+ * gateway and sweeps for refunds still pending. Workers run inside the API process.
  */
 @Global()
 @Module({
@@ -71,16 +79,31 @@ export function queueConnection(redisUrl: string): ConnectionOptions {
           defaultJobOptions: { attempts: 3, removeOnComplete: 100, removeOnFail: 500 },
         }),
     },
+    {
+      provide: REFUNDS_QUEUE,
+      inject: [QUEUE_CONNECTION],
+      useFactory: (connection: ConnectionOptions): RefundsQueue =>
+        new Queue(REFUNDS_QUEUE_NAME, {
+          connection,
+          defaultJobOptions: {
+            attempts: 5,
+            backoff: { type: 'exponential', delay: 60_000 },
+            removeOnComplete: 1000,
+            removeOnFail: 5000,
+          },
+        }),
+    },
   ],
-  exports: [PAYMENTS_QUEUE, ORDERS_QUEUE, QUEUE_CONNECTION],
+  exports: [PAYMENTS_QUEUE, ORDERS_QUEUE, REFUNDS_QUEUE, QUEUE_CONNECTION],
 })
 export class QueueModule implements OnApplicationShutdown {
   constructor(
     @Inject(PAYMENTS_QUEUE) private readonly payments: PaymentsQueue,
     @Inject(ORDERS_QUEUE) private readonly orders: OrdersQueue,
+    @Inject(REFUNDS_QUEUE) private readonly refunds: RefundsQueue,
   ) {}
 
   async onApplicationShutdown(): Promise<void> {
-    await Promise.all([this.payments.close(), this.orders.close()]);
+    await Promise.all([this.payments.close(), this.orders.close(), this.refunds.close()]);
   }
 }

@@ -11,12 +11,13 @@ import { and, eq, inArray } from 'drizzle-orm';
 
 import { DRIZZLE } from '../db/db.module';
 import type { Db } from '../db/db.module';
-import { payments, webhookEvents } from '../db/schema';
+import { payments, refunds, webhookEvents } from '../db/schema';
 import type { PaymentRow } from '../db/schema';
 import { InventoryService } from '../inventory/inventory.service';
 import { InvoicesService } from '../invoices/invoices.service';
 import type { MarketRecord } from '../market/market.types';
 import { OrdersService } from '../orders/orders.service';
+import { settleReturnAfterRefund } from '../refunds/settle-return';
 import { PAYMENT_PROVIDERS, WebhookSignatureError } from './payment.provider';
 import type { PaymentEvent, PaymentProviders, WebhookRequest } from './payment.provider';
 
@@ -111,7 +112,12 @@ export class PaymentsService {
     if (stored.length === 0) return { received: true, duplicate: true, applied: false };
     const webhookId = stored[0]!.id;
 
-    const applied = event.kind === 'ignored' ? false : await this.apply(provider.name, event);
+    let applied = false;
+    if (event.kind === 'refunded' || event.kind === 'refund_failed') {
+      applied = await this.applyRefund(provider.name, event);
+    } else if (event.kind === 'captured' || event.kind === 'failed') {
+      applied = await this.apply(provider.name, event);
+    }
     if (applied && event.kind === 'captured') {
       const payment = await this.findByProviderOrder(provider.name, event.providerOrderId);
       if (payment) this.invoices.issueLater(payment.orderId);
@@ -135,6 +141,42 @@ export class PaymentsService {
       )
       .limit(1);
     return row ?? null;
+  }
+
+  /** The gateway settled or refused a refund we sent (T4.4). */
+  private async applyRefund(
+    providerName: PaymentRow['provider'],
+    event: Extract<PaymentEvent, { kind: 'refunded' | 'refund_failed' }>,
+  ): Promise<boolean> {
+    return this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .select({ refund: refunds })
+        .from(refunds)
+        .innerJoin(payments, eq(payments.id, refunds.paymentId))
+        .where(
+          and(
+            eq(refunds.providerRefundId, event.providerRefundId),
+            eq(payments.provider, providerName),
+          ),
+        )
+        .for('update', { of: refunds });
+      if (!row) return false;
+      const refund = row.refund;
+      if (refund.status === 'refunded' || refund.status === 'failed') return false;
+      if (refund.amount !== event.amount || refund.currency.trim() !== event.currency.trim()) {
+        this.log.warn({ refundId: refund.id }, 'refund webhook amount does not match');
+        return false;
+      }
+      const now = new Date();
+      const status = event.kind === 'refunded' ? 'refunded' : 'failed';
+      const [updated] = await tx
+        .update(refunds)
+        .set({ status, ...(status === 'refunded' ? { completedAt: now } : {}), updatedAt: now })
+        .where(eq(refunds.id, refund.id))
+        .returning();
+      if (status === 'refunded') await settleReturnAfterRefund(tx, this.orders, updated!, null);
+      return true;
+    });
   }
 
   private async apply(

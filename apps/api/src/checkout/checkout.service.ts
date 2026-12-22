@@ -359,6 +359,9 @@ function toRefundView(row: RefundRow): RefundView {
     method: row.method,
     status: row.status,
     returnId: row.returnId,
+    needsPayoutDetails:
+      row.method !== 'original' && row.payoutDetails === null && row.status === 'pending',
+    completedAt: row.completedAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
   };
 }

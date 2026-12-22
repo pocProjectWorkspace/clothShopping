@@ -12,6 +12,8 @@ import type {
   CreatedPayment,
   PaymentEvent,
   PaymentProvider,
+  RefundInput,
+  RefundResult,
   WebhookRequest,
 } from './payment.provider';
 
@@ -35,6 +37,16 @@ const RazorpayEventSchema = z.object({
             amount: z.number().int(),
             currency: z.string().min(3).max(3),
             method: z.string().nullable().optional(),
+          }),
+        })
+        .optional(),
+      refund: z
+        .object({
+          entity: z.object({
+            id: z.string().min(1),
+            payment_id: z.string().min(1),
+            amount: z.number().int(),
+            currency: z.string().min(3).max(3),
           }),
         })
         .optional(),
@@ -72,6 +84,31 @@ export class RazorpayPaymentProvider implements PaymentProvider {
     };
   }
 
+  /** POST /v1/payments/:id/refund; Razorpay answers `processed` at once or `pending`. */
+  async refund(input: RefundInput): Promise<RefundResult> {
+    const auth = Buffer.from(`${this.config.keyId}:${this.config.keySecret}`).toString('base64');
+    const res = await this.fetchFn(
+      `${BASE}/payments/${encodeURIComponent(input.providerPaymentId)}/refund`,
+      {
+        method: 'POST',
+        headers: { Authorization: `Basic ${auth}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          amount: input.amount,
+          speed: 'normal',
+          receipt: input.reference,
+          notes: { refund_id: input.reference },
+        }),
+      },
+    );
+    if (!res.ok) throw new Error(`Razorpay refund answered ${res.status}`);
+    const data = (await res.json()) as { id?: string; status?: string };
+    if (!data.id) throw new Error('Razorpay answered without a refund id');
+    return {
+      providerRefundId: data.id,
+      status: data.status === 'processed' ? 'refunded' : 'processing',
+    };
+  }
+
   parseWebhook(request: WebhookRequest): PaymentEvent {
     const expected = createHmac('sha256', this.config.webhookSecret)
       .update(request.rawBody)
@@ -92,6 +129,21 @@ export class RazorpayPaymentProvider implements PaymentProvider {
         : parsed.data.event === 'payment.failed'
           ? 'failed'
           : null;
+    const refund = parsed.data.payload?.refund?.entity;
+    if (
+      refund &&
+      (parsed.data.event === 'refund.processed' || parsed.data.event === 'refund.failed')
+    ) {
+      return {
+        eventId,
+        kind: parsed.data.event === 'refund.processed' ? 'refunded' : 'refund_failed',
+        providerRefundId: refund.id,
+        providerPaymentId: refund.payment_id,
+        amount: refund.amount,
+        currency: refund.currency,
+        raw: body,
+      };
+    }
     const entity = parsed.data.payload?.payment?.entity;
     if (!kind || !entity) return { eventId, kind: 'ignored', raw: body };
     return {

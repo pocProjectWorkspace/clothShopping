@@ -1,4 +1,4 @@
-import { bigint, index, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { bigint, index, jsonb, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 import { orders } from './orders';
 import { payments } from './payments';
@@ -12,6 +12,10 @@ export const refundMethod = pgEnum('refund_method', REFUND_METHODS);
 export const REFUND_STATUSES = ['pending', 'processing', 'refunded', 'failed'] as const;
 export type RefundStatus = (typeof REFUND_STATUSES)[number];
 export const refundStatus = pgEnum('refund_status', REFUND_STATUSES);
+
+export type PayoutDetails =
+  | { kind: 'bank'; accountName: string; accountNumber: string; bankCode: string | null }
+  | { kind: 'wallet'; provider: string; handle: string };
 
 /** Money owed back to a shopper: a prepaid cancellation, an RTO, or an accepted return. */
 export const refunds = pgTable(
@@ -30,6 +34,11 @@ export const refunds = pgTable(
     method: refundMethod('method').notNull(),
     status: refundStatus('status').notNull().default('pending'),
     providerRefundId: text('provider_refund_id'),
+    /** Where a bank or wallet refund goes, given by the shopper. Personal data: never logged. */
+    payoutDetails: jsonb('payout_details').$type<PayoutDetails>(),
+    /** Finance's reference (bank transaction id) once a bank or wallet refund has been paid. */
+    payoutReference: text('payout_reference'),
+    completedAt: timestamp('completed_at', { withTimezone: true }),
     reason: text('reason'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

@@ -127,6 +127,13 @@
       "when": 1797966142985,
       "tag": "0017_exchange_orders",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797967222262,
+      "tag": "0018_refund_payouts",
+      "breakpoints": true
     }
   ]
 }

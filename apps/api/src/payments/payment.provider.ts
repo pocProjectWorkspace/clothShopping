@@ -33,7 +33,32 @@ export type PaymentEvent =
       method: string | null;
       raw: unknown;
     }
+  | {
+      eventId: string;
+      kind: 'refunded' | 'refund_failed';
+      providerRefundId: string;
+      providerPaymentId: string;
+      amount: number;
+      currency: string;
+      raw: unknown;
+    }
   | { eventId: string; kind: 'ignored'; raw: unknown };
+
+export interface RefundInput {
+  /** The gateway's id of the captured payment the money goes back to. */
+  providerPaymentId: string;
+  /** Minor units of `currency`; never more than was captured. */
+  amount: number;
+  currency: Currency;
+  /** Our refund id, for the gateway's records. */
+  reference: string;
+}
+
+export interface RefundResult {
+  providerRefundId: string;
+  /** `refunded` when the gateway settled it on the spot; `processing` until its webhook says so. */
+  status: 'processing' | 'refunded';
+}
 
 /** One adapter per market (Razorpay in India, the UAE gateway) plus a fake for tests and dev. */
 export interface PaymentProvider {
@@ -41,6 +66,8 @@ export interface PaymentProvider {
   createPayment(input: CreatePaymentInput): Promise<CreatedPayment>;
   /** Verifies the signature and maps the body. Throws WebhookSignatureError when it does not verify. */
   parseWebhook(request: WebhookRequest): PaymentEvent;
+  /** Sends money back to the original payment (T4.4). Throws when the gateway refuses. */
+  refund(input: RefundInput): Promise<RefundResult>;
 }
 
 export interface PaymentProviders {

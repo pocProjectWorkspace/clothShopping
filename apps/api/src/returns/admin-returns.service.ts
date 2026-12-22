@@ -14,6 +14,7 @@ import { InventoryService } from '../inventory/inventory.service';
 import type { MarketRecord } from '../market/market.types';
 import { InvoicesService } from '../invoices/invoices.service';
 import { OrdersService } from '../orders/orders.service';
+import { RefundsService } from '../refunds/refunds.service';
 import { ReturnSettlementService } from './return-settlement.service';
 import type { ReturnWithItems } from './return-rules';
 import { toReturnView } from './return-view';
@@ -41,6 +42,7 @@ export class AdminReturnsService {
     private readonly audit: AuditService,
     private readonly settlement: ReturnSettlementService,
     private readonly invoices: InvoicesService,
+    private readonly refunds: RefundsService,
   ) {}
 
   async list(market: MarketRecord, status?: ReturnStatus): Promise<AdminReturnView[]> {
@@ -245,6 +247,9 @@ export class AdminReturnsService {
       return settled;
     });
     if (outcome.kind === 'exchange') this.invoices.issueLater(outcome.exchangeOrderId);
+    if (outcome.kind === 'refund' || outcome.kind === 'exchange_sold_out') {
+      await this.refunds.kick({ id: outcome.refundId, method: 'original' });
+    }
     return this.get(market, returnId);
   }
 

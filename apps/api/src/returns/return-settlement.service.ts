@@ -3,11 +3,12 @@ import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 
 import { DRIZZLE } from '../db/db.module';
 import type { Db } from '../db/db.module';
-import { payments, refunds, returns, variants } from '../db/schema';
+import { returns, variants } from '../db/schema';
 import type { OrderRow, ReturnCondition, ReturnItemRow, ReturnRow } from '../db/schema';
 import { InventoryService, SoldOutError } from '../inventory/inventory.service';
 import { InvoicesService } from '../invoices/invoices.service';
 import { OrdersService } from '../orders/orders.service';
+import { RefundsService } from '../refunds/refunds.service';
 import type { OrderWithItems, Tx } from '../orders/orders.service';
 import { creditFor } from './credit';
 
@@ -31,6 +32,7 @@ export class ReturnSettlementService {
     private readonly orders: OrdersService,
     private readonly inventory: InventoryService,
     private readonly invoices: InvoicesService,
+    private readonly refunds: RefundsService,
   ) {}
 
   async settle(
@@ -93,46 +95,21 @@ export class ReturnSettlementService {
       }
     }
 
-    const refundId = await this.owe(tx, order, ret, credit.total, now);
+    const refundId = await this.owe(tx, order, ret, credit.total);
     return ret.kind === 'exchange'
       ? { kind: 'exchange_sold_out', refundId, creditNoteId: note.id }
       : { kind: 'refund', refundId, creditNoteId: note.id };
   }
 
-  /** The refund row T4.4 will send: to the original payment when there was one, else by bank. */
-  private async owe(
-    tx: Tx,
-    order: OrderRow,
-    ret: ReturnRow,
-    amount: number,
-    now: Date,
-  ): Promise<string> {
-    const [captured] = await tx
-      .select()
-      .from(payments)
-      .where(
-        and(
-          eq(payments.orderId, order.id),
-          eq(payments.status, 'captured'),
-          ne(payments.provider, 'cod'),
-        ),
-      )
-      .limit(1);
-    const [row] = await tx
-      .insert(refunds)
-      .values({
-        orderId: order.id,
-        returnId: ret.id,
-        paymentId: captured?.id ?? null,
-        amount,
-        currency: order.currency.trim(),
-        method: captured ? 'original' : 'bank',
-        status: 'pending',
-        reason: `${ret.kind} ${ret.id}`,
-      })
-      .returning({ id: refunds.id });
-    await tx.update(returns).set({ updatedAt: now }).where(eq(returns.id, ret.id));
-    return row!.id;
+  /** What is owed, recorded through the refunds service; the caller kicks the gateway call. */
+  private async owe(tx: Tx, order: OrderRow, ret: ReturnRow, amount: number): Promise<string> {
+    const row = await this.refunds.owe(tx, {
+      order,
+      amount,
+      reason: `${ret.kind} ${ret.id}`,
+      returnId: ret.id,
+    });
+    return row.id;
   }
 
   /**

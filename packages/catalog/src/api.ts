@@ -246,7 +246,39 @@ export interface RefundView {
   status: 'pending' | 'processing' | 'refunded' | 'failed';
   /** Set when the refund settles a return rather than a cancellation. */
   returnId: string | null;
+  /** True while a bank or wallet refund waits for the shopper's account details. */
+  needsPayoutDetails: boolean;
+  completedAt: string | null;
   createdAt: string;
+}
+
+/** What finance sees of a refund. Payout details are shown here and nowhere else. */
+export interface AdminRefundView extends RefundView {
+  orderId: string;
+  orderNumber: string;
+  market: MarketCode;
+  reason: string | null;
+  providerRefundId: string | null;
+  payoutDetails:
+    | { kind: 'bank'; accountName: string; accountNumber: string; bankCode: string | null }
+    | { kind: 'wallet'; provider: string; handle: string }
+    | null;
+  payoutReference: string | null;
+  updatedAt: string;
+}
+
+/** Refund reconciliation for a date range: what is owed, in flight, paid and stuck. */
+export interface RefundReportView {
+  market: MarketCode;
+  currency: Currency;
+  from: string;
+  to: string;
+  totals: Record<
+    'pending' | 'processing' | 'refunded' | 'failed',
+    { count: number; amount: number }
+  >;
+  byMethod: Record<'original' | 'bank' | 'wallet', { count: number; amount: number }>;
+  items: AdminRefundView[];
 }
 
 /** A parcel booked with a courier; the shopper and the warehouse both see it. */

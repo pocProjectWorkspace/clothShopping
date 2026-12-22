@@ -31,6 +31,7 @@ import { SearchModule } from './search/search.module';
 import { MeModule } from './me/me.module';
 import { MarketModule } from './market/market.module';
 import { RedisModule } from './redis/redis.module';
+import { RefundsModule } from './refunds/refunds.module';
 import { ReturnsModule } from './returns/returns.module';
 import { UsersModule } from './users/users.module';
 
@@ -58,6 +59,7 @@ import { UsersModule } from './users/users.module';
     InvoicesModule,
     FulfilmentModule,
     CancellationModule,
+    RefundsModule,
     ReturnsModule,
     DevModule,
     MeModule,

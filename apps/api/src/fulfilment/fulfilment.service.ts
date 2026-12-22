@@ -19,18 +19,20 @@ import type { Db } from '../db/db.module';
 import {
   markets,
   orders,
+  refunds,
   returns,
   shipmentEvents,
   shipments,
   variants,
   webhookEvents,
 } from '../db/schema';
-import type { OrderRow, OrderStatus, ShipmentRow, ShipmentStatus } from '../db/schema';
+import type { OrderRow, OrderStatus, RefundRow, ShipmentRow, ShipmentStatus } from '../db/schema';
 import { DOCUMENT_STORAGE } from '../documents/document-storage';
 import type { DocumentStorage } from '../documents/document-storage';
 import { InventoryService } from '../inventory/inventory.service';
 import type { MarketRecord } from '../market/market.types';
 import { OrdersService } from '../orders/orders.service';
+import { RefundsService } from '../refunds/refunds.service';
 import type { OrderWithItems, Tx } from '../orders/orders.service';
 import { toShipmentView } from './shipment-view';
 
@@ -95,6 +97,7 @@ export class FulfilmentService {
     private readonly orders: OrdersService,
     private readonly audit: AuditService,
     private readonly inventory: InventoryService,
+    private readonly refunds: RefundsService,
   ) {}
 
   private readonly log = new Logger(FulfilmentService.name);
@@ -234,7 +237,8 @@ export class FulfilmentService {
   private async applyScan(event: TrackingEvent): Promise<boolean> {
     if (event.status === 'ignored') return false;
     const scan = event.status;
-    return this.db.transaction(async (tx) => {
+    const owed: Pick<RefundRow, 'id' | 'method'>[] = [];
+    const applied = await this.db.transaction(async (tx) => {
       const [shipment] = await tx
         .select()
         .from(shipments)
@@ -286,10 +290,18 @@ export class FulfilmentService {
         );
         if (next === 'shipped')
           await this.inventory.consume(tx, { orderId: order.id, actorId: null });
+        if (next === 'rto') {
+          // The parcel is coming back: a prepaid order is refunded without being asked (docs/03).
+          const refund = await this.refunds.owe(tx, { order, amount: order.total, reason: 'rto' });
+          if (refund.method === 'original') owed.push(refund);
+          else await tx.delete(refunds).where(eq(refunds.id, refund.id));
+        }
         status = next;
       }
       return true;
     });
+    for (const refund of owed) await this.refunds.kick(refund);
+    return applied;
   }
 
   async label(orderId: string): Promise<{ shipment: ShipmentRow; body: Buffer }> {
