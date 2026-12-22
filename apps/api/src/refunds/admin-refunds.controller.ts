@@ -32,13 +32,16 @@ const DaySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 export class AdminRefundsController {
   constructor(private readonly refunds: RefundsService) {}
 
+  /** Support sees the queue with masked account details; finance and admin see them in full. */
   @Get('refunds')
   @Roles('finance', 'support', 'admin')
   async list(
+    @CurrentUser() user: AuthenticatedUser,
     @Market() market: MarketRecord,
     @Query('status', new ZodValidationPipe(StatusQuery)) status: z.infer<typeof StatusQuery>,
   ) {
-    return { items: await this.refunds.list(market, status) };
+    const showPayout = user.roles.includes('finance') || user.roles.includes('admin');
+    return { items: await this.refunds.list(market, status, showPayout) };
   }
 
   @Post('refunds/:id/complete')

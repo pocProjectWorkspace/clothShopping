@@ -186,6 +186,14 @@ describe('refunds (T4.4)', () => {
       items: AdminRefundView[];
     };
     const listed = queue.items.find((r) => r.id === refund.id)!;
+    const asSupport = (await api().get('/v1/admin/refunds?status=pending').set(support).expect(200))
+      .body as { items: AdminRefundView[] };
+    expect(asSupport.items.find((r) => r.id === refund.id)!.payoutDetails).toEqual({
+      kind: 'bank',
+      accountName: 'Asha K',
+      accountNumber: '••••7890',
+      bankCode: null,
+    });
     expect(listed).toMatchObject({
       orderNumber: o.number,
       payoutDetails: { kind: 'bank', accountNumber: '001234567890' },

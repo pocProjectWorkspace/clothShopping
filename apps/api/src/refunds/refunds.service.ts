@@ -182,7 +182,12 @@ export class RefundsService implements OnApplicationBootstrap, OnApplicationShut
     return updated!;
   }
 
-  async list(market: MarketRecord, status?: RefundStatus): Promise<AdminRefundView[]> {
+  /** `showPayout` is true only for finance and admin; everyone else sees masked account details. */
+  async list(
+    market: MarketRecord,
+    status: RefundStatus | undefined,
+    showPayout: boolean,
+  ): Promise<AdminRefundView[]> {
     const rows = await this.db
       .select({
         refund: refunds,
@@ -196,7 +201,7 @@ export class RefundsService implements OnApplicationBootstrap, OnApplicationShut
           : eq(orders.market, market.code),
       )
       .orderBy(asc(refunds.createdAt));
-    return rows.map((r) => toAdminRefundView(r.refund, r.order));
+    return rows.map((r) => toAdminRefundView(r.refund, r.order, showPayout));
   }
 
   /** Finance has paid a bank or wallet refund by hand and records the transaction reference. */

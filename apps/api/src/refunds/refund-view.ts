@@ -17,9 +17,24 @@ export function toRefundView(row: RefundRow): RefundView {
   };
 }
 
+/** Payout details are personal data: only finance (and admin) see them; others get a masked form. */
+export function maskPayout(details: RefundRow['payoutDetails']): RefundRow['payoutDetails'] {
+  if (!details) return null;
+  const last4 = (v: string) => `••••${v.slice(-4)}`;
+  return details.kind === 'bank'
+    ? {
+        kind: 'bank',
+        accountName: details.accountName,
+        accountNumber: last4(details.accountNumber),
+        bankCode: null,
+      }
+    : { kind: 'wallet', provider: details.provider, handle: last4(details.handle) };
+}
+
 export function toAdminRefundView(
   row: RefundRow,
   order: { id: string; number: string; market: AdminRefundView['market'] },
+  showPayout = true,
 ): AdminRefundView {
   return {
     ...toRefundView(row),
@@ -28,7 +43,7 @@ export function toAdminRefundView(
     market: order.market,
     reason: row.reason,
     providerRefundId: row.providerRefundId,
-    payoutDetails: row.payoutDetails,
+    payoutDetails: showPayout ? row.payoutDetails : maskPayout(row.payoutDetails),
     payoutReference: row.payoutReference,
     updatedAt: row.updatedAt.toISOString(),
   };
