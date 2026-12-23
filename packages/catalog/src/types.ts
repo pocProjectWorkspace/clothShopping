@@ -44,6 +44,10 @@ export interface MarketConfig {
   codAvailable: boolean;
   /** Largest order total (minor units) collectable at the door; null means no cap. */
   codMaxOrderValue: number | null;
+  /** Stock adjustments worth at least this (|units| × average cost, minor units) need a second approver; 0 disables. */
+  stockApprovalValue: number;
+  /** Stock adjustments of at least this many units need a second approver; 0 disables. */
+  stockApprovalUnits: number;
   /** Postal prefixes or region/area names where cash on delivery is switched off. */
   codExcludedLocations: string[];
   /** Month (1..12) the financial year starts in; invoices are numbered per year. */

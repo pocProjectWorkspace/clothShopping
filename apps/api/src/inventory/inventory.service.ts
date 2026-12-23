@@ -213,6 +213,8 @@ export class InventoryService {
       delta: number;
       reason: string;
       actorId: string | null;
+      /** The second admin who signed off a large adjustment (STK-7). */
+      approvedBy?: string | null;
     },
   ): Promise<void> {
     if (!Number.isInteger(input.delta) || input.delta === 0) {
@@ -229,6 +231,7 @@ export class InventoryService {
       qty: input.delta,
       reason: input.reason,
       actorId: input.actorId,
+      approvedBy: input.approvedBy ?? null,
     });
   }
 

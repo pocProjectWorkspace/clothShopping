@@ -278,6 +278,40 @@ export interface StockLevelView {
   updatedAt: string;
 }
 
+export const STOCK_ADJUSTMENT_REASONS = [
+  'damaged',
+  'lost',
+  'found',
+  'sample',
+  'write_off',
+  'count_correction',
+  'other',
+] as const;
+export type StockAdjustmentReason = (typeof STOCK_ADJUSTMENT_REASONS)[number];
+export type StockAdjustmentStatus = 'applied' | 'pending' | 'approved' | 'rejected';
+
+/** A manual stock adjustment request (STK-7). Small ones are applied at once; large ones wait for a second admin. */
+export interface StockAdjustmentView {
+  id: string;
+  variantId: string;
+  sku: string;
+  productTitle: string;
+  size: string;
+  colour: string;
+  delta: number;
+  reason: StockAdjustmentReason;
+  note: string | null;
+  /** |delta| × weighted average cost at request time, minor units. */
+  value: number;
+  currency: Currency;
+  status: StockAdjustmentStatus;
+  requestedBy: string;
+  decidedBy: string | null;
+  decisionNote: string | null;
+  createdAt: string;
+  decidedAt: string | null;
+}
+
 /** A variant as the console edits it: every field, live or not, with prices per market. */
 export interface AdminVariantView {
   id: string;

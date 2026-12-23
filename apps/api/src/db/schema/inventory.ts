@@ -1,3 +1,4 @@
+import { STOCK_ADJUSTMENT_REASONS } from '@kapda/catalog';
 import type { MarketCode } from '@kapda/catalog';
 import { sql } from 'drizzle-orm';
 import {
@@ -139,7 +140,43 @@ export const stockReservations = pgTable(
   ],
 );
 
+export const STOCK_ADJUSTMENT_STATUSES = ['applied', 'pending', 'approved', 'rejected'] as const;
+export const stockAdjustmentReason = pgEnum('stock_adjustment_reason', STOCK_ADJUSTMENT_REASONS);
+export const stockAdjustmentStatus = pgEnum('stock_adjustment_status', STOCK_ADJUSTMENT_STATUSES);
+
+/**
+ * Manual adjustment requests (STK-7). Small ones apply at once; those above the market's approval
+ * value or unit count wait for a different admin. The movement carries `approved_by` when applied.
+ */
+export const stockAdjustments = pgTable(
+  'stock_adjustments',
+  {
+    id: uuid('id').primaryKey(),
+    warehouseId: uuid('warehouse_id')
+      .notNull()
+      .references(() => warehouses.id),
+    variantId: uuid('variant_id')
+      .notNull()
+      .references(() => variants.id),
+    delta: integer('delta').notNull(),
+    reason: stockAdjustmentReason('reason').notNull(),
+    note: text('note'),
+    /** |delta| × weighted average cost when requested, minor units. */
+    value: bigint('value', { mode: 'number' }).notNull().default(0),
+    status: stockAdjustmentStatus('status').notNull(),
+    requestedBy: uuid('requested_by')
+      .notNull()
+      .references(() => users.id),
+    decidedBy: uuid('decided_by').references(() => users.id),
+    decisionNote: text('decision_note'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+  },
+  (t) => [index('stock_adjustments_status_idx').on(t.warehouseId, t.status, t.createdAt)],
+);
+
 export type WarehouseRow = typeof warehouses.$inferSelect;
+export type StockAdjustmentRow = typeof stockAdjustments.$inferSelect;
 export type StockLevelRow = typeof stockLevels.$inferSelect;
 export type StockMovementRow = typeof stockMovements.$inferSelect;
 export type StockReservationRow = typeof stockReservations.$inferSelect;

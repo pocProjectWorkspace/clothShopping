@@ -9,6 +9,8 @@ import type {
   Page,
   RefundReportView,
   ShipmentView,
+  StockAdjustmentReason,
+  StockAdjustmentView,
   StockLevelView,
   WarehouseQueueEntryView,
 } from '@kapda/catalog';
@@ -222,3 +224,29 @@ export const saveStockSettings = (
   body: { binLocation: string | null; reorderPoint: number; reorderQty: number },
 ) =>
   authedFetch<StockLevelView>(`/v1/admin/inventory/levels/${variantId}`, { method: 'PUT', body });
+
+export const requestAdjustment = (body: {
+  variantId: string;
+  delta: number;
+  reason: StockAdjustmentReason;
+  note?: string;
+}) => authedFetch<StockAdjustmentView>('/v1/admin/inventory/adjustments', { method: 'POST', body });
+
+export const fetchAdjustments = async (status?: string) =>
+  (
+    await authedFetch<{ items: StockAdjustmentView[] }>('/v1/admin/inventory/adjustments', {
+      query: { status: status || undefined },
+    })
+  ).items;
+
+export const approveAdjustment = (id: string) =>
+  authedFetch<StockAdjustmentView>(`/v1/admin/inventory/adjustments/${id}/approve`, {
+    method: 'POST',
+    body: {},
+  });
+
+export const rejectAdjustment = (id: string, note: string) =>
+  authedFetch<StockAdjustmentView>(`/v1/admin/inventory/adjustments/${id}/reject`, {
+    method: 'POST',
+    body: { note },
+  });

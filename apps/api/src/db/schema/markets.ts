@@ -44,6 +44,10 @@ export const markets = pgTable('markets', {
   codMaxOrderValue: bigint('cod_max_order_value', { mode: 'number' }),
   /** Postal prefixes or region/area names where cash on delivery is off; see cod-rules.ts. */
   codExcludedLocations: jsonb('cod_excluded_locations').$type<string[]>().notNull().default([]),
+  /** Stock adjustments worth at least this (minor units) need a second approver; 0 disables (STK-7). */
+  stockApprovalValue: bigint('stock_approval_value', { mode: 'number' }).notNull().default(0),
+  /** Stock adjustments of at least this many units need a second approver; 0 disables. */
+  stockApprovalUnits: integer('stock_approval_units').notNull().default(0),
   /** Month (1..12) the financial year starts in; invoices are numbered per year. */
   fyStartMonth: integer('fy_start_month').notNull().default(1),
   deliveryDaysMin: integer('delivery_days_min').notNull(),

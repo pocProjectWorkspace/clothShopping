@@ -1,17 +1,20 @@
 'use client';
 
-import { t } from '@kapda/catalog';
-import type { StockLevelView } from '@kapda/catalog';
+import { STOCK_ADJUSTMENT_REASONS, t } from '@kapda/catalog';
+import type { MessageKey, StockAdjustmentReason, StockLevelView } from '@kapda/catalog';
+import Link from 'next/link';
 import { useState } from 'react';
 
 import { DataTable, useList } from '@/components/DataTable';
 import type { Column } from '@/components/DataTable';
-import { fetchStockLevels, saveStockSettings } from '@/lib/admin-api';
+import { fetchStockLevels, requestAdjustment, saveStockSettings } from '@/lib/admin-api';
 import { ApiError } from '@/lib/api';
 
 const input = 'rounded-card border border-line bg-white px-3 py-2 text-base';
 const button =
   'tap inline-flex items-center justify-center rounded-pill px-4 text-sm font-bold disabled:opacity-50';
+
+type Editing = { id: string; kind: 'settings' | 'adjust' } | null;
 
 export default function InventoryPage() {
   const [q, setQ] = useState('');
@@ -21,13 +24,30 @@ export default function InventoryPage() {
     async () => (await fetchStockLevels({ q: search, low, pageSize: 200 })).items,
     [search, low],
   );
-  const [editing, setEditing] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Editing>(null);
   const [draft, setDraft] = useState({ binLocation: '', reorderPoint: 0, reorderQty: 0 });
+  const [adjust, setAdjust] = useState<{
+    delta: string;
+    reason: StockAdjustmentReason;
+    note: string;
+  }>({
+    delta: '',
+    reason: 'damaged',
+    note: '',
+  });
   const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const open = (row: StockLevelView) => {
-    setEditing(row.variantId);
+  const fail = (err: unknown) =>
+    setNotice({
+      kind: 'error',
+      text: t('admin.inventory.failed', {
+        reason: err instanceof ApiError ? err.body.message : '',
+      }),
+    });
+
+  const openSettings = (row: StockLevelView) => {
+    setEditing({ id: row.variantId, kind: 'settings' });
     setDraft({
       binLocation: row.binLocation ?? '',
       reorderPoint: row.reorderPoint,
@@ -36,7 +56,7 @@ export default function InventoryPage() {
     setNotice(null);
   };
 
-  const save = async (row: StockLevelView) => {
+  const saveSettings = async (row: StockLevelView) => {
     setBusy(true);
     try {
       const saved = await saveStockSettings(row.variantId, {
@@ -48,12 +68,33 @@ export default function InventoryPage() {
       setEditing(null);
       setNotice({ kind: 'ok', text: t('admin.inventory.saved', { sku: row.sku }) });
     } catch (err) {
-      setNotice({
-        kind: 'error',
-        text: t('admin.inventory.failed', {
-          reason: err instanceof ApiError ? err.body.message : '',
-        }),
+      fail(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submitAdjustment = async (row: StockLevelView) => {
+    setBusy(true);
+    try {
+      const result = await requestAdjustment({
+        variantId: row.variantId,
+        delta: Number(adjust.delta),
+        reason: adjust.reason,
+        ...(adjust.note.trim() ? { note: adjust.note.trim() } : {}),
       });
+      setEditing(null);
+      setAdjust({ delta: '', reason: 'damaged', note: '' });
+      setNotice({
+        kind: 'ok',
+        text:
+          result.status === 'applied'
+            ? t('admin.inventory.adjustmentApplied', { sku: row.sku, delta: result.delta })
+            : t('admin.inventory.adjustmentPending', { sku: row.sku, delta: result.delta }),
+      });
+      if (result.status === 'applied') list.reload();
+    } catch (err) {
+      fail(err);
     } finally {
       setBusy(false);
     }
@@ -114,8 +155,15 @@ export default function InventoryPage() {
 
   return (
     <section>
-      <h1 className="text-xl font-extrabold">{t('admin.inventory.title')}</h1>
-      <p className="mt-1 mb-4 text-sm text-muted">{t('admin.inventory.hint')}</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-extrabold">{t('admin.inventory.title')}</h1>
+          <p className="mt-1 mb-4 text-sm text-muted">{t('admin.inventory.hint')}</p>
+        </div>
+        <Link href="/inventory/adjustments" className={`${button} border-2 border-ink`}>
+          {t('admin.inventory.adjustments')}
+        </Link>
+      </div>
       <form
         role="search"
         className="mb-4 flex flex-wrap items-center gap-2"
@@ -164,23 +212,100 @@ export default function InventoryPage() {
         onRetry={list.reload}
         pageSize={50}
         actions={(r) => (
-          <button
-            type="button"
-            onClick={() => open(r)}
-            className={`${button} border-2 border-ink`}
-            aria-label={`${t('admin.inventory.edit')} ${r.sku}`}
-          >
-            {t('admin.inventory.edit')}
-          </button>
+          <span className="inline-flex gap-2">
+            <button
+              type="button"
+              onClick={() => openSettings(r)}
+              className={`${button} border-2 border-ink`}
+              aria-label={`${t('admin.inventory.edit')} ${r.sku}`}
+            >
+              {t('admin.inventory.edit')}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setEditing({ id: r.variantId, kind: 'adjust' });
+                setNotice(null);
+              }}
+              className={`${button} bg-coral text-white`}
+              aria-label={`${t('admin.inventory.adjust')} ${r.sku}`}
+            >
+              {t('admin.inventory.adjust')}
+            </button>
+          </span>
         )}
-        expanded={(r) =>
-          editing === r.variantId ? (
+        expanded={(r) => {
+          if (editing?.id !== r.variantId) return null;
+          if (editing.kind === 'adjust') {
+            return (
+              <form
+                className="flex flex-wrap items-end gap-3"
+                aria-label={t('admin.inventory.adjustTitle', { sku: r.sku })}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void submitAdjustment(r);
+                }}
+              >
+                <label className="flex flex-col gap-1 text-sm font-semibold">
+                  {t('admin.inventory.delta')}
+                  <input
+                    type="number"
+                    required
+                    step={1}
+                    value={adjust.delta}
+                    onChange={(e) => setAdjust({ ...adjust, delta: e.target.value })}
+                    className={`${input} w-40`}
+                  />
+                </label>
+                <label className="flex flex-col gap-1 text-sm font-semibold">
+                  {t('admin.inventory.reason')}
+                  <select
+                    value={adjust.reason}
+                    onChange={(e) =>
+                      setAdjust({ ...adjust, reason: e.target.value as StockAdjustmentReason })
+                    }
+                    className={input}
+                  >
+                    {STOCK_ADJUSTMENT_REASONS.map((reason) => (
+                      <option key={reason} value={reason}>
+                        {t(`admin.inventory.reason.${reason}` as MessageKey)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="flex flex-1 flex-col gap-1 text-sm font-semibold">
+                  {t('admin.inventory.note')}
+                  <input
+                    value={adjust.note}
+                    maxLength={500}
+                    onChange={(e) => setAdjust({ ...adjust, note: e.target.value })}
+                    className={input}
+                  />
+                </label>
+                <button
+                  type="submit"
+                  disabled={busy || adjust.delta === '' || Number(adjust.delta) === 0}
+                  className={`${button} bg-ink text-white`}
+                >
+                  {t('admin.inventory.submitAdjustment')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditing(null)}
+                  className={`${button} border-2 border-ink`}
+                >
+                  {t('admin.inventory.cancel')}
+                </button>
+              </form>
+            );
+          }
+          return (
             <form
               className="flex flex-wrap items-end gap-3"
               aria-label={`${t('admin.inventory.edit')} ${r.sku}`}
               onSubmit={(e) => {
                 e.preventDefault();
-                void save(r);
+                void saveSettings(r);
               }}
             >
               <label className="flex flex-col gap-1 text-sm font-semibold">
@@ -223,8 +348,8 @@ export default function InventoryPage() {
                 {t('admin.inventory.cancel')}
               </button>
             </form>
-          ) : null
-        }
+          );
+        }}
       />
     </section>
   );

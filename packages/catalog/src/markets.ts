@@ -77,6 +77,8 @@ export const markets: Record<MarketCode, MarketConfig> = {
     codAvailable: true,
     // Rs 10,000: cash above that is refused by most courier COD programmes.
     codMaxOrderValue: 1_000_000,
+    stockApprovalValue: 2_000_000,
+    stockApprovalUnits: 25,
     // Andaman and Nicobar PINs (744xxx): couriers collect no cash there.
     codExcludedLocations: ['744'],
     // Indian financial year: 1 April to 31 March.
@@ -104,6 +106,8 @@ export const markets: Record<MarketCode, MarketConfig> = {
     codAvailable: true,
     // AED 1,000 cap on cash collection.
     codMaxOrderValue: 100_000,
+    stockApprovalValue: 100_000,
+    stockApprovalUnits: 25,
     codExcludedLocations: [],
     financialYearStartMonth: 1,
     deliveryDays: { min: 2, max: 4 },
