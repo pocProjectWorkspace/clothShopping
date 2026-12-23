@@ -72,6 +72,10 @@ export class AdminReturnsController {
     res
       .status(200)
       .setHeader('Content-Type', stored.contentType)
+      // Shopper-supplied bytes: never sniffed, never scripted, shown as a plain image.
+      .setHeader('X-Content-Type-Options', 'nosniff')
+      .setHeader('Content-Security-Policy', "default-src 'none'; sandbox")
+      .setHeader('Content-Disposition', 'inline')
       .setHeader('Cache-Control', 'private, no-store')
       .send(stored.body);
   }

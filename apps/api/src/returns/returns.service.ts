@@ -17,7 +17,7 @@ import { DOCUMENT_STORAGE } from '../documents/document-storage';
 import type { DocumentStorage } from '../documents/document-storage';
 import { InventoryService } from '../inventory/inventory.service';
 import type { MarketRecord } from '../market/market.types';
-import { UPLOAD_CONTENT_TYPES } from '../media/media-keys';
+import { UPLOAD_CONTENT_TYPES, matchesImageType } from '../media/media-keys';
 import { OrdersService } from '../orders/orders.service';
 import type { OrderWithItems } from '../orders/orders.service';
 import type { RequestReturnBody } from './dto/request-return.body';
@@ -58,6 +58,9 @@ export class ReturnsService {
     if (body.length === 0) throw problem('photo_empty', 'The photo is empty');
     if (body.length > MAX_RETURN_PHOTO_BYTES) {
       throw problem('photo_too_large', 'Photos must be 5 MB or smaller');
+    }
+    if (!matchesImageType(contentType, body)) {
+      throw problem('photo_type', 'The file is not the image type it claims to be');
     }
     const key = `${photoPrefix(market.code, userId)}${uuidv7()}.${ext}`;
     await this.storage.put(key, body, contentType);

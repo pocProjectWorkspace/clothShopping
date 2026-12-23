@@ -232,6 +232,14 @@ describe('return and exchange requests (T4.3a)', () => {
       .set('Content-Type', 'text/plain')
       .send('nope')
       .expect(400);
+    // A file that says PNG but is not one is refused before it is stored.
+    await api()
+      .post(`/v1/orders/${order.id}/returns/photos`)
+      .set(h2)
+      .set('Content-Type', 'image/png')
+      .send(Buffer.from('<svg onload=alert(1)></svg>'))
+      .expect(422)
+      .expect((res) => expect(res.body.code).toBe('photo_type'));
   });
 
   describe('support decides and the warehouse receives (T4.3b)', () => {
