@@ -1,3 +1,7 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
 # kapda: single-brand clothing store (India + UAE)
 
 `kapda` is a placeholder brand name. This is a **single store that sells its own products**. There are no outside sellers, no seller panel and no payouts. India (`IN`, INR, GST) and the UAE (`AE`, AED, 5% VAT) run as **two markets on one codebase**, and each market has its own deployment, database and warehouse. Shoppers use the web app (a PWA) and, from phase 7, a mobile app for iOS and Android that calls the same API.
@@ -54,7 +58,29 @@ pnpm lint
 pnpm build
 ```
 
-Once task T1.2 lands, `docker compose up -d` starts Postgres, Redis and OpenSearch locally.
+`docker compose up -d` starts Postgres (5433), Redis (6380) and OpenSearch (9200) locally; the odd ports avoid clashing with native installs. Copy `apps/api/.env.example` to `apps/api/.env` first. The README covers the rest of local setup.
+
+## Working locally
+
+- **Shared packages are consumed from `dist`.** After editing `packages/catalog` (types, `src/api.ts`, the `en` message file) run `pnpm --filter @kapda/catalog build`; after editing `packages/ui` run `pnpm --filter @kapda/ui build`. Otherwise apps and tests see the old build.
+- **Run `pnpm format` before `pnpm lint`**: lint includes `prettier --check`, eslint, both package builds and `pnpm -r typecheck`.
+- **One unit test file**: `cd apps/api && npx vitest run src/catalogue/csv.spec.ts` (same shape in `apps/web`, `apps/admin`, `packages/*`).
+- **One API e2e file**: `cd apps/api && npx vitest run --config vitest.e2e.config.ts test/refunds.e2e-spec.ts`. The e2e global setup migrates `kapda_test` from zero, seeds it and reindexes OpenSearch, so even a single file takes about a minute. The full run is 3 to 7 minutes on a laptop; `test/search-index.e2e-spec.ts` only passes alone locally (it is fine in CI), so run the rest with `--exclude test/search-index.e2e-spec.ts` and that file by itself.
+- **E2E suites run in parallel against one database.** Conventions in `apps/api/test/helpers.ts`: each suite owns a phone-number series (the comment at the top lists them) and the seeded variants it may move stock on. A new suite takes a new series and either a fresh variant it creates or one nobody else owns, and cleans up anything it added that other suites count (seeded product and stock totals are asserted elsewhere). `createTestApp()` in `test/app.ts` gives each app its own BullMQ queue prefix and empties those queues on close.
+- **Migrations**: edit `apps/api/src/db/schema/*`, then `cd apps/api && pnpm db:generate --name <snake_name>` (needs `DATABASE_URL` set, any value works for generation), check the SQL in `apps/api/drizzle`, then `pnpm db:migrate`. Seeds: `pnpm db:seed`, then `pnpm search:reindex`.
+- **Browser tests** need built apps: `pnpm --filter api build`, `pnpm --filter web build`, `pnpm --filter admin build`, then `pnpm --filter web test:e2e` or `pnpm --filter admin test:e2e`. Playwright starts the built API (`node dist/main.js`) and the Next apps itself (web on 3100 for the web suite; admin on 3100 plus web on 3000 for the admin suite) and reuses servers already running locally. Both suites sign in with the fake OTP read from `GET /v1/dev/otp`; the admin suite grants itself a staff role with `POST /v1/dev/staff` and computes TOTP codes with `apps/api/src/auth/totp.ts`.
+- **CI** (`.github/workflows/ci.yml`) runs lint, unit tests, build, the API e2e suite, a web smoke job per market and an admin smoke job on every push to `main`. Check it after pushing: `gh run list --branch main --limit 3`.
+
+## How the code fits together
+
+- **API request path.** `MarketMiddleware` resolves the market (host, then `X-Market`, then `MARKET_DEFAULT`) and loads the `markets` row; controllers read it with the `@Market()` decorator (`MarketRecord` from `src/market/market.types`). Every input goes through `ZodValidationPipe`; a failed check answers 400 with `{ message: 'Validation failed', issues }`. `HttpExceptionFilter` passes object bodies through, so services can attach fields such as `reason` or `errors`.
+- **Staff access.** `AuthGuard` plus `RolesGuard` with `@Roles(...)`. Staff sessions must be stepped up with TOTP: `/v1/admin/*` answers 403 with `reason: 'totp_enrolment_required'` or `'totp_required'` until then, and the admin app's `probeStaff()` reads that field. `AuditService` is global: pass the transaction so the audit row lands with the change. Dev-only helpers live in `src/dev` and only exist when the SMS or courier provider is in fake mode.
+- **Database access.** Drizzle through the `DRIZZLE` token (`Db`), transactions typed as `Tx` (exported from `src/orders/orders.service.ts`). Ids are UUIDv7 from `src/db/uuid.ts`. Money columns are `bigint` in `number` mode; `market` columns are `char(2)` and need `.trim()` when compared in JavaScript.
+- **Catalogue and search.** The shopper catalogue is read through `CATALOGUE_REPOSITORY` (`PostgresCatalogueRepository.hydrate`) and shaped by `CatalogueService`; shoppers only see products that are `live`, switched on in their market, and have an image and a priced variant. Anything that changes what shoppers see calls `CatalogueEvents.productChanged(productId)` after its transaction commits; `SearchIndexer` listens and rewrites one OpenSearch document per market (or deletes it). Admin product writes live in `src/catalogue/admin-products.service.ts` and the CSV sheet in `product-sheet.service.ts`.
+- **Orders and stock.** `OrdersService.transition` is the only way to change an order's status; it writes `order_events` and calls registered `TransitionListener`s inside the transaction (notifications hang off this). `InventoryService` is the only writer of `stock_levels`: `reserve`, `release`, `consume`, `receive`, `adjust` each lock rows and append a `stock_movements` row in the caller's transaction; `on_hand - reserved` is what can be sold.
+- **Background work.** BullMQ queues are declared in `src/jobs/queue.module.ts` (payments, orders, refunds, notifications) with a configurable `QUEUE_PREFIX`; workers and repeatable sweeps live next to the service they serve (`src/refunds`, `src/notifications`, `src/payments`).
+- **Partners.** `PaymentProvider`, `CourierProvider`, `SmsProvider` and the notification channel providers each have a live adapter per market and a fake used when `*_MODE=fake`; production config refuses fake modes. Webhooks are verified, stored in `webhook_events`, then processed.
+- **Web and admin apps.** Both are thin Next.js 16 clients over the API. `apps/web` uses Cache Components and keeps hidden routes mounted, so Playwright locators are scoped to `getByRole('main')` (see `apps/web/AGENTS.md`). `apps/admin` is client-rendered with a Zustand session store, `authedFetch` (one refresh on 401) and a sidebar built from `src/lib/nav.ts` by role; its list screens share `src/components/DataTable.tsx`. All user-facing strings come from `t()` in `packages/catalog` (`src/messages/en.ts`).
 
 ## Rules that always apply
 
