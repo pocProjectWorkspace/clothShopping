@@ -9,6 +9,7 @@ import type {
   Page,
   RefundReportView,
   ShipmentView,
+  StockLevelView,
   WarehouseQueueEntryView,
 } from '@kapda/catalog';
 
@@ -204,3 +205,20 @@ export const importProductSheet = (csv: string) =>
     method: 'POST',
     raw: { contentType: 'text/csv', body: csv },
   });
+
+// Inventory (T5.3b)
+
+export const fetchStockLevels = (query: { q?: string; low?: boolean; pageSize?: number }) =>
+  authedFetch<Page<StockLevelView>>('/v1/admin/inventory/levels', {
+    query: {
+      q: query.q || undefined,
+      low: query.low ? 'true' : undefined,
+      pageSize: query.pageSize,
+    },
+  });
+
+export const saveStockSettings = (
+  variantId: string,
+  body: { binLocation: string | null; reorderPoint: number; reorderQty: number },
+) =>
+  authedFetch<StockLevelView>(`/v1/admin/inventory/levels/${variantId}`, { method: 'PUT', body });

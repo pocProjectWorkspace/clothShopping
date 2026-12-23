@@ -31,6 +31,7 @@ export function toSearchDocument(
   product: Product,
   market: MarketCode,
   categoryName?: string,
+  inStock = true,
 ): SearchDocument | null {
   const price = fromPrice(product, market);
   const image = product.media[0];
@@ -49,8 +50,7 @@ export function toSearchDocument(
     price,
     rating: product.rating,
     ratingCount: product.ratingCount,
-    // Stock levels arrive with the inventory module (T5.3); until then everything is purchasable.
-    inStock: true,
+    inStock,
     image,
     mediaCount: product.media.length,
     text: [product.title, name, ...Object.values(product.attributes), product.description].join(

@@ -26,10 +26,10 @@ export class WishlistService {
       .orderBy(asc(wishlistItems.createdAt));
     const full = await this.repo.hydrate(rows.map((r) => r.productId));
     const order = new Map(rows.map((r, i) => [r.productId, i]));
-    return full
+    const sold = full
       .filter((p) => p.markets[market.code].active)
-      .sort((a, b) => order.get(a.id)! - order.get(b.id)!)
-      .map((p) => this.catalogue.summary(p, market.code));
+      .sort((a, b) => order.get(a.id)! - order.get(b.id)!);
+    return this.catalogue.summaries(sold, market.code);
   }
 
   /** Replaces the whole set. Every id must be a live product. */

@@ -26,6 +26,8 @@ export interface ProductSummaryView {
   ratingCount: number;
   image: MediaItem;
   price: FromPrice;
+  /** Some size can still be bought: on hand minus reserved in this market's warehouse. */
+  inStock: boolean;
 }
 
 export interface VariantView {
@@ -34,6 +36,7 @@ export interface VariantView {
   size: string;
   colour: string;
   price: { amount: number; mrp: number; currency: Currency; discountPercent: number };
+  inStock: boolean;
 }
 
 export interface ProductDetailView extends Omit<ProductSummaryView, 'image'> {
@@ -252,6 +255,27 @@ export interface RefundView {
   needsPayoutDetails: boolean;
   completedAt: string | null;
   createdAt: string;
+}
+
+/** Stock of one variant in the market's warehouse, as the console's Inventory screen lists it (T5.3b). */
+export interface StockLevelView {
+  variantId: string;
+  sku: string;
+  productId: string;
+  productTitle: string;
+  size: string;
+  colour: string;
+  onHand: number;
+  reserved: number;
+  available: number;
+  binLocation: string | null;
+  reorderPoint: number;
+  reorderQty: number;
+  /** Weighted average cost in minor units. */
+  avgCost: number;
+  /** Available stock is at or below the reorder point (when one is set). */
+  low: boolean;
+  updatedAt: string;
 }
 
 /** A variant as the console edits it: every field, live or not, with prices per market. */

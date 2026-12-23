@@ -1,10 +1,11 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { OnModuleInit } from '@nestjs/common';
 import { marketCodes } from '@kapda/catalog';
-import type { MarketCode } from '@kapda/catalog';
+import type { MarketCode, Product } from '@kapda/catalog';
 
 import { CatalogueEvents } from '../catalogue/catalogue.events';
 import { PostgresCatalogueRepository } from '../catalogue/postgres-catalogue.repository';
+import { InventoryService } from '../inventory/inventory.service';
 import { productIndexBody } from './index-settings';
 import { toSearchDocument } from './search-document';
 import { SEARCH_CLIENT, SearchIndexNames } from './search-client';
@@ -24,7 +25,21 @@ export class SearchIndexer implements OnModuleInit {
     private readonly names: SearchIndexNames,
     private readonly repo: PostgresCatalogueRepository,
     private readonly events: CatalogueEvents,
+    private readonly inventory: InventoryService,
   ) {}
+
+  /** Which of these products have a sellable unit in the market's warehouse (T5.3b). */
+  private async inStock(products: Product[], market: MarketCode): Promise<Set<string>> {
+    const ids = products.flatMap((p) => p.variants.map((v) => v.id));
+    if (ids.length === 0) return new Set();
+    const warehouse = await this.inventory.warehouseFor(market);
+    const available = await this.inventory.available(ids, warehouse.id);
+    return new Set(
+      products
+        .filter((p) => p.variants.some((v) => (available.get(v.id) ?? 0) > 0))
+        .map((p) => p.id),
+    );
+  }
 
   async onModuleInit(): Promise<void> {
     this.events.onProductChanged((id) => this.indexProduct(id));
@@ -67,8 +82,14 @@ export class SearchIndexer implements OnModuleInit {
       let count = 0;
       for (let i = 0; i < ids.length; i += CHUNK) {
         const products = await this.repo.hydrate(ids.slice(i, i + CHUNK), { liveOnly: true });
+        const stocked = await this.inStock(products, market);
         const body = products.flatMap((p) => {
-          const doc = toSearchDocument(p, market, categoryNames.get(p.categoryId));
+          const doc = toSearchDocument(
+            p,
+            market,
+            categoryNames.get(p.categoryId),
+            stocked.has(p.id),
+          );
           return doc ? [{ index: { _index: index, _id: p.id } }, doc] : [];
         });
         if (body.length === 0) continue;
@@ -93,7 +114,10 @@ export class SearchIndexer implements OnModuleInit {
       const category = product ? await this.repo.getCategoryById(product.categoryId) : null;
       for (const market of marketCodes) {
         const alias = this.names.alias(market);
-        const doc = product ? toSearchDocument(product, market, category?.name) : null;
+        const stocked = product ? await this.inStock([product], market) : new Set<string>();
+        const doc = product
+          ? toSearchDocument(product, market, category?.name, stocked.has(product.id))
+          : null;
         if (doc) {
           // require_alias: a missing alias is an error, never a stray index with the alias's name.
           await this.client.index({

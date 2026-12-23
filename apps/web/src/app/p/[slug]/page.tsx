@@ -31,6 +31,7 @@ async function ProductView({ params }: { params: Params }) {
   const variants = product.variants.map((v) => ({
     id: v.id,
     size: v.size,
+    inStock: v.inStock,
     amount: v.price.amount,
     mrp: v.price.mrp,
     discountPercent: v.price.discountPercent,

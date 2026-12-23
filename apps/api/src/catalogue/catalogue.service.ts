@@ -13,6 +13,7 @@ import type {
 
 import { CATALOGUE_REPOSITORY } from './catalogue.repository';
 import type { CatalogueRepository } from './catalogue.repository';
+import { InventoryService } from '../inventory/inventory.service';
 import type { MarketRecord } from '../market/market.types';
 import type { ListProductsQuery } from './dto/list-products.query';
 
@@ -25,7 +26,34 @@ export type {
 
 @Injectable()
 export class CatalogueService {
-  constructor(@Inject(CATALOGUE_REPOSITORY) private readonly repo: CatalogueRepository) {}
+  private readonly warehouseIds = new Map<MarketCode, Promise<string>>();
+
+  constructor(
+    @Inject(CATALOGUE_REPOSITORY) private readonly repo: CatalogueRepository,
+    private readonly inventory: InventoryService,
+  ) {}
+
+  /** Units that can still be sold, per variant, in the market's warehouse (STK-1, T5.3b). */
+  async availability(
+    products: readonly Product[],
+    market: MarketCode,
+  ): Promise<Map<string, number>> {
+    const ids = products.flatMap((p) => p.variants.map((v) => v.id));
+    if (ids.length === 0) return new Map();
+    let warehouse = this.warehouseIds.get(market);
+    if (!warehouse) {
+      warehouse = this.inventory.warehouseFor(market).then((w) => w.id);
+      this.warehouseIds.set(market, warehouse);
+      warehouse.catch(() => this.warehouseIds.delete(market));
+    }
+    return this.inventory.available(ids, await warehouse);
+  }
+
+  /** Listing cards for products already known to be sold in the market. */
+  async summaries(products: readonly Product[], market: MarketCode): Promise<ProductSummaryView[]> {
+    const available = await this.availability(products, market);
+    return products.map((p) => toSummary(p, market, inStock(p, available)));
+  }
 
   async listCategories(): Promise<{ items: CategoryView[] }> {
     const categories = await this.repo.listCategories();
@@ -45,23 +73,18 @@ export class CatalogueService {
       page: query.page,
       pageSize: query.pageSize,
     });
-    return { ...page, items: page.items.map((p) => toSummary(p, market.code)) };
+    return { ...page, items: await this.summaries(page.items, market.code) };
   }
 
   /** Cards for explicit ids (wishlist, recently viewed), in the asked order, only those sold here. */
   private async listByIds(market: MarketRecord, ids: string[]): Promise<Page<ProductSummaryView>> {
     const found = await this.repo.findProducts(ids);
     const byId = new Map(found.map((p) => [p.id, p]));
-    const items = ids
+    const sold = ids
       .map((id) => byId.get(id))
-      .filter((p): p is Product => p !== undefined && p.markets[market.code].active)
-      .map((p) => toSummary(p, market.code));
+      .filter((p): p is Product => p !== undefined && p.markets[market.code].active);
+    const items = await this.summaries(sold, market.code);
     return { items, total: items.length, page: 1, pageSize: Math.max(1, ids.length) };
-  }
-
-  /** A listing card for a product in a market. */
-  summary(product: Product, market: MarketCode): ProductSummaryView {
-    return toSummary(product, market);
   }
 
   async getProduct(market: MarketRecord, slug: string): Promise<ProductDetailView | null> {
@@ -70,8 +93,11 @@ export class CatalogueService {
     // The console refuses to switch on a product without an image or price; if one slips through
     // (say the last image was detached later) shoppers get "not found" rather than an error.
     if (!product.media[0] || !fromPrice(product, market.code)) return null;
-    const category = await this.repo.getCategoryById(product.categoryId);
-    return toDetail(product, category, market);
+    const [category, available] = await Promise.all([
+      this.repo.getCategoryById(product.categoryId),
+      this.availability([product], market.code),
+    ]);
+    return toDetail(product, category, market, available);
   }
 }
 
@@ -79,7 +105,11 @@ function toCategoryView(c: Category): CategoryView {
   return { id: c.id, slug: c.slug, name: c.name, image: c.image, position: c.position };
 }
 
-function toSummary(p: Product, market: MarketCode): ProductSummaryView {
+function inStock(p: Product, available: Map<string, number>): boolean {
+  return p.variants.some((v) => (available.get(v.id) ?? 0) > 0);
+}
+
+function toSummary(p: Product, market: MarketCode, inStock: boolean): ProductSummaryView {
   const price = fromPrice(p, market);
   if (!price || !p.media[0])
     throw new Error(`Product ${p.slug} has no price or media in ${market}`);
@@ -92,12 +122,18 @@ function toSummary(p: Product, market: MarketCode): ProductSummaryView {
     ratingCount: p.ratingCount,
     image: p.media[0],
     price,
+    inStock,
   };
 }
 
-function toDetail(p: Product, category: Category | null, rules: MarketRecord): ProductDetailView {
+function toDetail(
+  p: Product,
+  category: Category | null,
+  rules: MarketRecord,
+  available: Map<string, number>,
+): ProductDetailView {
   const market = rules.code;
-  const { image: _image, ...summary } = toSummary(p, market);
+  const { image: _image, ...summary } = toSummary(p, market, inStock(p, available));
   const marketFlags = p.markets[market];
   return {
     ...summary,
@@ -117,6 +153,7 @@ function toDetail(p: Product, category: Category | null, rules: MarketRecord): P
         currency: rules.currency,
         discountPercent: discountPercent(v.prices[market].amount, v.prices[market].mrp),
       },
+      inStock: (available.get(v.id) ?? 0) > 0,
     })),
     sizeChart: category?.sizeChart ?? null,
     delivery: { minDays: rules.deliveryDaysMin, maxDays: rules.deliveryDaysMax },

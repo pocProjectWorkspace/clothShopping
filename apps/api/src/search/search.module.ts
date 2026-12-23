@@ -3,6 +3,7 @@ import type { OnApplicationShutdown } from '@nestjs/common';
 import { Client } from '@opensearch-project/opensearch';
 
 import { CatalogueModule } from '../catalogue/catalogue.module';
+import { InventoryModule } from '../inventory/inventory.module';
 import { APP_CONFIG } from '../config/config';
 import type { AppConfig } from '../config/config';
 import { SEARCH_CLIENT, SearchIndexNames } from './search-client';
@@ -16,7 +17,7 @@ export type { SearchClient } from './search-client';
 
 @Global()
 @Module({
-  imports: [CatalogueModule],
+  imports: [CatalogueModule, InventoryModule],
   controllers: [SearchController],
   providers: [
     {

@@ -10,6 +10,7 @@ import { useBag } from '@/lib/bag';
 export interface VariantOption {
   id: string;
   size: string;
+  inStock: boolean;
   amount: number;
   mrp: number;
   discountPercent: number;
@@ -30,7 +31,7 @@ export function ProductActions({
 }) {
   const { add } = useBag();
   const [selected, setSelected] = useState<string | null>(
-    variants.length === 1 ? variants[0]!.id : null,
+    variants.length === 1 && variants[0]!.inStock ? variants[0]!.id : null,
   );
   const [hint, setHint] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
@@ -91,20 +92,21 @@ export function ProductActions({
             return (
               <label
                 key={v.id}
-                className={`tap relative inline-flex cursor-pointer items-center justify-center rounded-card border px-4 text-sm font-bold transition-colors ${
-                  on ? 'border-coral bg-coral-soft text-coral' : 'border-line bg-white text-ink'
-                }`}
+                className={`tap relative inline-flex items-center justify-center rounded-card border px-4 text-sm font-bold transition-colors ${
+                  v.inStock ? 'cursor-pointer' : 'cursor-not-allowed text-muted line-through'
+                } ${on ? 'border-coral bg-coral-soft text-coral' : 'border-line bg-white'}`}
               >
                 <input
                   type="radio"
                   name="size"
                   value={v.id}
                   checked={on}
+                  disabled={!v.inStock}
                   onChange={() => {
                     setSelected(v.id);
                     setHint(null);
                   }}
-                  aria-label={v.size}
+                  aria-label={v.inStock ? v.size : t('product.sizeSoldOut', { size: v.size })}
                   className="absolute inset-0 cursor-pointer appearance-none opacity-0"
                 />
                 {v.size}

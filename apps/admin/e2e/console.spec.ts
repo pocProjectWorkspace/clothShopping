@@ -37,6 +37,17 @@ test('a warehouse member sees only the warehouse sections', async ({ page, reque
     'Warehouse queue',
     'Returns',
   ]);
+  await nav.getByRole('link', { name: 'Inventory' }).click();
+  await expect(page.getByRole('heading', { name: 'Inventory' })).toBeVisible();
+  const firstRow = page.getByRole('table').getByRole('row').nth(1);
+  const sku = (await firstRow.getByRole('cell').nth(1).textContent())!.trim();
+  await firstRow.getByRole('button', { name: `Edit ${sku}` }).click();
+  const edit = page.getByRole('form', { name: `Edit ${sku}` });
+  await edit.getByLabel('Bin').fill('A-01');
+  await edit.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('status')).toContainText(`Saved ${sku}.`);
+  await expect(page.getByRole('table').getByRole('row').nth(1)).toContainText('A-01');
+
   await nav.getByRole('link', { name: 'Returns' }).click();
   await expect(page.getByRole('heading', { name: 'Returns' })).toBeVisible();
   await page.getByRole('radio', { name: 'Pickup arranged' }).click();

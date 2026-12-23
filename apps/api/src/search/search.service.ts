@@ -123,5 +123,6 @@ function toCard(doc: SearchDocument): ProductSummaryView {
     ratingCount: doc.ratingCount,
     image: doc.image,
     price: doc.price,
+    inStock: doc.inStock,
   };
 }

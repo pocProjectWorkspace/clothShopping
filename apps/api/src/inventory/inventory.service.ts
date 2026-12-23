@@ -1,10 +1,17 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import type { MarketCode } from '@kapda/catalog';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import type { MarketCode, Page, StockLevelView } from '@kapda/catalog';
+import { and, asc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
 
 import { DRIZZLE } from '../db/db.module';
 import type { Db } from '../db/db.module';
-import { stockLevels, stockMovements, stockReservations, warehouses } from '../db/schema';
+import {
+  products,
+  stockLevels,
+  stockMovements,
+  stockReservations,
+  variants,
+  warehouses,
+} from '../db/schema';
 import type { StockLevelRow, WarehouseRow } from '../db/schema';
 import type { Tx } from '../orders/orders.service';
 
@@ -225,6 +232,107 @@ export class InventoryService {
     });
   }
 
+  /**
+   * Bin location and reorder settings for one variant in a warehouse (STK-10). No units move, so no
+   * movement row; the caller writes the audit entry in the same transaction.
+   */
+  async setLevelSettings(
+    tx: Tx,
+    input: {
+      warehouseId: string;
+      variantId: string;
+      binLocation?: string | null;
+      reorderPoint?: number;
+      reorderQty?: number;
+    },
+  ): Promise<void> {
+    await this.ensureLevel(tx, input.variantId, input.warehouseId);
+    await tx
+      .update(stockLevels)
+      .set({
+        ...(input.binLocation !== undefined ? { binLocation: input.binLocation } : {}),
+        ...(input.reorderPoint !== undefined ? { reorderPoint: input.reorderPoint } : {}),
+        ...(input.reorderQty !== undefined ? { reorderQty: input.reorderQty } : {}),
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(stockLevels.variantId, input.variantId),
+          eq(stockLevels.warehouseId, input.warehouseId),
+        ),
+      );
+  }
+
+  /** Stock per variant in one warehouse for the console: every variant, with zeros where no row exists. */
+  async listLevels(
+    warehouseId: string,
+    query: { q?: string | undefined; low?: boolean | undefined; page: number; pageSize: number },
+  ): Promise<Page<StockLevelView>> {
+    const filters = [];
+    if (query.q) {
+      const needle = `%${query.q.replaceAll('%', '\\%')}%`;
+      filters.push(or(ilike(variants.sku, needle), ilike(products.title, needle)));
+    }
+    if (query.low) {
+      filters.push(
+        sql`${stockLevels.reorderPoint} > 0 and coalesce(${stockLevels.onHand} - ${stockLevels.reserved}, 0) <= ${stockLevels.reorderPoint}`,
+      );
+    }
+    const where = filters.length ? and(...filters) : undefined;
+    const base = () =>
+      this.db
+        .select({
+          variant: variants,
+          product: { id: products.id, title: products.title },
+          level: stockLevels,
+        })
+        .from(variants)
+        .innerJoin(products, eq(products.id, variants.productId))
+        .leftJoin(
+          stockLevels,
+          and(eq(stockLevels.variantId, variants.id), eq(stockLevels.warehouseId, warehouseId)),
+        )
+        .where(where);
+    const [count] = await this.db
+      .select({ total: sql<number>`count(*)::int` })
+      .from(variants)
+      .innerJoin(products, eq(products.id, variants.productId))
+      .leftJoin(
+        stockLevels,
+        and(eq(stockLevels.variantId, variants.id), eq(stockLevels.warehouseId, warehouseId)),
+      )
+      .where(where);
+    const rows = await base()
+      .orderBy(asc(products.title), asc(variants.position), asc(variants.sku))
+      .limit(query.pageSize)
+      .offset((query.page - 1) * query.pageSize);
+    return {
+      items: rows.map((r) => toLevelView(r.variant, r.product, r.level)),
+      total: count?.total ?? 0,
+      page: query.page,
+      pageSize: query.pageSize,
+    };
+  }
+
+  /** One variant's stock view in a warehouse, zeros when it has never had stock there. */
+  async levelView(warehouseId: string, variantId: string): Promise<StockLevelView> {
+    const [row] = await this.db
+      .select({
+        variant: variants,
+        product: { id: products.id, title: products.title },
+        level: stockLevels,
+      })
+      .from(variants)
+      .innerJoin(products, eq(products.id, variants.productId))
+      .leftJoin(
+        stockLevels,
+        and(eq(stockLevels.variantId, variants.id), eq(stockLevels.warehouseId, warehouseId)),
+      )
+      .where(eq(variants.id, variantId));
+    if (!row) throw new NotFoundException('Variant not found');
+    return toLevelView(row.variant, row.product, row.level);
+  }
+
   /** Applies signed changes to one locked stock row and advances its version. */
   private async bump(
     tx: Tx,
@@ -294,4 +402,31 @@ export class InventoryService {
     const locked = await this.lock(tx, [variantId], warehouseId);
     return locked.get(variantId)!;
   }
+}
+
+function toLevelView(
+  variant: { id: string; sku: string; size: string; colour: string },
+  product: { id: string; title: string },
+  level: StockLevelRow | null,
+): StockLevelView {
+  const onHand = level?.onHand ?? 0;
+  const reserved = level?.reserved ?? 0;
+  const reorderPoint = level?.reorderPoint ?? 0;
+  return {
+    variantId: variant.id,
+    sku: variant.sku,
+    productId: product.id,
+    productTitle: product.title,
+    size: variant.size,
+    colour: variant.colour,
+    onHand,
+    reserved,
+    available: onHand - reserved,
+    binLocation: level?.binLocation ?? null,
+    reorderPoint,
+    reorderQty: level?.reorderQty ?? 0,
+    avgCost: level?.avgCost ?? 0,
+    low: reorderPoint > 0 && onHand - reserved <= reorderPoint,
+    updatedAt: (level?.updatedAt ?? new Date(0)).toISOString(),
+  };
 }
