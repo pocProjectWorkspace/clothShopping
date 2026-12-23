@@ -11,6 +11,9 @@ import type {
   ShipmentView,
   StockAdjustmentReason,
   StockAdjustmentView,
+  StockCountScope,
+  StockCountSummaryView,
+  StockCountView,
   StockLevelView,
   WarehouseQueueEntryView,
 } from '@kapda/catalog';
@@ -249,4 +252,41 @@ export const rejectAdjustment = (id: string, note: string) =>
   authedFetch<StockAdjustmentView>(`/v1/admin/inventory/adjustments/${id}/reject`, {
     method: 'POST',
     body: { note },
+  });
+
+export const fetchStockCounts = async (status?: string) =>
+  (
+    await authedFetch<{ items: StockCountSummaryView[] }>('/v1/admin/inventory/counts', {
+      query: { status: status || undefined },
+    })
+  ).items;
+
+export const fetchStockCount = (id: string) =>
+  authedFetch<StockCountView>(`/v1/admin/inventory/counts/${id}`);
+
+export const openStockCount = (scope: StockCountScope) =>
+  authedFetch<StockCountView>('/v1/admin/inventory/counts', { method: 'POST', body: { scope } });
+
+export const saveStockCountLines = (id: string, lines: { variantId: string; counted: number }[]) =>
+  authedFetch<StockCountView>(`/v1/admin/inventory/counts/${id}/lines`, {
+    method: 'PUT',
+    body: { lines },
+  });
+
+export const submitStockCount = (id: string, uncountedAsExpected: boolean) =>
+  authedFetch<StockCountView>(`/v1/admin/inventory/counts/${id}/submit`, {
+    method: 'POST',
+    body: { uncountedAsExpected },
+  });
+
+export const approveStockCount = (id: string) =>
+  authedFetch<StockCountView>(`/v1/admin/inventory/counts/${id}/approve`, {
+    method: 'POST',
+    body: {},
+  });
+
+export const cancelStockCount = (id: string) =>
+  authedFetch<StockCountView>(`/v1/admin/inventory/counts/${id}/cancel`, {
+    method: 'POST',
+    body: {},
   });

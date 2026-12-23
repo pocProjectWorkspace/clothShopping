@@ -1,5 +1,5 @@
 import { STOCK_ADJUSTMENT_REASONS } from '@kapda/catalog';
-import type { MarketCode } from '@kapda/catalog';
+import type { MarketCode, StockCountScope } from '@kapda/catalog';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
@@ -175,7 +175,49 @@ export const stockAdjustments = pgTable(
   (t) => [index('stock_adjustments_status_idx').on(t.warehouseId, t.status, t.createdAt)],
 );
 
+export const STOCK_COUNT_STATUSES = ['open', 'submitted', 'approved', 'cancelled'] as const;
+export const stockCountStatus = pgEnum('stock_count_status', STOCK_COUNT_STATUSES);
+
+/** A full, bin or category count (STK-8). Approval posts `count` movements for each difference. */
+export const stockCounts = pgTable(
+  'stock_counts',
+  {
+    id: uuid('id').primaryKey(),
+    warehouseId: uuid('warehouse_id')
+      .notNull()
+      .references(() => warehouses.id),
+    scope: jsonb('scope').$type<StockCountScope>().notNull(),
+    status: stockCountStatus('status').notNull().default('open'),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => users.id),
+    approvedBy: uuid('approved_by').references(() => users.id),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    submittedAt: timestamp('submitted_at', { withTimezone: true }),
+    approvedAt: timestamp('approved_at', { withTimezone: true }),
+  },
+  (t) => [index('stock_counts_status_idx').on(t.warehouseId, t.status, t.createdAt)],
+);
+
+export const stockCountLines = pgTable(
+  'stock_count_lines',
+  {
+    countId: uuid('count_id')
+      .notNull()
+      .references(() => stockCounts.id, { onDelete: 'cascade' }),
+    variantId: uuid('variant_id')
+      .notNull()
+      .references(() => variants.id),
+    /** On hand when the count was opened. */
+    expected: integer('expected').notNull(),
+    counted: integer('counted'),
+  },
+  (t) => [primaryKey({ columns: [t.countId, t.variantId] })],
+);
+
 export type WarehouseRow = typeof warehouses.$inferSelect;
+export type StockCountRow = typeof stockCounts.$inferSelect;
+export type StockCountLineRow = typeof stockCountLines.$inferSelect;
 export type StockAdjustmentRow = typeof stockAdjustments.$inferSelect;
 export type StockLevelRow = typeof stockLevels.$inferSelect;
 export type StockMovementRow = typeof stockMovements.$inferSelect;

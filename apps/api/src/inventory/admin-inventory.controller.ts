@@ -26,6 +26,7 @@ import { Market } from '../market/market.decorator';
 import type { MarketRecord } from '../market/market.types';
 import { InventoryService } from './inventory.service';
 import { StockAdjustmentsService } from './stock-adjustments.service';
+import { StockCountsService } from './stock-counts.service';
 
 const LevelsQuerySchema = z.object({
   q: z.string().trim().min(1).max(100).optional(),
@@ -66,6 +67,28 @@ const AdjustmentListQuerySchema = z.object({
 });
 const DecisionNoteSchema = z.object({ note: z.string().trim().min(1).max(500) });
 
+const CountScopeSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('full') }),
+  z.object({ kind: z.literal('bin'), bin: z.string().trim().min(1).max(40) }),
+  z.object({ kind: z.literal('category'), categoryId: z.string().uuid() }),
+]);
+const OpenCountBodySchema = z.object({ scope: CountScopeSchema });
+const CountLinesBodySchema = z.object({
+  lines: z
+    .array(
+      z.object({ variantId: z.string().uuid(), counted: z.number().int().min(0).max(1_000_000) }),
+    )
+    .min(1)
+    .max(2000),
+});
+// A bare POST has no body at all, so the whole object is optional.
+const SubmitCountBodySchema = z
+  .object({ uncountedAsExpected: z.boolean().default(false) })
+  .optional();
+const CountListQuerySchema = z.object({
+  status: z.enum(['open', 'submitted', 'approved', 'cancelled']).optional(),
+});
+
 /** Stock per variant in the market's warehouse, and its bin and reorder settings (T5.3b). */
 @Controller('admin/inventory')
 @UseGuards(AuthGuard, RolesGuard)
@@ -76,6 +99,7 @@ export class AdminInventoryController {
     private readonly inventory: InventoryService,
     private readonly audit: AuditService,
     private readonly adjustments: StockAdjustmentsService,
+    private readonly counts: StockCountsService,
   ) {}
 
   @Get('levels')
@@ -163,5 +187,72 @@ export class AdminInventoryController {
     @Body(new ZodValidationPipe(DecisionNoteSchema)) body: { note: string },
   ) {
     return this.adjustments.reject(market, id, body.note, { id: user.id, ip });
+  }
+
+  /** Opens a full, bin or category count with a line per SKU (STK-8). */
+  @Post('counts')
+  @HttpCode(201)
+  openCount(
+    @CurrentUser() user: AuthenticatedUser,
+    @Ip() ip: string,
+    @Market() market: MarketRecord,
+    @Body(new ZodValidationPipe(OpenCountBodySchema)) body: z.infer<typeof OpenCountBodySchema>,
+  ) {
+    return this.counts.open(market, body.scope, { id: user.id, ip });
+  }
+
+  @Get('counts')
+  listCounts(
+    @Market() market: MarketRecord,
+    @Query(new ZodValidationPipe(CountListQuerySchema)) query: z.infer<typeof CountListQuerySchema>,
+  ) {
+    return this.counts.list(market, query.status);
+  }
+
+  @Get('counts/:id')
+  getCount(@Param('id', new ZodValidationPipe(Uuid)) id: string) {
+    return this.counts.get(id);
+  }
+
+  @Put('counts/:id/lines')
+  enterCount(
+    @CurrentUser() user: AuthenticatedUser,
+    @Ip() ip: string,
+    @Param('id', new ZodValidationPipe(Uuid)) id: string,
+    @Body(new ZodValidationPipe(CountLinesBodySchema)) body: z.infer<typeof CountLinesBodySchema>,
+  ) {
+    return this.counts.enter(id, body.lines, { id: user.id, ip });
+  }
+
+  @Post('counts/:id/submit')
+  @HttpCode(200)
+  submitCount(
+    @CurrentUser() user: AuthenticatedUser,
+    @Ip() ip: string,
+    @Param('id', new ZodValidationPipe(Uuid)) id: string,
+    @Body(new ZodValidationPipe(SubmitCountBodySchema)) body: z.infer<typeof SubmitCountBodySchema>,
+  ) {
+    return this.counts.submit(id, body?.uncountedAsExpected ?? false, { id: user.id, ip });
+  }
+
+  @Post('counts/:id/approve')
+  @HttpCode(200)
+  @Roles('admin')
+  approveCount(
+    @CurrentUser() user: AuthenticatedUser,
+    @Ip() ip: string,
+    @Param('id', new ZodValidationPipe(Uuid)) id: string,
+  ) {
+    return this.counts.approve(id, { id: user.id, ip });
+  }
+
+  @Post('counts/:id/cancel')
+  @HttpCode(200)
+  cancelCount(
+    @CurrentUser() user: AuthenticatedUser,
+    @Ip() ip: string,
+    @Param('id', new ZodValidationPipe(Uuid)) id: string,
+  ) {
+    return this.counts.cancel(id, { id: user.id, ip });
   }
 }

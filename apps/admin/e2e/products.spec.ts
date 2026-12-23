@@ -7,6 +7,7 @@ const webUrl = process.env['WEB_URL'] ?? 'http://localhost:3000';
 
 test('catalogue staff create a product with a variant, a price and an image, and it appears in the store', async ({
   page,
+  context,
   request,
 }) => {
   await signInAsStaff(page, request, 'catalogue');
@@ -82,15 +83,16 @@ test('catalogue staff create a product with a variant, a price and an image, and
   await details.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('link', { name: 'View in store' })).toBeVisible();
 
-  // The shopper site shows it.
-  await page.goto(`${webUrl}/p/${slug}`);
-  await expect(page.getByRole('heading', { name: `Console tunic ${stamp}` })).toBeVisible();
-  await expect(page.getByRole('main').getByText('₹1,499').first()).toBeVisible();
+  // The shopper site shows it. A second tab keeps the console's in-memory session: navigating the
+  // console tab away and back would reload it unless the browser happened to use its page cache.
+  const shop = await context.newPage();
+  await shop.goto(`${webUrl}/p/${slug}`);
+  await expect(shop.getByRole('heading', { name: `Console tunic ${stamp}` })).toBeVisible();
+  await expect(shop.getByRole('main').getByText('₹1,499').first()).toBeVisible();
+  await shop.close();
 
   // Tidy up: archive so the seeded counts other suites rely on stay put.
-  await page.goBack();
-  const after = page.getByRole('form', { name: 'Details' });
-  await after.getByLabel('Status').selectOption('archived');
-  await after.getByRole('button', { name: 'Save' }).click();
-  await expect(after.getByRole('status')).toContainText('Saved.');
+  await details.getByLabel('Status').selectOption('archived');
+  await details.getByRole('button', { name: 'Save' }).click();
+  await expect(details.getByRole('status')).toContainText('Saved.');
 });

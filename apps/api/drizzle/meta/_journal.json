@@ -148,6 +148,13 @@
       "when": 1798053357022,
       "tag": "0020_stock_adjustments",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798054327786,
+      "tag": "0021_stock_counts",
+      "breakpoints": true
     }
   ]
 }

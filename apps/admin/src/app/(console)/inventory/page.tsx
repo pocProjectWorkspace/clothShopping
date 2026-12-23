@@ -160,9 +160,14 @@ export default function InventoryPage() {
           <h1 className="text-xl font-extrabold">{t('admin.inventory.title')}</h1>
           <p className="mt-1 mb-4 text-sm text-muted">{t('admin.inventory.hint')}</p>
         </div>
-        <Link href="/inventory/adjustments" className={`${button} border-2 border-ink`}>
-          {t('admin.inventory.adjustments')}
-        </Link>
+        <span className="inline-flex gap-2">
+          <Link href="/inventory/adjustments" className={`${button} border-2 border-ink`}>
+            {t('admin.inventory.adjustments')}
+          </Link>
+          <Link href="/inventory/counts" className={`${button} border-2 border-ink`}>
+            {t('admin.inventory.counts')}
+          </Link>
+        </span>
       </div>
       <form
         role="search"

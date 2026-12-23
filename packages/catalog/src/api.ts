@@ -312,6 +312,44 @@ export interface StockAdjustmentView {
   decidedAt: string | null;
 }
 
+/** What a stock count covers (STK-8). */
+export type StockCountScope =
+  { kind: 'full' } | { kind: 'bin'; bin: string } | { kind: 'category'; categoryId: string };
+export type StockCountStatus = 'open' | 'submitted' | 'approved' | 'cancelled';
+
+export interface StockCountLineView {
+  variantId: string;
+  sku: string;
+  productTitle: string;
+  size: string;
+  colour: string;
+  binLocation: string | null;
+  /** On hand when the count was opened. */
+  expected: number;
+  counted: number | null;
+  /** counted − expected, null until counted. */
+  difference: number | null;
+}
+
+export interface StockCountSummaryView {
+  id: string;
+  scope: StockCountScope;
+  status: StockCountStatus;
+  createdBy: string;
+  approvedBy: string | null;
+  createdAt: string;
+  submittedAt: string | null;
+  approvedAt: string | null;
+  lineCount: number;
+  countedLines: number;
+  /** Lines whose counted quantity differs from the expected one. */
+  differences: number;
+}
+
+export interface StockCountView extends StockCountSummaryView {
+  lines: StockCountLineView[];
+}
+
 /** A variant as the console edits it: every field, live or not, with prices per market. */
 export interface AdminVariantView {
   id: string;

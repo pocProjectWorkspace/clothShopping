@@ -235,6 +235,36 @@ export class InventoryService {
     });
   }
 
+  /** Posts the difference an approved stock count found (STK-8): on hand moves by `delta`. */
+  async count(
+    tx: Tx,
+    input: {
+      warehouseId: string;
+      variantId: string;
+      delta: number;
+      countId: string;
+      actorId: string | null;
+      approvedBy: string | null;
+    },
+  ): Promise<void> {
+    if (!Number.isInteger(input.delta) || input.delta === 0) {
+      throw new RangeError('delta must be a non-zero integer');
+    }
+    const level = await this.ensureLevel(tx, input.variantId, input.warehouseId);
+    if (level.onHand + input.delta < level.reserved) throw new SoldOutError([input.variantId]);
+    await this.bump(tx, input.variantId, input.warehouseId, { onHand: input.delta });
+    await tx.insert(stockMovements).values({
+      variantId: input.variantId,
+      warehouseId: input.warehouseId,
+      type: 'count',
+      qty: input.delta,
+      refType: 'stock_count',
+      refId: input.countId,
+      actorId: input.actorId,
+      approvedBy: input.approvedBy,
+    });
+  }
+
   /**
    * Bin location and reorder settings for one variant in a warehouse (STK-10). No units move, so no
    * movement row; the caller writes the audit entry in the same transaction.
