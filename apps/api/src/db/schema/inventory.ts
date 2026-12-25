@@ -15,6 +15,7 @@ import {
   primaryKey,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 
@@ -329,8 +330,41 @@ export const goodsReceiptLines = pgTable(
   ],
 );
 
+export const STOCK_ALERT_KINDS = ['low', 'out'] as const;
+export const stockAlertKind = pgEnum('stock_alert_kind', STOCK_ALERT_KINDS);
+
+/**
+ * Low-stock and out-of-stock alerts (STK-10). One open row per SKU and kind; the sweep resolves
+ * it when stock recovers and notes when it was mailed.
+ */
+export const stockAlerts = pgTable(
+  'stock_alerts',
+  {
+    id: uuid('id').primaryKey(),
+    warehouseId: uuid('warehouse_id')
+      .notNull()
+      .references(() => warehouses.id),
+    variantId: uuid('variant_id')
+      .notNull()
+      .references(() => variants.id),
+    kind: stockAlertKind('kind').notNull(),
+    /** Available units when the alert opened. */
+    available: integer('available').notNull(),
+    openedAt: timestamp('opened_at', { withTimezone: true }).notNull().defaultNow(),
+    emailedAt: timestamp('emailed_at', { withTimezone: true }),
+    resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('stock_alerts_open_idx')
+      .on(t.warehouseId, t.variantId, t.kind)
+      .where(sql`${t.resolvedAt} IS NULL`),
+    index('stock_alerts_opened_idx').on(t.warehouseId, t.openedAt),
+  ],
+);
+
 export type WarehouseRow = typeof warehouses.$inferSelect;
 export type SupplierRow = typeof suppliers.$inferSelect;
+export type StockAlertRow = typeof stockAlerts.$inferSelect;
 export type GoodsReceiptRow = typeof goodsReceipts.$inferSelect;
 export type PurchaseOrderRow = typeof purchaseOrders.$inferSelect;
 export type PurchaseOrderLineRow = typeof purchaseOrderLines.$inferSelect;

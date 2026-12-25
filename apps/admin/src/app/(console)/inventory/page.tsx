@@ -3,11 +3,17 @@
 import { STOCK_ADJUSTMENT_REASONS, t } from '@kapda/catalog';
 import type { MessageKey, StockAdjustmentReason, StockLevelView } from '@kapda/catalog';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { useEffect, useState } from 'react';
 
 import { DataTable, useList } from '@/components/DataTable';
 import type { Column } from '@/components/DataTable';
-import { fetchStockLevels, requestAdjustment, saveStockSettings } from '@/lib/admin-api';
+import {
+  fetchStockAlerts,
+  fetchStockLevels,
+  requestAdjustment,
+  saveStockSettings,
+} from '@/lib/admin-api';
 import { ApiError } from '@/lib/api';
 
 const input = 'rounded-card border border-line bg-white px-3 py-2 text-base';
@@ -19,7 +25,14 @@ type Editing = { id: string; kind: 'settings' | 'adjust' } | null;
 export default function InventoryPage() {
   const [q, setQ] = useState('');
   const [search, setSearch] = useState('');
-  const [low, setLow] = useState(false);
+  const params = useSearchParams();
+  const [low, setLow] = useState(params.get('low') === '1');
+  const [openAlerts, setOpenAlerts] = useState<number | null>(null);
+  useEffect(() => {
+    fetchStockAlerts('open')
+      .then((items) => setOpenAlerts(items.length))
+      .catch(() => setOpenAlerts(null));
+  }, []);
   const list = useList(
     async () => (await fetchStockLevels({ q: search, low, pageSize: 200 })).items,
     [search, low],
@@ -160,7 +173,15 @@ export default function InventoryPage() {
           <h1 className="text-xl font-extrabold">{t('admin.inventory.title')}</h1>
           <p className="mt-1 mb-4 text-sm text-muted">{t('admin.inventory.hint')}</p>
         </div>
-        <span className="inline-flex gap-2">
+        <span className="inline-flex flex-wrap gap-2">
+          <Link
+            href="/inventory/alerts"
+            className={`${button} ${openAlerts ? 'bg-coral text-white' : 'border-2 border-ink'}`}
+          >
+            {openAlerts
+              ? t('admin.inventory.alertsBanner', { count: openAlerts })
+              : t('admin.inventory.alerts')}
+          </Link>
           <Link href="/inventory/adjustments" className={`${button} border-2 border-ink`}>
             {t('admin.inventory.adjustments')}
           </Link>

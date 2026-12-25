@@ -387,6 +387,24 @@ export interface PurchaseOrderView extends PurchaseOrderSummaryView {
   lines: PurchaseOrderLineView[];
 }
 
+/** A low-stock or out-of-stock alert (STK-10), with the SKU's current numbers. */
+export type StockAlertKind = 'low' | 'out';
+export interface StockAlertView {
+  id: string;
+  variantId: string;
+  sku: string;
+  productTitle: string;
+  size: string;
+  colour: string;
+  kind: StockAlertKind;
+  /** Available units now (on hand − reserved). */
+  available: number;
+  reorderPoint: number;
+  reorderQty: number;
+  openedAt: string;
+  resolvedAt: string | null;
+}
+
 /** What a stock count covers (STK-8). */
 export type StockCountScope =
   { kind: 'full' } | { kind: 'bin'; bin: string } | { kind: 'category'; categoryId: string };

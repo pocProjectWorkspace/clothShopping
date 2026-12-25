@@ -14,6 +14,7 @@ import type {
   PurchaseOrderSummaryView,
   PurchaseOrderView,
   StockAdjustmentReason,
+  StockAlertView,
   StockAdjustmentView,
   StockCountScope,
   StockCountSummaryView,
@@ -386,3 +387,10 @@ export const closePurchaseOrderShort = (id: string, note: string) =>
     method: 'POST',
     body: { note },
   });
+
+export const fetchStockAlerts = async (status: 'open' | 'resolved' = 'open') =>
+  (
+    await authedFetch<{ items: StockAlertView[] }>('/v1/admin/inventory/alerts', {
+      query: { status },
+    })
+  ).items;

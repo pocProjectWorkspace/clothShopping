@@ -74,6 +74,12 @@ export function buildPushProviders(
     },
     NotificationsService,
   ],
-  exports: [NotificationsService, FakeWhatsAppProvider, FakeEmailProvider, FakePushProvider],
+  exports: [
+    NotificationsService,
+    FakeWhatsAppProvider,
+    FakeEmailProvider,
+    FakePushProvider,
+    EMAIL_PROVIDERS,
+  ],
 })
 export class NotificationsModule {}

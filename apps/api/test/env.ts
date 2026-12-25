@@ -19,4 +19,6 @@ export const E2E_ENV: Record<string, string> = {
   MEDIA_LOCAL_DIR: '.media-test',
   TRUST_PROXY: '1',
   SMS_MODE: 'fake',
+  // Low-stock alerts (T5.6a) go to this inbox through the fake email provider.
+  STOCK_ALERT_EMAIL: 'warehouse@example.com',
 };

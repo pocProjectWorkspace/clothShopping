@@ -107,6 +107,8 @@ const EnvSchema = z
     EMAIL_API_URL: url(['https']).optional(),
     EMAIL_API_KEY: z.string().min(1).optional(),
     EMAIL_FROM: z.string().min(3).optional(),
+    /** Low-stock and out-of-stock alerts (STK-10) go here; unset keeps them in the console only. */
+    STOCK_ALERT_EMAIL: z.string().email().optional(),
     /** `off` records pushes as skipped until the Expo adapter lands (T7.6). */
     PUSH_MODE: z.enum(['fake', 'off']).default('fake'),
     /** Public web origin for links in messages, e.g. https://kapda.in */
@@ -312,6 +314,8 @@ export interface AppConfig {
     email: { mode: 'fake' | 'live'; http: { url: string; apiKey: string; from: string } | null };
     push: { mode: 'fake' | 'off' };
     webUrl: string;
+    /** Inbox for stock alerts, or null for console-only alerts. */
+    stockAlertEmail: string | null;
   };
   courier: {
     mode: 'fake' | 'live';
@@ -413,6 +417,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       },
       push: { mode: e.PUSH_MODE },
       webUrl: e.WEB_URL.replace(/\/$/, ''),
+      stockAlertEmail: e.STOCK_ALERT_EMAIL ?? null,
     },
     courier: {
       mode: e.COURIER_MODE,

@@ -377,6 +377,18 @@ export const en = {
   'admin.inventory.saved': 'Saved {sku}.',
   'admin.inventory.failed': 'That did not work. {reason}',
   'admin.inventory.lowBadge': 'Low',
+  'admin.inventory.alerts': 'Stock alerts',
+  'admin.inventory.alertsHint':
+    'SKUs at or below their reorder point, or with nothing left to sell. The sweep runs every few minutes and emails new alerts to the warehouse inbox.',
+  'admin.inventory.alertsEmpty': 'No alerts. Everything is above its reorder point.',
+  'admin.inventory.alertsBanner': '{count} SKUs need attention',
+  'admin.inventory.alertsOpen': 'Open',
+  'admin.inventory.alertsResolved': 'Resolved',
+  'admin.inventory.alertKind': 'Alert',
+  'admin.inventory.alertKind.low': 'Low stock',
+  'admin.inventory.alertKind.out': 'Out of stock',
+  'admin.inventory.alertOpened': 'Since',
+  'admin.inventory.alertResolvedAt': 'Resolved',
   'admin.inventory.adjust': 'Adjust',
   'admin.inventory.adjustTitle': 'Adjust {sku}',
   'admin.inventory.delta': 'Change in units (negative to remove)',
@@ -650,6 +662,14 @@ export const en = {
   // Order updates by SMS, WhatsApp, email and push (ORD-3). `title` is the email subject
   // and push title; `body` is the whole message on the other channels. Keep bodies short:
   // one SMS segment is 160 characters including the link.
+  'alert.stock.subject': 'Stock alert: {count} SKUs need attention ({market})',
+  'alert.stock.intro':
+    'These SKUs crossed their reorder point or ran out in the {market} warehouse:',
+  'alert.stock.low':
+    'LOW  {sku} {title} ({size}, {colour}): {available} available, reorder point {reorderPoint}, reorder {reorderQty}',
+  'alert.stock.out':
+    'OUT  {sku} {title} ({size}, {colour}): nothing available, reorder {reorderQty}',
+  'alert.stock.outro': 'Open the console at {url} to raise a purchase order.',
   'notify.placed.title': 'Order {orderNumber} confirmed',
   'notify.placed.body':
     'Thanks for shopping with {brand}. Order {orderNumber} for {amount} is confirmed. Track it: {link}',

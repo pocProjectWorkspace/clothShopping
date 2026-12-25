@@ -22,6 +22,7 @@ import { FulfilmentModule } from './fulfilment/fulfilment.module';
 import { InvoicesModule } from './invoices/invoices.module';
 import { CheckoutModule } from './checkout/checkout.module';
 import { InventoryModule } from './inventory/inventory.module';
+import { StockAlertsModule } from './inventory/stock-alerts.module';
 import { QueueModule } from './jobs/queue.module';
 import { OrdersModule } from './orders/orders.module';
 import { PaymentsModule } from './payments/payments.module';
@@ -63,6 +64,7 @@ import { UsersModule } from './users/users.module';
     RefundsModule,
     ReturnsModule,
     NotificationsModule,
+    StockAlertsModule,
     DevModule,
     MeModule,
     AdminModule,

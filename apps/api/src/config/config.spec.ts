@@ -69,6 +69,17 @@ describe('loadConfig', () => {
     );
   });
 
+  it('keeps stock alerts in the console unless an inbox is given, and checks the address', () => {
+    expect(loadConfig(valid).notifications.stockAlertEmail).toBeNull();
+    expect(
+      loadConfig({ ...valid, STOCK_ALERT_EMAIL: 'warehouse@example.com' }).notifications
+        .stockAlertEmail,
+    ).toBe('warehouse@example.com');
+    expect(() => loadConfig({ ...valid, STOCK_ALERT_EMAIL: 'not-an-address' })).toThrow(
+      /STOCK_ALERT_EMAIL/,
+    );
+  });
+
   it('parses MARKET_HOSTS and rejects a bad pair', () => {
     expect(loadConfig({ ...valid, MARKET_HOSTS: 'Shop.Example.in=IN' }).marketHosts).toEqual({
       'shop.example.in': 'IN',
@@ -146,6 +157,7 @@ describe('loadConfig', () => {
       },
       push: { mode: 'off' },
       webUrl: 'https://kapda.ae',
+      stockAlertEmail: null,
     });
     expect(config.port).toBe(4100);
     expect(config.nodeEnv).toBe('production');

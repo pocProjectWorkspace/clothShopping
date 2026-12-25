@@ -36,6 +36,10 @@ export type NotificationsQueue = Queue<NotificationJob, unknown, 'send' | 'sweep
 export const NOTIFICATIONS_QUEUE = Symbol('NotificationsQueue');
 export const NOTIFICATIONS_QUEUE_NAME = 'notifications';
 
+export type InventoryQueue = Queue<Record<string, never>, unknown, 'sweep-alerts'>;
+export const INVENTORY_QUEUE = Symbol('InventoryQueue');
+export const INVENTORY_QUEUE_NAME = 'inventory';
+
 /** BullMQ opens its own connections (workers block on Redis), so it gets options, not our client. */
 export function queueConnection(redisUrl: string): ConnectionOptions {
   const url = new URL(redisUrl);
@@ -56,7 +60,7 @@ export function queueConnection(redisUrl: string): ConnectionOptions {
  * cancel orders nobody paid for; `orders` carries the nightly `close-delivered` job that closes
  * delivered orders whose return window has ended; `refunds` sends money back through the
  * gateway and sweeps for refunds still pending; `notifications` sends order updates with
- * retries. Workers run inside the API process.
+ * retries; `inventory` runs the low-stock sweep (STK-10). Workers run inside the API process.
  */
 @Global()
 @Module({
@@ -126,12 +130,23 @@ export function queueConnection(redisUrl: string): ConnectionOptions {
           },
         }),
     },
+    {
+      provide: INVENTORY_QUEUE,
+      inject: [QUEUE_CONNECTION, QUEUE_PREFIX],
+      useFactory: (connection: ConnectionOptions, prefix: string): InventoryQueue =>
+        new Queue(INVENTORY_QUEUE_NAME, {
+          connection,
+          prefix,
+          defaultJobOptions: { attempts: 3, removeOnComplete: 100, removeOnFail: 500 },
+        }),
+    },
   ],
   exports: [
     PAYMENTS_QUEUE,
     ORDERS_QUEUE,
     REFUNDS_QUEUE,
     NOTIFICATIONS_QUEUE,
+    INVENTORY_QUEUE,
     QUEUE_CONNECTION,
     QUEUE_PREFIX,
   ],
@@ -142,6 +157,7 @@ export class QueueModule implements OnApplicationShutdown {
     @Inject(ORDERS_QUEUE) private readonly orders: OrdersQueue,
     @Inject(REFUNDS_QUEUE) private readonly refunds: RefundsQueue,
     @Inject(NOTIFICATIONS_QUEUE) private readonly notifications: NotificationsQueue,
+    @Inject(INVENTORY_QUEUE) private readonly inventory: InventoryQueue,
   ) {}
 
   async onApplicationShutdown(): Promise<void> {
@@ -150,6 +166,7 @@ export class QueueModule implements OnApplicationShutdown {
       this.orders.close(),
       this.refunds.close(),
       this.notifications.close(),
+      this.inventory.close(),
     ]);
   }
 }
