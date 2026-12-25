@@ -263,6 +263,8 @@ export const purchaseOrders = pgTable(
     note: text('note'),
     /** Σ qty ordered × unit cost, minor units of the supplier's currency. */
     totalCost: bigint('total_cost', { mode: 'number' }).notNull().default(0),
+    /** Closed with less than ordered; the shortfall is ordered − received per line (STK-6). */
+    closedShort: boolean('closed_short').notNull().default(false),
     createdBy: uuid('created_by')
       .notNull()
       .references(() => users.id),
@@ -293,8 +295,43 @@ export const purchaseOrderLines = pgTable(
   ],
 );
 
+/** A delivery against a purchase order (STK-6); lines are what was counted in. */
+export const goodsReceipts = pgTable(
+  'goods_receipts',
+  {
+    id: uuid('id').primaryKey(),
+    purchaseOrderId: uuid('purchase_order_id')
+      .notNull()
+      .references(() => purchaseOrders.id),
+    receivedBy: uuid('received_by')
+      .notNull()
+      .references(() => users.id),
+    receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
+    note: text('note'),
+  },
+  (t) => [index('goods_receipts_po_idx').on(t.purchaseOrderId, t.receivedAt)],
+);
+
+export const goodsReceiptLines = pgTable(
+  'goods_receipt_lines',
+  {
+    receiptId: uuid('receipt_id')
+      .notNull()
+      .references(() => goodsReceipts.id, { onDelete: 'cascade' }),
+    poLineId: uuid('po_line_id')
+      .notNull()
+      .references(() => purchaseOrderLines.id),
+    qty: integer('qty').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.receiptId, t.poLineId] }),
+    check('goods_receipt_lines_qty_check', sql`${t.qty} > 0`),
+  ],
+);
+
 export type WarehouseRow = typeof warehouses.$inferSelect;
 export type SupplierRow = typeof suppliers.$inferSelect;
+export type GoodsReceiptRow = typeof goodsReceipts.$inferSelect;
 export type PurchaseOrderRow = typeof purchaseOrders.$inferSelect;
 export type PurchaseOrderLineRow = typeof purchaseOrderLines.$inferSelect;
 export type StockCountRow = typeof stockCounts.$inferSelect;

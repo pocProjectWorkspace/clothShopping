@@ -19,6 +19,7 @@ import { RolesGuard } from '../auth/roles.guard';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { Market } from '../market/market.decorator';
 import type { MarketRecord } from '../market/market.types';
+import { GoodsReceiptsService } from './goods-receipts.service';
 import { PurchasingService } from './purchasing.service';
 
 const Uuid = z.string().uuid();
@@ -62,6 +63,19 @@ const PurchaseOrderPatchSchema = z
     lines: z.array(LineSchema).min(1).max(500).optional(),
   })
   .refine((b) => Object.keys(b).length > 0, 'Nothing to change');
+const ReceiptLineSchema = z
+  .object({
+    poLineId: Uuid.optional(),
+    barcode: z.string().trim().min(1).max(64).optional(),
+    sku: z.string().trim().min(1).max(64).optional(),
+    qty: z.number().int().min(1).max(100_000),
+  })
+  .refine((l) => l.poLineId || l.barcode || l.sku, 'Say which line: poLineId, barcode or sku');
+const ReceiptBodySchema = z.object({
+  lines: z.array(ReceiptLineSchema).min(1).max(500),
+  note: z.string().trim().min(1).max(500).optional(),
+});
+const CloseShortBodySchema = z.object({ note: z.string().trim().min(1).max(500) });
 const PurchaseOrderListQuerySchema = z.object({
   status: z.enum(['draft', 'sent', 'partly_received', 'received', 'cancelled']).optional(),
 });
@@ -71,7 +85,10 @@ const PurchaseOrderListQuerySchema = z.object({
 @UseGuards(AuthGuard, RolesGuard)
 @Roles('warehouse', 'admin')
 export class AdminPurchasingController {
-  constructor(private readonly purchasing: PurchasingService) {}
+  constructor(
+    private readonly purchasing: PurchasingService,
+    private readonly receipts: GoodsReceiptsService,
+  ) {}
 
   @Get('suppliers')
   listSuppliers(
@@ -170,5 +187,39 @@ export class AdminPurchasingController {
     @Param('id', new ZodValidationPipe(Uuid)) id: string,
   ) {
     return this.purchasing.cancel(market, id, { id: user.id, ip });
+  }
+
+  /** A delivery against the order: lines by PO line, barcode or SKU (STK-6). */
+  @Post('purchase-orders/:id/receipts')
+  @HttpCode(201)
+  receive(
+    @CurrentUser() user: AuthenticatedUser,
+    @Ip() ip: string,
+    @Market() market: MarketRecord,
+    @Param('id', new ZodValidationPipe(Uuid)) id: string,
+    @Body(new ZodValidationPipe(ReceiptBodySchema)) body: z.infer<typeof ReceiptBodySchema>,
+  ) {
+    return this.receipts.receive(market, id, body, { id: user.id, ip });
+  }
+
+  @Get('purchase-orders/:id/receipts')
+  listReceipts(
+    @Market() market: MarketRecord,
+    @Param('id', new ZodValidationPipe(Uuid)) id: string,
+  ) {
+    return this.receipts.list(market, id);
+  }
+
+  /** Closes a partly received order as complete; the shortfall stays on record. */
+  @Post('purchase-orders/:id/close')
+  @HttpCode(200)
+  closeShort(
+    @CurrentUser() user: AuthenticatedUser,
+    @Ip() ip: string,
+    @Market() market: MarketRecord,
+    @Param('id', new ZodValidationPipe(Uuid)) id: string,
+    @Body(new ZodValidationPipe(CloseShortBodySchema)) body: z.infer<typeof CloseShortBodySchema>,
+  ) {
+    return this.purchasing.closeShort(market, id, body.note, { id: user.id, ip });
   }
 }

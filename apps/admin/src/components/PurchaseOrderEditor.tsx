@@ -23,6 +23,7 @@ const button =
 interface LineDraft {
   variantId: string;
   sku: string;
+  barcode?: string | null;
   productTitle: string;
   size: string;
   colour: string;
@@ -151,6 +152,18 @@ export function PurchaseOrderEditor({ order }: { order: PurchaseOrderView | null
       {current && (
         <p className="mt-1 text-sm text-muted">
           {t(`admin.inventory.poStatus.${current.status}` as MessageKey)} · {current.supplierName}
+          {current.unitsShort > 0 && (
+            <span className="ml-2 rounded-pill bg-coral-soft px-2 text-xs font-bold text-coral">
+              {t('admin.inventory.shortBadge', { units: current.unitsShort })}
+            </span>
+          )}
+          {current.unitsReceived > current.unitsOrdered && (
+            <span className="ml-2 rounded-pill bg-coral-soft px-2 text-xs font-bold text-coral">
+              {t('admin.inventory.overBadge', {
+                units: current.unitsReceived - current.unitsOrdered,
+              })}
+            </span>
+          )}
         </p>
       )}
       {notice && (
@@ -360,6 +373,14 @@ export function PurchaseOrderEditor({ order }: { order: PurchaseOrderView | null
             >
               {t('admin.inventory.poSend')}
             </button>
+          )}
+          {current && (current.status === 'sent' || current.status === 'partly_received') && (
+            <Link
+              href={`/inventory/purchase-orders/${current.id}/receive`}
+              className={`${button} bg-coral text-white`}
+            >
+              {t('admin.inventory.receive')}
+            </Link>
           )}
           {current && (current.status === 'draft' || current.status === 'sent') && (
             <button

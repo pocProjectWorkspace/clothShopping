@@ -335,6 +335,7 @@ export interface PurchaseOrderLineView {
   id: string;
   variantId: string;
   sku: string;
+  barcode: string | null;
   productTitle: string;
   size: string;
   colour: string;
@@ -358,7 +359,27 @@ export interface PurchaseOrderSummaryView {
   lineCount: number;
   unitsOrdered: number;
   unitsReceived: number;
+  /** True when the order was closed with less than ordered (STK-6). */
+  closedShort: boolean;
+  /** Units ordered but never received, once the order is complete. */
+  unitsShort: number;
   createdAt: string;
+}
+
+/** One delivery against a purchase order (STK-6). Each line went through the inventory service. */
+export interface GoodsReceiptLineView {
+  poLineId: string;
+  variantId: string;
+  sku: string;
+  qty: number;
+}
+export interface GoodsReceiptView {
+  id: string;
+  purchaseOrderId: string;
+  receivedBy: string;
+  receivedAt: string;
+  note: string | null;
+  lines: GoodsReceiptLineView[];
 }
 
 export interface PurchaseOrderView extends PurchaseOrderSummaryView {

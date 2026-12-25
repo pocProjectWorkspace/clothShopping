@@ -9,6 +9,7 @@ import type {
   Page,
   RefundReportView,
   ShipmentView,
+  GoodsReceiptView,
   PurchaseOrderStatus,
   PurchaseOrderSummaryView,
   PurchaseOrderView,
@@ -355,4 +356,33 @@ export const cancelPurchaseOrder = (id: string) =>
   authedFetch<PurchaseOrderView>(`/v1/admin/inventory/purchase-orders/${id}/cancel`, {
     method: 'POST',
     body: {},
+  });
+
+export interface ReceiptLineBody {
+  poLineId?: string;
+  barcode?: string;
+  sku?: string;
+  qty: number;
+}
+
+export const fetchReceipts = async (purchaseOrderId: string) =>
+  (
+    await authedFetch<{ items: GoodsReceiptView[] }>(
+      `/v1/admin/inventory/purchase-orders/${purchaseOrderId}/receipts`,
+    )
+  ).items;
+
+export const recordReceipt = (
+  purchaseOrderId: string,
+  body: { lines: ReceiptLineBody[]; note?: string },
+) =>
+  authedFetch<GoodsReceiptView>(`/v1/admin/inventory/purchase-orders/${purchaseOrderId}/receipts`, {
+    method: 'POST',
+    body,
+  });
+
+export const closePurchaseOrderShort = (id: string, note: string) =>
+  authedFetch<PurchaseOrderView>(`/v1/admin/inventory/purchase-orders/${id}/close`, {
+    method: 'POST',
+    body: { note },
   });

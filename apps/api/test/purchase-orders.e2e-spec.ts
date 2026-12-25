@@ -167,6 +167,20 @@ describe('suppliers and purchase orders (T5.4a, STK-5)', () => {
     expect(edited.body).toMatchObject({ totalCost: 1320000, expectedAt: '2027-01-20' });
     expect(edited.body.lines).toHaveLength(1);
 
+    // Another market's warehouse cannot see or touch it (one database locally; separate ones in production).
+    for (const call of [
+      api().patch(`/v1/admin/inventory/purchase-orders/${id}`).send({ expectedAt: '2027-03-01' }),
+      api().post(`/v1/admin/inventory/purchase-orders/${id}/send`),
+      api().post(`/v1/admin/inventory/purchase-orders/${id}/cancel`),
+      api().get(`/v1/admin/inventory/purchase-orders/${id}`),
+    ]) {
+      await call.set(warehouse).set('X-Market', 'AE').expect(404);
+    }
+    expect(
+      (await api().get(`/v1/admin/inventory/purchase-orders/${id}`).set(warehouse).expect(200))
+        .body,
+    ).toMatchObject({ status: 'draft', expectedAt: '2027-01-20' });
+
     const sent = await api()
       .post(`/v1/admin/inventory/purchase-orders/${id}/send`)
       .set(warehouse)

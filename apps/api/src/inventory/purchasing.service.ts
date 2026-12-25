@@ -202,6 +202,7 @@ export class PurchasingService {
       .select({
         line: purchaseOrderLines,
         sku: variants.sku,
+        barcode: variants.barcode,
         size: variants.size,
         colour: variants.colour,
         productTitle: products.title,
@@ -215,6 +216,7 @@ export class PurchasingService {
       id: l.line.id,
       variantId: l.line.variantId,
       sku: l.sku,
+      barcode: l.barcode,
       productTitle: l.productTitle,
       size: l.size,
       colour: l.colour,
@@ -285,8 +287,9 @@ export class PurchasingService {
     }
     if (input.supplierId) await this.supplierRow(market.code, input.supplierId);
     if (input.lines) await this.assertVariants(input.lines);
+    const warehouse = await this.inventory.warehouseFor(market.code);
     await this.db.transaction(async (tx) => {
-      const row = await this.lock(tx, id);
+      const row = await this.lock(tx, warehouse.id, id);
       if (row.status !== 'draft')
         throw new ConflictException('Only a draft purchase order can be edited');
       if (input.lines) {
@@ -319,7 +322,7 @@ export class PurchasingService {
   }
 
   async send(market: MarketRecord, id: string, actor: Actor): Promise<PurchaseOrderView> {
-    await this.transition(id, actor, 'send', (row) => {
+    await this.transition(market, id, actor, 'send', (row) => {
       if (row.status !== 'draft')
         throw new ConflictException('Only a draft purchase order can be sent');
       return 'sent';
@@ -329,7 +332,7 @@ export class PurchasingService {
 
   /** Allowed until something has been received. */
   async cancel(market: MarketRecord, id: string, actor: Actor): Promise<PurchaseOrderView> {
-    await this.transition(id, actor, 'cancel', (row) => {
+    await this.transition(market, id, actor, 'cancel', (row) => {
       if (row.status !== 'draft' && row.status !== 'sent') {
         throw new ConflictException(
           'A purchase order with receipts cannot be cancelled; close it short instead',
@@ -340,18 +343,44 @@ export class PurchasingService {
     return this.get(market, id);
   }
 
+  /** Closes a partly received order as complete, recording that the rest never came (STK-6). */
+  async closeShort(
+    market: MarketRecord,
+    id: string,
+    note: string,
+    actor: Actor,
+  ): Promise<PurchaseOrderView> {
+    await this.transition(
+      market,
+      id,
+      actor,
+      'close_short',
+      (row) => {
+        if (row.status !== 'partly_received') {
+          throw new ConflictException('Only a partly received purchase order can be closed short');
+        }
+        return 'received';
+      },
+      { closedShort: true, note },
+    );
+    return this.get(market, id);
+  }
+
   private async transition(
+    market: MarketRecord,
     id: string,
     actor: Actor,
     action: string,
     next: (row: PurchaseOrderRow) => PurchaseOrderStatus,
+    extra: Partial<Pick<PurchaseOrderRow, 'closedShort' | 'note'>> = {},
   ): Promise<void> {
+    const warehouse = await this.inventory.warehouseFor(market.code);
     await this.db.transaction(async (tx) => {
-      const row = await this.lock(tx, id);
+      const row = await this.lock(tx, warehouse.id, id);
       const status = next(row);
       await tx
         .update(purchaseOrders)
-        .set({ status, updatedAt: new Date() })
+        .set({ status, ...extra, updatedAt: new Date() })
         .where(eq(purchaseOrders.id, id));
       await this.audit.record(
         {
@@ -368,11 +397,12 @@ export class PurchasingService {
     });
   }
 
-  private async lock(tx: Tx, id: string): Promise<PurchaseOrderRow> {
+  /** Locks an order of this warehouse for update; another market's order is simply not found. */
+  async lock(tx: Tx, warehouseId: string, id: string): Promise<PurchaseOrderRow> {
     const [row] = await tx
       .select()
       .from(purchaseOrders)
-      .where(eq(purchaseOrders.id, id))
+      .where(and(eq(purchaseOrders.id, id), eq(purchaseOrders.warehouseId, warehouseId)))
       .for('update');
     if (!row) throw new NotFoundException('Purchase order not found');
     return row;
@@ -439,6 +469,11 @@ function summary(
     lineCount: lines.length,
     unitsOrdered: lines.reduce((s, l) => s + l.qtyOrdered, 0),
     unitsReceived: lines.reduce((s, l) => s + l.qtyReceived, 0),
+    closedShort: row.closedShort,
+    unitsShort:
+      row.status === 'received'
+        ? lines.reduce((s, l) => s + Math.max(l.qtyOrdered - l.qtyReceived, 0), 0)
+        : 0,
     createdAt: row.createdAt.toISOString(),
   };
 }
