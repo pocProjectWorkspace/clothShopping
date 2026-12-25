@@ -7,7 +7,12 @@ import type {
   CategoryView,
   MarketCode,
   Page,
+  AgeingReportView,
+  MovementsReportView,
   RefundReportView,
+  SellThroughReportView,
+  SlowMoversReportView,
+  StockReportView,
   ShipmentView,
   GoodsReceiptView,
   PurchaseOrderStatus,
@@ -74,6 +79,23 @@ export const completeRefund = (id: string, reference: string) =>
 
 export const fetchRefundReport = (from: string, to: string) =>
   authedFetch<RefundReportView>('/v1/admin/reports/refunds', { query: { from, to } });
+
+// Inventory reports (T5.6b)
+
+export const fetchStockReport = () => authedFetch<StockReportView>('/v1/admin/reports/stock');
+
+export const fetchMovementsReport = (from: string, to: string, type?: string) =>
+  authedFetch<MovementsReportView>('/v1/admin/reports/movements', {
+    query: { from, to, type: type || undefined },
+  });
+
+export const fetchSlowMoversReport = (days: number) =>
+  authedFetch<SlowMoversReportView>('/v1/admin/reports/slow-movers', { query: { days } });
+
+export const fetchSellThroughReport = (from: string, to: string) =>
+  authedFetch<SellThroughReportView>('/v1/admin/reports/sell-through', { query: { from, to } });
+
+export const fetchAgeingReport = () => authedFetch<AgeingReportView>('/v1/admin/reports/ageing');
 
 // Products (T5.2b)
 

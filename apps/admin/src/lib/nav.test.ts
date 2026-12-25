@@ -11,12 +11,13 @@ describe('navigation by role', () => {
     expect(sectionsFor(['finance']).map((s) => s.key)).toEqual(['dashboard', 'refunds', 'reports']);
   });
 
-  it('shows the warehouse its queue, inventory and returns', () => {
+  it('shows the warehouse its queue, inventory, returns and the stock reports', () => {
     expect(sectionsFor(['warehouse']).map((s) => s.key)).toEqual([
       'dashboard',
       'inventory',
       'warehouse',
       'returns',
+      'reports',
     ]);
   });
 

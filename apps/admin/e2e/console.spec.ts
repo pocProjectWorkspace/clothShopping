@@ -21,6 +21,9 @@ test('an admin signs in with 2-step verification and reaches every section', asy
   await expect(page.getByRole('table').or(page.getByText('Nothing here yet.'))).toBeVisible();
 
   await nav.getByRole('link', { name: 'Reports' }).click();
+  await expect(page.getByRole('heading', { name: 'Reports' })).toBeVisible();
+  await expect(page.getByTestId('report-stock')).toContainText('Total');
+  await page.getByRole('radio', { name: 'Refunds' }).click();
   await expect(page.getByRole('heading', { name: 'Refund reconciliation' })).toBeVisible();
   await expect(page.getByTestId('report-byStatus')).toContainText('refunded');
 
@@ -36,6 +39,7 @@ test('a warehouse member sees only the warehouse sections', async ({ page, reque
     'Inventory',
     'Warehouse queue',
     'Returns',
+    'Reports',
   ]);
   await nav.getByRole('link', { name: 'Inventory' }).click();
   await expect(page.getByRole('heading', { name: 'Inventory' })).toBeVisible();

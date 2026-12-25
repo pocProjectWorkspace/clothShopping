@@ -21,7 +21,7 @@ export const SECTIONS: readonly NavSection[] = [
   { key: 'refunds', href: '/refunds', roles: ['finance', 'support', 'admin'] },
   { key: 'cms', href: '/cms', roles: ['catalogue', 'admin'] },
   { key: 'coupons', href: '/coupons', roles: ['admin'] },
-  { key: 'reports', href: '/reports', roles: ['finance', 'admin'] },
+  { key: 'reports', href: '/reports', roles: ['finance', 'warehouse', 'admin'] },
   { key: 'staff', href: '/staff', roles: ['admin'] },
   { key: 'audit', href: '/audit', roles: ['admin'] },
 ];

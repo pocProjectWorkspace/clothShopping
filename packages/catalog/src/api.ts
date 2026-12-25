@@ -507,6 +507,86 @@ export interface AdminRefundView extends RefundView {
 }
 
 /** Refund reconciliation for a date range: what is owed, in flight, paid and stuck. */
+/** Inventory reports (STK-12). Values are at weighted average cost, minor units. */
+export interface StockReportView {
+  market: MarketCode;
+  currency: Currency;
+  generatedAt: string;
+  totals: { skus: number; onHand: number; reserved: number; available: number; value: number };
+  byCategory: {
+    categoryId: string | null;
+    name: string;
+    skus: number;
+    onHand: number;
+    reserved: number;
+    value: number;
+  }[];
+}
+
+export interface MovementsReportView {
+  market: MarketCode;
+  currency: Currency;
+  from: string;
+  to: string;
+  /** Units are absolute; value is units × unit cost, or the SKU's average cost when none was recorded. */
+  byType: Record<string, { count: number; units: number; value: number }>;
+  byDay: { day: string; type: string; count: number; units: number; value: number }[];
+}
+
+export interface SlowMoversReportView {
+  market: MarketCode;
+  currency: Currency;
+  days: number;
+  items: {
+    variantId: string;
+    sku: string;
+    productTitle: string;
+    size: string;
+    colour: string;
+    onHand: number;
+    value: number;
+    lastSaleAt: string | null;
+    lastReceiptAt: string | null;
+  }[];
+}
+
+export interface SellThroughReportView {
+  market: MarketCode;
+  from: string;
+  to: string;
+  totals: { sold: number; onHand: number; sellThroughBp: number };
+  /** sellThroughBp = sold ÷ (sold + on hand), in basis points. */
+  items: {
+    productId: string;
+    title: string;
+    sold: number;
+    onHand: number;
+    sellThroughBp: number;
+  }[];
+}
+
+export interface AgeingReportView {
+  market: MarketCode;
+  currency: Currency;
+  /** Age counts from the SKU's last receipt; stock never received is in the oldest bucket. */
+  buckets: {
+    label: '0-30' | '31-60' | '61-90' | '90+';
+    skus: number;
+    onHand: number;
+    value: number;
+  }[];
+  /** The oldest stock first. */
+  items: {
+    variantId: string;
+    sku: string;
+    productTitle: string;
+    onHand: number;
+    value: number;
+    ageDays: number;
+    lastReceiptAt: string | null;
+  }[];
+}
+
 export interface RefundReportView {
   market: MarketCode;
   currency: Currency;
