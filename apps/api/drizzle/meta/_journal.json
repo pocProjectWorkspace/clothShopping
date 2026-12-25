@@ -162,6 +162,13 @@
       "when": 1798214156625,
       "tag": "0022_stock_count_actors",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798215073525,
+      "tag": "0023_purchasing",
+      "breakpoints": true
     }
   ]
 }

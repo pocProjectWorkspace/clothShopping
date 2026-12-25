@@ -5,12 +5,14 @@ import { UsersModule } from '../users/users.module';
 import { AdminInventoryController } from './admin-inventory.controller';
 import { InventoryService } from './inventory.service';
 import { StockAdjustmentsService } from './stock-adjustments.service';
+import { AdminPurchasingController } from './admin-purchasing.controller';
+import { PurchasingService } from './purchasing.service';
 import { StockCountsService } from './stock-counts.service';
 
 @Module({
   imports: [AuthModule, UsersModule],
-  controllers: [AdminInventoryController],
-  providers: [InventoryService, StockAdjustmentsService, StockCountsService],
+  controllers: [AdminInventoryController, AdminPurchasingController],
+  providers: [InventoryService, StockAdjustmentsService, StockCountsService, PurchasingService],
   exports: [InventoryService],
 })
 export class InventoryModule {}

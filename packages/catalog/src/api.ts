@@ -312,6 +312,60 @@ export interface StockAdjustmentView {
   decidedAt: string | null;
 }
 
+/** A supplier the store buys from (STK-5). Contact details are business data, free-form. */
+export interface SupplierContact {
+  person?: string;
+  email?: string;
+  phone?: string;
+  address?: string;
+}
+export interface SupplierView {
+  id: string;
+  name: string;
+  contact: SupplierContact;
+  taxId: string | null;
+  currency: Currency;
+  active: boolean;
+  createdAt: string;
+}
+
+export type PurchaseOrderStatus = 'draft' | 'sent' | 'partly_received' | 'received' | 'cancelled';
+
+export interface PurchaseOrderLineView {
+  id: string;
+  variantId: string;
+  sku: string;
+  productTitle: string;
+  size: string;
+  colour: string;
+  qtyOrdered: number;
+  qtyReceived: number;
+  /** Per unit, minor units of the PO's currency. */
+  unitCost: number;
+}
+
+export interface PurchaseOrderSummaryView {
+  id: string;
+  number: string;
+  supplierId: string;
+  supplierName: string;
+  status: PurchaseOrderStatus;
+  currency: Currency;
+  /** YYYY-MM-DD or null. */
+  expectedAt: string | null;
+  /** Σ qty ordered × unit cost, minor units. */
+  totalCost: number;
+  lineCount: number;
+  unitsOrdered: number;
+  unitsReceived: number;
+  createdAt: string;
+}
+
+export interface PurchaseOrderView extends PurchaseOrderSummaryView {
+  note: string | null;
+  lines: PurchaseOrderLineView[];
+}
+
 /** What a stock count covers (STK-8). */
 export type StockCountScope =
   { kind: 'full' } | { kind: 'bin'; bin: string } | { kind: 'category'; categoryId: string };

@@ -9,12 +9,17 @@ import type {
   Page,
   RefundReportView,
   ShipmentView,
+  PurchaseOrderStatus,
+  PurchaseOrderSummaryView,
+  PurchaseOrderView,
   StockAdjustmentReason,
   StockAdjustmentView,
   StockCountScope,
   StockCountSummaryView,
   StockCountView,
   StockLevelView,
+  SupplierContact,
+  SupplierView,
   WarehouseQueueEntryView,
 } from '@kapda/catalog';
 
@@ -287,6 +292,67 @@ export const approveStockCount = (id: string) =>
 
 export const cancelStockCount = (id: string) =>
   authedFetch<StockCountView>(`/v1/admin/inventory/counts/${id}/cancel`, {
+    method: 'POST',
+    body: {},
+  });
+
+export const fetchSuppliers = async (all = false) =>
+  (
+    await authedFetch<{ items: SupplierView[] }>('/v1/admin/inventory/suppliers', {
+      query: { all: all ? 'true' : undefined },
+    })
+  ).items;
+
+export interface SupplierBody {
+  name?: string;
+  contact?: SupplierContact;
+  taxId?: string | null;
+  active?: boolean;
+}
+
+export const createSupplier = (body: SupplierBody) =>
+  authedFetch<SupplierView>('/v1/admin/inventory/suppliers', { method: 'POST', body });
+
+export const updateSupplier = (id: string, body: SupplierBody) =>
+  authedFetch<SupplierView>(`/v1/admin/inventory/suppliers/${id}`, { method: 'PATCH', body });
+
+export interface PurchaseOrderBody {
+  supplierId?: string;
+  expectedAt?: string | null;
+  note?: string | null;
+  lines?: { variantId: string; qtyOrdered: number; unitCost: number }[];
+}
+
+export const fetchPurchaseOrders = async (status?: PurchaseOrderStatus | '') =>
+  (
+    await authedFetch<{ items: PurchaseOrderSummaryView[] }>(
+      '/v1/admin/inventory/purchase-orders',
+      {
+        query: { status: status || undefined },
+      },
+    )
+  ).items;
+
+export const fetchPurchaseOrder = (id: string) =>
+  authedFetch<PurchaseOrderView>(`/v1/admin/inventory/purchase-orders/${id}`);
+
+export const createPurchaseOrder = (body: PurchaseOrderBody) =>
+  authedFetch<PurchaseOrderView>('/v1/admin/inventory/purchase-orders', { method: 'POST', body });
+
+export const updatePurchaseOrder = (id: string, body: PurchaseOrderBody) =>
+  authedFetch<PurchaseOrderView>(`/v1/admin/inventory/purchase-orders/${id}`, {
+    method: 'PATCH',
+    body,
+  });
+
+export const sendPurchaseOrder = (id: string) =>
+  authedFetch<PurchaseOrderView>(`/v1/admin/inventory/purchase-orders/${id}/send`, {
+    method: 'POST',
+    body: {},
+  });
+
+export const cancelPurchaseOrder = (id: string) =>
+  authedFetch<PurchaseOrderView>(`/v1/admin/inventory/purchase-orders/${id}/cancel`, {
     method: 'POST',
     body: {},
   });

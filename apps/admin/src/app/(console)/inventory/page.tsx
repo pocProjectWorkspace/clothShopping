@@ -167,6 +167,12 @@ export default function InventoryPage() {
           <Link href="/inventory/counts" className={`${button} border-2 border-ink`}>
             {t('admin.inventory.counts')}
           </Link>
+          <Link href="/inventory/suppliers" className={`${button} border-2 border-ink`}>
+            {t('admin.inventory.suppliers')}
+          </Link>
+          <Link href="/inventory/purchase-orders" className={`${button} border-2 border-ink`}>
+            {t('admin.inventory.purchaseOrders')}
+          </Link>
         </span>
       </div>
       <form

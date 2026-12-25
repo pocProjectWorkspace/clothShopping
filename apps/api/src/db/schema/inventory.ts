@@ -1,10 +1,12 @@
 import { STOCK_ADJUSTMENT_REASONS } from '@kapda/catalog';
-import type { MarketCode, StockCountScope } from '@kapda/catalog';
+import type { MarketCode, StockCountScope, SupplierContact } from '@kapda/catalog';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
+  boolean,
   char,
   check,
+  date,
   index,
   integer,
   jsonb,
@@ -219,7 +221,82 @@ export const stockCountLines = pgTable(
   (t) => [primaryKey({ columns: [t.countId, t.variantId] })],
 );
 
+/** Who the store buys from (STK-5). One row per market deployment; currency follows the market. */
+export const suppliers = pgTable('suppliers', {
+  id: uuid('id').primaryKey(),
+  market: char('market', { length: 2 })
+    .notNull()
+    .references(() => markets.code)
+    .$type<MarketCode>(),
+  name: text('name').notNull(),
+  contact: jsonb('contact').$type<SupplierContact>().notNull().default({}),
+  taxId: text('tax_id'),
+  currency: char('currency', { length: 3 }).notNull(),
+  active: boolean('active').notNull().default(true),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const PURCHASE_ORDER_STATUSES = [
+  'draft',
+  'sent',
+  'partly_received',
+  'received',
+  'cancelled',
+] as const;
+export const purchaseOrderStatus = pgEnum('purchase_order_status', PURCHASE_ORDER_STATUSES);
+
+/** PO-IN-000001: numbered from a sequence per market (see the 0023 migration). */
+export const purchaseOrders = pgTable(
+  'purchase_orders',
+  {
+    id: uuid('id').primaryKey(),
+    number: text('number').notNull().unique(),
+    supplierId: uuid('supplier_id')
+      .notNull()
+      .references(() => suppliers.id),
+    warehouseId: uuid('warehouse_id')
+      .notNull()
+      .references(() => warehouses.id),
+    status: purchaseOrderStatus('status').notNull().default('draft'),
+    expectedAt: date('expected_at'),
+    note: text('note'),
+    /** Σ qty ordered × unit cost, minor units of the supplier's currency. */
+    totalCost: bigint('total_cost', { mode: 'number' }).notNull().default(0),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('purchase_orders_status_idx').on(t.warehouseId, t.status, t.createdAt)],
+);
+
+export const purchaseOrderLines = pgTable(
+  'purchase_order_lines',
+  {
+    id: uuid('id').primaryKey(),
+    purchaseOrderId: uuid('purchase_order_id')
+      .notNull()
+      .references(() => purchaseOrders.id, { onDelete: 'cascade' }),
+    variantId: uuid('variant_id')
+      .notNull()
+      .references(() => variants.id),
+    qtyOrdered: integer('qty_ordered').notNull(),
+    qtyReceived: integer('qty_received').notNull().default(0),
+    unitCost: bigint('unit_cost', { mode: 'number' }).notNull(),
+    position: integer('position').notNull().default(0),
+  },
+  (t) => [
+    index('purchase_order_lines_po_idx').on(t.purchaseOrderId),
+    check('purchase_order_lines_qty_check', sql`${t.qtyOrdered} > 0 AND ${t.qtyReceived} >= 0`),
+  ],
+);
+
 export type WarehouseRow = typeof warehouses.$inferSelect;
+export type SupplierRow = typeof suppliers.$inferSelect;
+export type PurchaseOrderRow = typeof purchaseOrders.$inferSelect;
+export type PurchaseOrderLineRow = typeof purchaseOrderLines.$inferSelect;
 export type StockCountRow = typeof stockCounts.$inferSelect;
 export type StockCountLineRow = typeof stockCountLines.$inferSelect;
 export type StockAdjustmentRow = typeof stockAdjustments.$inferSelect;
