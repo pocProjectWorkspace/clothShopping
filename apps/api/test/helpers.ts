@@ -6,6 +6,19 @@ import { base32Decode, totp } from '../src/auth/totp';
 import { signFakeCourierWebhook } from '../src/courier/fake-courier.provider';
 import { FakeSmsProvider } from '../src/sms/fake-sms.provider';
 import { UsersRepository } from '../src/users/users.repository';
+import { eq, inArray } from 'drizzle-orm';
+
+import type { Db } from '../src/db/db.module';
+import {
+  purchaseOrderLines,
+  stockAdjustments,
+  stockAlerts,
+  stockCountLines,
+  stockLevels,
+  stockMovements,
+  stockReservations,
+  variants,
+} from '../src/db/schema';
 
 /*
  * Suites run in parallel against one database, so each needs its own phone series or two
@@ -20,6 +33,23 @@ const processOctet = process.pid % 250;
 /** A new client IP for every call, so per-IP OTP rate limits never trip across parallel suites. */
 export const freshIp = (block = 7) =>
   `10.${block + Math.floor(ipCounter / 250)}.${processOctet}.${(ipCounter++ % 250) + 1}`;
+
+/**
+ * Removes variants a suite created, with everything that may point at them. Other suites' sweeps
+ * and category counts can touch a variant while it exists (an alert row, a count line), so each
+ * owner clears those too rather than only what it wrote itself.
+ */
+export async function removeVariants(db: Db, ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  await db.delete(stockCountLines).where(inArray(stockCountLines.variantId, ids));
+  await db.delete(stockAlerts).where(inArray(stockAlerts.variantId, ids));
+  await db.delete(stockAdjustments).where(inArray(stockAdjustments.variantId, ids));
+  await db.delete(purchaseOrderLines).where(inArray(purchaseOrderLines.variantId, ids));
+  await db.delete(stockReservations).where(inArray(stockReservations.variantId, ids));
+  await db.delete(stockMovements).where(inArray(stockMovements.variantId, ids));
+  await db.delete(stockLevels).where(inArray(stockLevels.variantId, ids));
+  for (const id of ids) await db.delete(variants).where(eq(variants.id, id));
+}
 
 export const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
 

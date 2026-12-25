@@ -5,16 +5,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { DRIZZLE } from '../src/db/db.module';
 import type { Db } from '../src/db/db.module';
-import {
-  stockCountLines,
-  stockCounts,
-  stockLevels,
-  stockMovements,
-  variants,
-} from '../src/db/schema';
+import { stockCounts, stockLevels, stockMovements } from '../src/db/schema';
 import { InventoryService } from '../src/inventory/inventory.service';
 import { createTestApp } from './app';
-import { bearer, signIn, staffSession } from './helpers';
+import { bearer, removeVariants, signIn, staffSession } from './helpers';
 
 /** Phone series 99750. Adds its own variant to the charcoal chinos in a bin of its own. */
 describe('stock counts (T5.3d, STK-8)', () => {
@@ -80,10 +74,7 @@ describe('stock counts (T5.3d, STK-8)', () => {
   afterAll(async () => {
     // Counts this suite opened go with their lines (cascade); the category count also listed other SKUs.
     for (const id of countIds) await db.delete(stockCounts).where(eq(stockCounts.id, id));
-    await db.delete(stockCountLines).where(eq(stockCountLines.variantId, variantId));
-    await db.delete(stockMovements).where(eq(stockMovements.variantId, variantId));
-    await db.delete(stockLevels).where(eq(stockLevels.variantId, variantId));
-    await db.delete(variants).where(eq(variants.id, variantId));
+    await removeVariants(db, [variantId]);
     await app.close();
   });
 

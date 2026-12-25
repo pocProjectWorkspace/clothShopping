@@ -1,14 +1,14 @@
 import type { INestApplication } from '@nestjs/common';
-import { eq, inArray } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import sharp from 'sharp';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { DRIZZLE } from '../src/db/db.module';
 import type { Db } from '../src/db/db.module';
-import { auditLog, products, stockLevels, stockMovements, variants } from '../src/db/schema';
+import { auditLog, products, stockMovements, variants } from '../src/db/schema';
 import { createTestApp } from './app';
-import { staffSession } from './helpers';
+import { removeVariants, staffSession } from './helpers';
 
 /** Product writes for the console (T5.2a, ADM-1). Phone series 99720. */
 describe('admin product management (T5.2a)', () => {
@@ -33,8 +33,7 @@ describe('admin product management (T5.2a)', () => {
         await db.select({ id: variants.id }).from(variants).where(eq(variants.productId, productId))
       ).map((v) => v.id);
       if (ids.length) {
-        await db.delete(stockMovements).where(inArray(stockMovements.variantId, ids));
-        await db.delete(stockLevels).where(inArray(stockLevels.variantId, ids));
+        await removeVariants(db, ids);
       }
       await db.delete(products).where(eq(products.id, productId));
     }

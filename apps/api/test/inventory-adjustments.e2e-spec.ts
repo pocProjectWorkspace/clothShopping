@@ -5,10 +5,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { DRIZZLE } from '../src/db/db.module';
 import type { Db } from '../src/db/db.module';
-import { stockAdjustments, stockLevels, stockMovements, variants } from '../src/db/schema';
+import { stockLevels, stockMovements } from '../src/db/schema';
 import { InventoryService } from '../src/inventory/inventory.service';
 import { createTestApp } from './app';
-import { bearer, signIn, staffSession } from './helpers';
+import { bearer, removeVariants, signIn, staffSession } from './helpers';
 
 /** Phone series 99740. Adds its own variant to the charcoal chinos, like the availability suite. */
 describe('stock adjustments with a second approver (T5.3c, STK-7)', () => {
@@ -59,10 +59,7 @@ describe('stock adjustments with a second approver (T5.3c, STK-7)', () => {
   });
 
   afterAll(async () => {
-    await db.delete(stockAdjustments).where(eq(stockAdjustments.variantId, variantId));
-    await db.delete(stockMovements).where(eq(stockMovements.variantId, variantId));
-    await db.delete(stockLevels).where(eq(stockLevels.variantId, variantId));
-    await db.delete(variants).where(eq(variants.id, variantId));
+    await removeVariants(db, [variantId]);
     await app.close();
   });
 

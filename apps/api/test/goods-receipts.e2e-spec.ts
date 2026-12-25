@@ -12,11 +12,10 @@ import {
   stockLevels,
   stockMovements,
   suppliers,
-  variants,
 } from '../src/db/schema';
 import { InventoryService } from '../src/inventory/inventory.service';
 import { createTestApp } from './app';
-import { bearer, signIn, staffSession } from './helpers';
+import { bearer, removeVariants, signIn, staffSession } from './helpers';
 
 /** Phone series 99770. Adds its own barcoded variant to the charcoal chinos and receives stock on it. */
 describe('goods receipts (T5.4b, STK-6, STK-11)', () => {
@@ -109,9 +108,7 @@ describe('goods receipts (T5.4b, STK-6, STK-11)', () => {
       await db.delete(purchaseOrders).where(eq(purchaseOrders.id, o.id));
     }
     await db.delete(suppliers).where(eq(suppliers.id, supplierId));
-    await db.delete(stockMovements).where(eq(stockMovements.variantId, variantId));
-    await db.delete(stockLevels).where(eq(stockLevels.variantId, variantId));
-    await db.delete(variants).where(eq(variants.id, variantId));
+    await removeVariants(db, [variantId]);
     await app.close();
   });
 

@@ -5,17 +5,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { DRIZZLE } from '../src/db/db.module';
 import type { Db } from '../src/db/db.module';
-import {
-  auditLog,
-  stockLevels,
-  stockMovements,
-  stockReservations,
-  variants,
-} from '../src/db/schema';
+import { auditLog, stockLevels, stockMovements } from '../src/db/schema';
 import { InventoryService, SoldOutError } from '../src/inventory/inventory.service';
 import { OrdersService } from '../src/orders/orders.service';
 import { createTestApp } from './app';
-import { bearer, signIn, staffSession } from './helpers';
+import { bearer, removeVariants, signIn, staffSession } from './helpers';
 
 /**
  * Phone series 99730. Adds its own variant to the charcoal chinos, a seeded product no other suite
@@ -68,10 +62,7 @@ describe('availability and bin locations (T5.3b)', () => {
   });
 
   afterAll(async () => {
-    await db.delete(stockReservations).where(eq(stockReservations.variantId, variantId));
-    await db.delete(stockMovements).where(eq(stockMovements.variantId, variantId));
-    await db.delete(stockLevels).where(eq(stockLevels.variantId, variantId));
-    await db.delete(variants).where(eq(variants.id, variantId));
+    await removeVariants(db, [variantId]);
     await app.close();
   });
 

@@ -5,15 +5,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { DRIZZLE } from '../src/db/db.module';
 import type { Db } from '../src/db/db.module';
-import {
-  auditLog,
-  purchaseOrderLines,
-  purchaseOrders,
-  suppliers,
-  variants,
-} from '../src/db/schema';
+import { auditLog, purchaseOrderLines, purchaseOrders, suppliers } from '../src/db/schema';
 import { createTestApp } from './app';
-import { bearer, signIn, staffSession } from './helpers';
+import { bearer, removeVariants, signIn, staffSession } from './helpers';
 
 /** Phone series 99760. Adds its own variant to the charcoal chinos; never moves stock. */
 describe('suppliers and purchase orders (T5.4a, STK-5)', () => {
@@ -59,7 +53,7 @@ describe('suppliers and purchase orders (T5.4a, STK-5)', () => {
       await db.delete(purchaseOrders).where(eq(purchaseOrders.supplierId, supplierId));
       await db.delete(suppliers).where(eq(suppliers.id, supplierId));
     }
-    await db.delete(variants).where(eq(variants.id, variantId));
+    await removeVariants(db, [variantId]);
     await app.close();
   });
 
