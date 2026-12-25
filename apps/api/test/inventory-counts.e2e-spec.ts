@@ -156,14 +156,18 @@ describe('stock counts (T5.3d, STK-8)', () => {
       .expect(200);
     expect(approved.body.status).toBe('approved');
     expect(approved.body.approvedBy).not.toBeNull();
+    expect(approved.body.submittedBy).not.toBeNull();
+    expect(approved.body.submittedBy).not.toBe(approved.body.approvedBy);
     expect(await onHand()).toBe(7);
     const moves = await db
       .select()
       .from(stockMovements)
       .where(and(eq(stockMovements.variantId, variantId), eq(stockMovements.type, 'count')));
-    expect(moves.map((m) => [m.qty, m.refType, m.refId, m.approvedBy])).toEqual([
-      [-3, 'stock_count', id, approved.body.approvedBy],
+    // The movement names who counted the line, and who approved.
+    expect(moves.map((m) => [m.qty, m.refType, m.refId, m.actorId, m.approvedBy])).toEqual([
+      [-3, 'stock_count', id, submitted.body.lines[0].countedBy, approved.body.approvedBy],
     ]);
+    expect(submitted.body.lines[0].countedBy).not.toBe(approved.body.approvedBy);
     await api().post(`/v1/admin/inventory/counts/${id}/approve`).set(adminB).expect(409);
   });
 
@@ -181,19 +185,22 @@ describe('stock counts (T5.3d, STK-8)', () => {
     expect(mine).toMatchObject({ expected: 7 });
     expect(opened.body.lines.length).toBeGreaterThan(1);
 
-    // Lines left uncounted on submit are taken as unchanged.
+    // Lines left uncounted on submit are taken as unchanged. The warehouse counts, adminB submits.
     await api()
       .put(`/v1/admin/inventory/counts/${id}/lines`)
-      .set(adminA)
+      .set(warehouse)
       .send({ lines: [{ variantId, counted: 7 }] })
       .expect(200);
     const submitted = await api()
       .post(`/v1/admin/inventory/counts/${id}/submit`)
-      .set(adminA)
+      .set(adminB)
       .send({ uncountedAsExpected: true })
       .expect(200);
     expect(submitted.body.status).toBe('submitted');
+    expect(submitted.body.submittedBy).not.toBeNull();
+    // Neither the opener nor the submitter may approve; nor may anyone who entered a line.
     await api().post(`/v1/admin/inventory/counts/${id}/approve`).set(adminA).expect(409);
+    await api().post(`/v1/admin/inventory/counts/${id}/approve`).set(adminB).expect(409);
 
     const listed = await api()
       .get('/v1/admin/inventory/counts')

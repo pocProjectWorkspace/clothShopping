@@ -191,6 +191,8 @@ export const stockCounts = pgTable(
     createdBy: uuid('created_by')
       .notNull()
       .references(() => users.id),
+    /** Whoever froze the figures; like the opener and the counters, they may not approve. */
+    submittedBy: uuid('submitted_by').references(() => users.id),
     approvedBy: uuid('approved_by').references(() => users.id),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     submittedAt: timestamp('submitted_at', { withTimezone: true }),
@@ -211,6 +213,8 @@ export const stockCountLines = pgTable(
     /** On hand when the count was opened. */
     expected: integer('expected').notNull(),
     counted: integer('counted'),
+    /** Who last entered this line; excluded from approving the count. */
+    countedBy: uuid('counted_by').references(() => users.id),
   },
   (t) => [primaryKey({ columns: [t.countId, t.variantId] })],
 );

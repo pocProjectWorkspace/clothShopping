@@ -152,6 +152,7 @@ export class StockCountsService {
       binLocation: l.bin,
       expected: l.line.expected,
       counted: l.line.counted,
+      countedBy: l.line.countedBy,
       difference: l.line.counted === null ? null : l.line.counted - l.line.expected,
     }));
     return {
@@ -186,7 +187,7 @@ export class StockCountsService {
         }
         await tx
           .update(stockCountLines)
-          .set({ counted: entry.counted })
+          .set({ counted: entry.counted, countedBy: actor.id })
           .where(
             and(eq(stockCountLines.countId, id), eq(stockCountLines.variantId, entry.variantId)),
           );
@@ -224,7 +225,7 @@ export class StockCountsService {
           if (l.counted === null) {
             await tx
               .update(stockCountLines)
-              .set({ counted: l.expected })
+              .set({ counted: l.expected, countedBy: actor.id })
               .where(
                 and(eq(stockCountLines.countId, id), eq(stockCountLines.variantId, l.variantId)),
               );
@@ -233,7 +234,7 @@ export class StockCountsService {
       }
       await tx
         .update(stockCounts)
-        .set({ status: 'submitted', submittedAt: new Date() })
+        .set({ status: 'submitted', submittedBy: actor.id, submittedAt: new Date() })
         .where(eq(stockCounts.id, id));
       await this.audit.record(
         {
@@ -257,9 +258,6 @@ export class StockCountsService {
       const row = await this.lockRow(tx, id);
       if (row.status !== 'submitted')
         throw new ConflictException('Only a submitted count can be approved');
-      if (row.createdBy === actor.id) {
-        throw new ConflictException('Someone else must approve a count you opened');
-      }
       const lines = await tx
         .select({
           line: stockCountLines,
@@ -273,6 +271,16 @@ export class StockCountsService {
           and(eq(stockLevels.variantId, variants.id), eq(stockLevels.warehouseId, row.warehouseId)),
         )
         .where(eq(stockCountLines.countId, id));
+      // Separation of duties: nobody who opened, counted or submitted may approve.
+      if (
+        row.createdBy === actor.id ||
+        row.submittedBy === actor.id ||
+        lines.some((l) => l.line.countedBy === actor.id)
+      ) {
+        throw new ConflictException(
+          'Someone who did not open, count or submit this count must approve it',
+        );
+      }
       let posted = 0;
       for (const { line, productId, onHand } of lines) {
         const delta = (line.counted ?? line.expected) - (onHand ?? 0);
@@ -283,7 +291,7 @@ export class StockCountsService {
             variantId: line.variantId,
             delta,
             countId: id,
-            actorId: row.createdBy,
+            actorId: line.countedBy ?? row.createdBy,
             approvedBy: actor.id,
           });
         } catch (err) {
@@ -355,6 +363,7 @@ function summary(
     scope: row.scope,
     status: row.status,
     createdBy: row.createdBy,
+    submittedBy: row.submittedBy,
     approvedBy: row.approvedBy,
     createdAt: row.createdAt.toISOString(),
     submittedAt: row.submittedAt?.toISOString() ?? null,

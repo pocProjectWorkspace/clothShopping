@@ -74,7 +74,12 @@ export default function StockCountPage({ params }: { params: Promise<{ id: strin
     .filter((l) => draft[l.variantId] !== '' && Number(draft[l.variantId]) !== l.counted)
     .map((l) => ({ variantId: l.variantId, counted: Number(draft[l.variantId]) }));
   const isOpen = count.status === 'open';
-  const canApprove = isAdmin && count.status === 'submitted' && count.createdBy !== me?.id;
+  const canApprove =
+    isAdmin &&
+    count.status === 'submitted' &&
+    count.createdBy !== me?.id &&
+    count.submittedBy !== me?.id &&
+    !count.lines.some((l) => l.countedBy === me?.id);
 
   return (
     <section>

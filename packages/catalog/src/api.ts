@@ -327,6 +327,8 @@ export interface StockCountLineView {
   /** On hand when the count was opened. */
   expected: number;
   counted: number | null;
+  /** Who entered the counted quantity. */
+  countedBy: string | null;
   /** counted − expected, null until counted. */
   difference: number | null;
 }
@@ -336,6 +338,7 @@ export interface StockCountSummaryView {
   scope: StockCountScope;
   status: StockCountStatus;
   createdBy: string;
+  submittedBy: string | null;
   approvedBy: string | null;
   createdAt: string;
   submittedAt: string | null;
