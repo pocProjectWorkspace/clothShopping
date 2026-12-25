@@ -1,4 +1,5 @@
-import { BadRequestException, Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { BadRequestException, Controller, Get, Query, Res, UseGuards } from '@nestjs/common';
+import type { Response } from 'express';
 import { z } from 'zod';
 
 import { AuthGuard } from '../auth/auth.guard';
@@ -9,6 +10,7 @@ import { STOCK_MOVEMENT_TYPES } from '../db/schema';
 import { Market } from '../market/market.decorator';
 import type { MarketRecord } from '../market/market.types';
 import { InventoryReportsService, parseDay } from './inventory-reports.service';
+import { SalesReportService } from './sales-report.service';
 
 const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Dates are YYYY-MM-DD');
 const RangeSchema = z.object({ from: Day.optional(), to: Day.optional() });
@@ -22,7 +24,10 @@ const SlowMoversQuerySchema = z.object({
 @UseGuards(AuthGuard, RolesGuard)
 @Roles('finance', 'warehouse', 'admin')
 export class AdminInventoryReportsController {
-  constructor(private readonly reports: InventoryReportsService) {}
+  constructor(
+    private readonly reports: InventoryReportsService,
+    private readonly sales: SalesReportService,
+  ) {}
 
   @Get('stock')
   stock(@Market() market: MarketRecord) {
@@ -60,6 +65,34 @@ export class AdminInventoryReportsController {
   @Get('ageing')
   ageing(@Market() market: MarketRecord) {
     return this.reports.ageing(market);
+  }
+
+  /** Sales (ADM-3): finance and admins only; the warehouse does not see money figures. */
+  @Get('sales')
+  @Roles('finance', 'admin')
+  salesReport(
+    @Market() market: MarketRecord,
+    @Query(new ZodValidationPipe(RangeSchema)) query: z.infer<typeof RangeSchema>,
+  ) {
+    const { from, to } = range(query);
+    return this.sales.report(market, from, to);
+  }
+
+  @Get('sales.csv')
+  @Roles('finance', 'admin')
+  async salesCsv(
+    @Market() market: MarketRecord,
+    @Query(new ZodValidationPipe(RangeSchema)) query: z.infer<typeof RangeSchema>,
+    @Res() res: Response,
+  ) {
+    const { from, to } = range(query);
+    const csv = await this.sales.csv(market, from, to);
+    const label = `${from.toISOString().slice(0, 10)}_${to.toISOString().slice(0, 10)}`;
+    res
+      .setHeader('Content-Type', 'text/csv; charset=utf-8')
+      .setHeader('Content-Disposition', `attachment; filename="sales-${market.code}-${label}.csv"`)
+      .setHeader('Cache-Control', 'private, no-store')
+      .send(csv);
   }
 }
 

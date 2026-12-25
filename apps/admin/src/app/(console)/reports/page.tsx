@@ -13,17 +13,27 @@ import {
   StockReport,
 } from '@/components/reports/InventoryReports';
 import { RefundsReport } from '@/components/reports/RefundsReport';
+import { SalesReport } from '@/components/reports/SalesReport';
 import { useSessionStore } from '@/store/session';
 
-const TABS = ['stock', 'movements', 'slowMovers', 'sellThrough', 'ageing', 'refunds'] as const;
+const TABS = [
+  'sales',
+  'stock',
+  'movements',
+  'slowMovers',
+  'sellThrough',
+  'ageing',
+  'refunds',
+] as const;
+const MONEY_TABS: readonly Tab[] = ['sales', 'refunds'];
 type Tab = (typeof TABS)[number];
 
-/** One screen, one report at a time. Refund reconciliation is finance-only on the API. */
+/** One screen, one report at a time. Sales and refunds carry money and are finance-only on the API. */
 export default function ReportsPage() {
   const roles = useSessionStore((s) => s.user?.roles ?? []);
-  const canSeeRefunds = roles.includes('finance') || roles.includes('admin');
-  const tabs = TABS.filter((tab) => tab !== 'refunds' || canSeeRefunds);
-  const [tab, setTab] = useState<Tab>('stock');
+  const seesMoney = roles.includes('finance') || roles.includes('admin');
+  const tabs = TABS.filter((tab) => seesMoney || !MONEY_TABS.includes(tab));
+  const [tab, setTab] = useState<Tab>(seesMoney ? 'sales' : 'stock');
 
   return (
     <section>
@@ -38,6 +48,7 @@ export default function ReportsPage() {
           onChange={(v) => setTab(v as Tab)}
         />
       </div>
+      {tab === 'sales' && <SalesReport />}
       {tab === 'stock' && <StockReport />}
       {tab === 'movements' && <MovementsReport />}
       {tab === 'slowMovers' && <SlowMoversReport />}

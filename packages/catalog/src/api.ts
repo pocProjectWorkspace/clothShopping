@@ -587,6 +587,49 @@ export interface AgeingReportView {
   }[];
 }
 
+/** Sales report (ADM-3): orders placed in the window, money in minor units. */
+export interface SalesReportView {
+  market: MarketCode;
+  currency: Currency;
+  from: string;
+  to: string;
+  totals: {
+    /** Orders placed (any status but pending payment). */
+    orders: number;
+    units: number;
+    /** Σ order total, including tax and delivery, before cancellations. */
+    revenue: number;
+    discounts: number;
+    delivery: number;
+    tax: number;
+    cancelled: { orders: number; amount: number };
+  };
+  byDay: {
+    day: string;
+    orders: number;
+    units: number;
+    revenue: number;
+    discounts: number;
+    delivery: number;
+    tax: number;
+    cancelledOrders: number;
+    cancelledAmount: number;
+  }[];
+  byStatus: Partial<Record<OrderStatusView, { orders: number; revenue: number }>>;
+  byPaymentMethod: Record<'online' | 'cod', { orders: number; revenue: number }>;
+  topProducts: { productId: string; title: string; units: number; revenue: number }[];
+  /** Returns requested in the window, by outcome so far. */
+  returns: {
+    requested: number;
+    approved: number;
+    received: number;
+    refunded: number;
+    rejected: number;
+  };
+  /** Refunds created in the window. */
+  refunds: { count: number; amount: number; refundedAmount: number };
+}
+
 export interface RefundReportView {
   market: MarketCode;
   currency: Currency;

@@ -22,6 +22,8 @@ test('an admin signs in with 2-step verification and reaches every section', asy
 
   await nav.getByRole('link', { name: 'Reports' }).click();
   await expect(page.getByRole('heading', { name: 'Reports' })).toBeVisible();
+  await expect(page.getByTestId('report-sales-totals')).toContainText('Orders');
+  await page.getByRole('radio', { name: 'Stock value' }).click();
   await expect(page.getByTestId('report-stock')).toContainText('Total');
   await page.getByRole('radio', { name: 'Refunds' }).click();
   await expect(page.getByRole('heading', { name: 'Refund reconciliation' })).toBeVisible();

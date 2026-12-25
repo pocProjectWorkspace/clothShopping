@@ -10,6 +10,7 @@ import type {
   AgeingReportView,
   MovementsReportView,
   RefundReportView,
+  SalesReportView,
   SellThroughReportView,
   SlowMoversReportView,
   StockReportView,
@@ -96,6 +97,14 @@ export const fetchSellThroughReport = (from: string, to: string) =>
   authedFetch<SellThroughReportView>('/v1/admin/reports/sell-through', { query: { from, to } });
 
 export const fetchAgeingReport = () => authedFetch<AgeingReportView>('/v1/admin/reports/ageing');
+
+// Sales report (T5.6c)
+
+export const fetchSalesReport = (from: string, to: string) =>
+  authedFetch<SalesReportView>('/v1/admin/reports/sales', { query: { from, to } });
+
+export const fetchSalesCsv = (from: string, to: string) =>
+  authedFetch<string>('/v1/admin/reports/sales.csv', { query: { from, to }, accept: 'text' });
 
 // Products (T5.2b)
 

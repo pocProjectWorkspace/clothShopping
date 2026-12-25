@@ -10,6 +10,7 @@ import { AdminPurchasingController } from './admin-purchasing.controller';
 import { GoodsReceiptsService } from './goods-receipts.service';
 import { InventoryReportsService } from './inventory-reports.service';
 import { PurchasingService } from './purchasing.service';
+import { SalesReportService } from './sales-report.service';
 import { StockCountsService } from './stock-counts.service';
 
 @Module({
@@ -26,6 +27,7 @@ import { StockCountsService } from './stock-counts.service';
     PurchasingService,
     GoodsReceiptsService,
     InventoryReportsService,
+    SalesReportService,
   ],
   exports: [InventoryService],
 })
