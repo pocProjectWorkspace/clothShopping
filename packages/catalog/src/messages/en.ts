@@ -636,6 +636,7 @@ export const en = {
   'admin.cms.blockTitle': 'Title',
   'admin.cms.cta': 'Button label',
   'admin.cms.href': 'Link (path on this site)',
+  'admin.cms.hrefExample': '/c/kurtis',
   'admin.cms.startsAt': 'Starts',
   'admin.cms.endsAt': 'Ends',
   'admin.cms.products': 'Products, in order (up to 12)',

@@ -92,7 +92,7 @@ pnpm build
 - **Webhooks** are verified (signature) and stored in `webhook_events` before processing, so they are idempotent.
 - **Validation**: every controller input has a Zod schema. Every admin route checks a staff role. Every staff write goes to `audit_log`.
 - **Personal data** stays in its market's region. Never log phone numbers, addresses or tokens.
-- **Language**: the site is English only, in both markets. Keep user-facing strings in one English message file (`en`) rather than scattered in components, so a language can be added later without a rewrite. Do not build Hindi, Arabic or right-to-left support.
+- **Language**: the site is English only, in both markets. Keep user-facing strings in one English message file (`en`) rather than scattered in components, so a language can be added later without a rewrite. `pnpm lint` enforces this for the web, admin and mobile apps with the local rule in `scripts/eslint/no-hardcoded-copy.mjs` (JSX text and `aria-label`, `placeholder`, `title`, `alt` literals). Do not build Hindi, Arabic or right-to-left support.
 - **Clients are thin.** The web, admin and mobile apps never price, tax or decide stock. They call the API and render. Shared types, pricing and formatting live in `packages/catalog` and tokens in `packages/ui`, never copied into an app.
 - **Next.js 16** differs from older versions. Read `apps/web/AGENTS.md` and the docs in `node_modules/next/dist/docs/` before writing web code.
 - **Expo**: read `apps/mobile/AGENTS.md` before writing mobile code. Tokens are stored with `expo-secure-store`, never `AsyncStorage`.

@@ -11,7 +11,7 @@
     "dev:admin": "pnpm --filter @kapda/catalog build && pnpm --filter @kapda/ui build && pnpm --filter admin dev",
     "lint": "node scripts/check-no-marketplace.mjs && eslint . && prettier --check . && pnpm --filter @kapda/catalog build && pnpm --filter @kapda/ui build && pnpm -r --if-present typecheck",
     "format": "prettier --write .",
-    "test": "pnpm -r --if-present test",
+    "test": "node scripts/eslint/no-hardcoded-copy.test.mjs && pnpm -r --if-present test",
     "build": "pnpm -r --if-present build",
     "check:marketplace": "node scripts/check-no-marketplace.mjs"
   },

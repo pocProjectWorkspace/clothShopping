@@ -305,7 +305,7 @@ export default function CmsPage() {
               {t('admin.cms.href')}
               <input
                 required={draft.placement === 'hero'}
-                placeholder="/c/kurtis"
+                placeholder={t('admin.cms.hrefExample')}
                 value={draft.href}
                 onChange={(e) => setDraft({ ...draft, href: e.target.value })}
                 className={input}
