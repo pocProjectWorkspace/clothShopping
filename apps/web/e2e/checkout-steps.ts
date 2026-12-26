@@ -2,12 +2,24 @@ import { expect } from '@playwright/test';
 import type { APIRequestContext, Page } from '@playwright/test';
 
 import { signInViaOtp } from './auth';
-import { addressFor, product } from './market';
+import { addressFor, product, rules, variant } from './market';
+
+const apiUrl = process.env['API_URL'] ?? 'http://localhost:4000';
 
 export const kurta = product('mustard-embroidered-cotton-kurta-set');
 
+/** Local runs order the same kurta every time; keep a few in stock so checkout never sells out. */
+async function keepInStock(request: APIRequestContext, sku: string, minAvailable = 5) {
+  const res = await request.post(`${apiUrl}/v1/dev/stock`, {
+    headers: { 'X-Market': rules.code },
+    data: { sku, minAvailable },
+  });
+  expect(res.ok(), `top up ${sku}: ${res.status()} ${await res.text()}`).toBeTruthy();
+}
+
 /** Puts one kurta (size M) in the bag and signs in with a fresh number. */
 export async function bagOneKurtaAndSignIn(page: Page, request: APIRequestContext) {
+  await keepInStock(request, variant(kurta.slug, 'M').sku);
   await page.goto(`/p/${kurta.slug}`);
   await page.getByRole('radio', { name: 'M', exact: true }).check();
   await page.getByRole('button', { name: 'Add to bag' }).click();

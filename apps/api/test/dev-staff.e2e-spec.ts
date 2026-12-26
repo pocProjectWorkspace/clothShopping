@@ -28,4 +28,16 @@ describe('POST /v1/dev/staff (fake SMS only, T5.1b)', () => {
     expect(me.body.reason).toBe('totp_enrolment_required');
     await api().post('/v1/dev/staff').send({ phone: '9940200001', role: 'owner' }).expect(400);
   });
+
+  it('POST /v1/dev/stock tops a variant up to a minimum available, so browser runs never sell out', async () => {
+    await api().post('/v1/dev/stock').send({ sku: 'NO-SUCH-SKU', minAvailable: 1 }).expect(404);
+    await api().post('/v1/dev/stock').send({ sku: 'KP-001-M', minAvailable: 0 }).expect(400);
+    // The seed holds 25 units of every demo variant, so a minimum of 1 changes nothing.
+    const res = await api()
+      .post('/v1/dev/stock')
+      .send({ sku: 'KP-001-M', minAvailable: 1 })
+      .expect(200);
+    expect(res.body).toMatchObject({ sku: 'KP-001-M', received: 0 });
+    expect(res.body.available).toBeGreaterThanOrEqual(1);
+  });
 });

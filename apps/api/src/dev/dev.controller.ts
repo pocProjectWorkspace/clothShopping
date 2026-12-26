@@ -11,6 +11,7 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
+import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { normalisePhone } from '../auth/phone';
@@ -21,7 +22,11 @@ import type { MarketRecord } from '../market/market.types';
 import { signFakeWebhook } from '../payments/fake-payment.provider';
 import { PaymentsService } from '../payments/payments.service';
 import { signFakeCourierWebhook } from '../courier/fake-courier.provider';
+import { DRIZZLE } from '../db/db.module';
+import type { Db } from '../db/db.module';
+import { stockLevels, variants } from '../db/schema';
 import { FulfilmentService } from '../fulfilment/fulfilment.service';
+import { InventoryService } from '../inventory/inventory.service';
 import { OrdersService } from '../orders/orders.service';
 import { STAFF_ROLES } from '../auth/roles';
 import { FakeSmsProvider } from '../sms/fake-sms.provider';
@@ -29,6 +34,10 @@ import { UsersRepository } from '../users/users.repository';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 
 const QuerySchema = z.object({ phone: z.string().trim().min(5).max(20) });
+const StockBodySchema = z.object({
+  sku: z.string().trim().min(1).max(40),
+  minAvailable: z.number().int().min(1).max(1000),
+});
 const StaffBodySchema = z.object({
   phone: z.string().trim().min(5).max(20),
   role: z.enum(STAFF_ROLES),
@@ -48,7 +57,50 @@ export class DevController {
     private readonly fulfilment: FulfilmentService,
     private readonly orders: OrdersService,
     private readonly users: UsersRepository,
+    private readonly inventory: InventoryService,
+    @Inject(DRIZZLE) private readonly db: Db,
   ) {}
+
+  /**
+   * Tops a variant up so at least `minAvailable` units can be sold in the market's warehouse.
+   * Browser suites order the same demo kurta on every local run and would otherwise sell it out;
+   * the top-up is a normal receipt through the inventory service. Only with SMS_MODE=fake.
+   */
+  @Post('stock')
+  @HttpCode(200)
+  async stock(
+    @Market() market: MarketRecord,
+    @Body(new ZodValidationPipe(StockBodySchema)) body: z.infer<typeof StockBodySchema>,
+  ) {
+    if (this.config.sms.mode !== 'fake') throw new NotFoundException();
+    const [variant] = await this.db
+      .select({ id: variants.id })
+      .from(variants)
+      .where(eq(variants.sku, body.sku))
+      .limit(1);
+    if (!variant) throw new NotFoundException('No variant with that SKU');
+    const warehouse = await this.inventory.warehouseFor(market.code);
+    const [level] = await this.db
+      .select({ onHand: stockLevels.onHand, reserved: stockLevels.reserved })
+      .from(stockLevels)
+      .where(and(eq(stockLevels.variantId, variant.id), eq(stockLevels.warehouseId, warehouse.id)))
+      .limit(1);
+    const available = (level?.onHand ?? 0) - (level?.reserved ?? 0);
+    const received = Math.max(0, body.minAvailable - available);
+    if (received > 0) {
+      await this.db.transaction((tx) =>
+        this.inventory.receive(tx, {
+          warehouseId: warehouse.id,
+          variantId: variant.id,
+          qty: received,
+          unitCost: null,
+          actorId: null,
+          refType: 'dev_top_up',
+        }),
+      );
+    }
+    return { sku: body.sku, received, available: available + received };
+  }
 
   /**
    * Gives a phone number a staff role so a browser test can sign in to the console. Only with
