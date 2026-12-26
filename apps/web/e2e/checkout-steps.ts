@@ -31,9 +31,15 @@ export async function bagOneKurtaAndSignIn(page: Page, request: APIRequestContex
 export async function fillFirstAddress(page: Page) {
   const a = addressFor();
   await expect(page.getByRole('heading', { name: 'Delivery address' })).toBeVisible();
+  // The form follows the market's address rules: region label, whether an area is required, and
+  // a postal code only where the market has one (India's PIN code; none in the UAE).
+  const area = page.getByLabel(/^Area/);
+  if (rules.address.areaRequired) await expect(area).toHaveAttribute('required', '');
+  else await expect(area).not.toHaveAttribute('required', '');
+  await expect(page.getByLabel(/PIN code|Postal code|Postcode/)).toHaveCount(a.postalCode ? 1 : 0);
   await page.getByLabel('Full name').fill(a.name);
   await page.getByLabel('House, building, street').fill(a.line1);
-  if (a.area) await page.getByLabel(/^Area/).fill(a.area);
+  if (a.area) await area.fill(a.area);
   await page.getByLabel('City').fill(a.city);
   await page.getByLabel(a.regionLabel).selectOption(a.region);
   if (a.postalCode) await page.getByLabel(a.postalLabel!).fill(a.postalCode);

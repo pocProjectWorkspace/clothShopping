@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test';
 
 import { signInViaOtp } from './auth';
+import { onlinePaymentHint } from '../src/lib/checkout.logic';
 import { bagOneKurtaAndSignIn, fillFirstAddress, kurta } from './checkout-steps';
-import { market, money, variant } from './market';
+import { market, money, rules, variant } from './market';
 
 const orderNumber = new RegExp(`Order ${market}-\\d{7}`);
 
@@ -15,6 +16,9 @@ test('a cash-on-delivery order is placed from checkout and confirmed', async ({
   await page.goto('/checkout');
   await fillFirstAddress(page);
 
+  // The payment step describes this market's gateway (UPI and more in India; cards, Apple Pay and
+  // Google Pay in the UAE) and prices in its currency.
+  await expect(page.getByText(onlinePaymentHint(rules.onlinePaymentMethods))).toBeVisible();
   await page.getByRole('radio', { name: 'Cash on delivery' }).check();
   await expect(page.getByRole('button', { name: 'Place order' })).toBeEnabled();
   await page.getByRole('button', { name: 'Place order' }).click();
