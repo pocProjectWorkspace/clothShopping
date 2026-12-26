@@ -13,8 +13,9 @@ import { useSession } from '@/lib/auth';
 import { useBag } from '@/lib/bag';
 import { fetchAddresses, fetchServiceability, placeOrder } from '@/lib/checkout';
 import type { SavedAddress } from '@/lib/checkout';
-import { addressSummary, codState } from '@/lib/checkout.logic';
+import { addressSummary, codState, onlinePaymentHint } from '@/lib/checkout.logic';
 import { market } from '@/lib/market';
+import { useMarketRules } from '@/lib/market-rules';
 import { useAccountCartStore } from '@/store/account-cart';
 
 import { AddressForm } from './AddressForm';
@@ -43,6 +44,7 @@ function Skeleton() {
  * is on come from the API; this screen only asks and shows.
  */
 export function CheckoutView() {
+  const rules = useMarketRules();
   const router = useRouter();
   const session = useSession();
   const bag = useBag();
@@ -297,7 +299,7 @@ export function CheckoutView() {
           <div role="radiogroup" aria-label={t('checkout.payment')} className="flex flex-col gap-2">
             <PaymentOption
               label={t('checkout.payOnline')}
-              hint={t('checkout.payOnlineHint')}
+              hint={onlinePaymentHint(rules.onlinePaymentMethods)}
               value="online"
               current={method}
               onSelect={setMethod}

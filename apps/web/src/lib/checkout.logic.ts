@@ -1,6 +1,18 @@
+import { t } from '@kapda/catalog';
+import type { MessageKey, OnlinePaymentMethod } from '@kapda/catalog';
 import type { OrderAddressView, ServiceabilityView } from '@kapda/catalog';
 
 /** One line for an address card: street, area, city and the postal code when the market has one. */
+/** "UPI, cards, net banking, wallets and EMI": the market's online methods as a sentence. */
+export function onlinePaymentHint(methods: readonly OnlinePaymentMethod[]): string {
+  const labels = methods.map((m) => t(`payment.method.${m}` as MessageKey));
+  if (labels.length === 0) return '';
+  const first = labels[0]!;
+  labels[0] = first.charAt(0).toUpperCase() + first.slice(1);
+  if (labels.length === 1) return labels[0]!;
+  return t('list.and', { head: labels.slice(0, -1).join(', '), last: labels[labels.length - 1]! });
+}
+
 export function addressSummary(a: OrderAddressView): string {
   return [a.line1, a.line2, a.area, `${a.city}, ${a.region}`, a.postalCode]
     .filter((part): part is string => typeof part === 'string' && part.trim().length > 0)

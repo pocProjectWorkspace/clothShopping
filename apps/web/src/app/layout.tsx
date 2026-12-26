@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 
 import { BottomNav } from '@/components/BottomNav';
 import { TopBar } from '@/components/TopBar';
+import { MarketRulesLoader } from '@/lib/market-rules';
 
 import './globals.css';
 
@@ -30,6 +31,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={plusJakarta.variable}>
       <body className="bg-cream text-ink antialiased">
+        <MarketRulesLoader />
         <TopBar />
         <div className="mx-auto min-h-dvh max-w-md pb-24 md:max-w-5xl md:pb-8">{children}</div>
         {/* Reads the pathname, which is unknown while a dynamic route's shell is prerendered. */}

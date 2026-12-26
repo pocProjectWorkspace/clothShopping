@@ -9,6 +9,7 @@ import { BagIcon, MinusIcon, PlusIcon } from '@/components/icons';
 import { PageHeader } from '@/components/PageHeader';
 import { useBag } from '@/lib/bag';
 import { market } from '@/lib/market';
+import { useMarketRules } from '@/lib/market-rules';
 import { MAX_QUANTITY } from '@/store/bag.logic';
 
 import { CouponBox } from './CouponBox';
@@ -28,6 +29,7 @@ function Skeleton() {
  * discount, fee and total comes from the API either way.
  */
 export function BagView() {
+  const rules = useMarketRules();
   const bag = useBag();
   const { setQuantity, remove, applyCoupon, removeCoupon } = bag;
 
@@ -67,7 +69,7 @@ export function BagView() {
   const busy = bag.busy;
   const { totals, lines } = cart;
   const count = totals.itemCount;
-  const toFreeDelivery = market.freeDeliveryThreshold - (totals.subtotal - totals.couponDiscount);
+  const toFreeDelivery = rules.freeDeliveryThreshold - (totals.subtotal - totals.couponDiscount);
   const steps = [t('bag.step.bag'), t('bag.step.address'), t('bag.step.payment')];
 
   return (

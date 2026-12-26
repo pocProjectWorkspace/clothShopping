@@ -25,6 +25,10 @@ export interface AddressRules {
   postalCode: { required: true; label: string; pattern: string } | { required: false };
 }
 
+/** Ways to pay online that a market's gateway offers; shown as copy, the gateway's own sheet decides. */
+export type OnlinePaymentMethod =
+  'upi' | 'cards' | 'netbanking' | 'wallets' | 'emi' | 'apple_pay' | 'google_pay';
+
 export interface MarketConfig {
   code: MarketCode;
   name: string;
@@ -56,6 +60,8 @@ export interface MarketConfig {
   deliveryDays: { min: number; max: number };
   /** Shown in the header before the shopper sets a delivery location. */
   defaultLocation: string;
+  /** What the market's payment gateway offers online, in display order. */
+  onlinePaymentMethods: OnlinePaymentMethod[];
 }
 
 export interface SizeChart {

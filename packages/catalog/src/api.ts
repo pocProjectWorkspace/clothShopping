@@ -1,6 +1,15 @@
 import type { BagTotals } from './pricing.js';
 import type { FromPrice } from './query.js';
-import type { Banner, CouponRule, Currency, MarketCode, MediaItem, SizeChart } from './types.js';
+import type {
+  AddressRules,
+  Banner,
+  CouponRule,
+  Currency,
+  MarketCode,
+  MediaItem,
+  OnlinePaymentMethod,
+  SizeChart,
+} from './types.js';
 
 /**
  * Response shapes of the kapda API, shared by the server that produces them and the web and
@@ -242,6 +251,28 @@ export interface OrderEventView {
 export interface AdminOrderView extends OrderView {
   customer: AdminOrderCustomerView;
   events: OrderEventView[];
+}
+
+/**
+ * The request market's rules for shoppers, from GET /market (T6.1a). Fees, delivery days, COD
+ * and the return window come from the market record the console edits; the rest is fixed.
+ */
+export interface MarketView {
+  code: MarketCode;
+  name: string;
+  currency: Currency;
+  locale: string;
+  dialCode: string;
+  address: AddressRules;
+  taxKind: 'gst' | 'vat';
+  deliveryFee: number;
+  freeDeliveryThreshold: number;
+  returnWindowDays: number;
+  codAvailable: boolean;
+  codMaxOrderValue: number | null;
+  deliveryDays: { min: number; max: number };
+  defaultLocation: string;
+  onlinePaymentMethods: OnlinePaymentMethod[];
 }
 
 /** One staff action from the audit log (T5.10). The actor's phone is masked to its last four digits. */

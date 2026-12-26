@@ -164,6 +164,7 @@ REST under `/v1`, with Zod validation as in the current controllers. Admin route
 
 | Area | Endpoints |
 | --- | --- |
+| Market (T6.1a) | `GET /market`: the request market's rules for shoppers (currency, dial code, address rules, delivery fee and free-delivery threshold, delivery days, return window, COD switch and cap, online payment methods); fees come from the `markets` row the console edits, the rest from the shared config |
 | Catalogue (phase 0) | `GET /categories`, `GET /products`, `GET /products/:slug`, `GET /home` (T5.9a: the market's live hero banners in position order and its collections hydrated to product cards, only products sold here). Cards carry `inStock` and each variant on the detail page carries `inStock`, both from `on_hand - reserved` in the market's warehouse (T5.3b); the search index's `inStock` is refreshed when staff change stock and on every full reindex |
 | Cart (phase 0) | `POST /cart/price`; phase 3 adds (signed in): `GET /cart`, `PUT /cart/items/:variantId`, `PUT /cart/coupon`, `POST /cart/merge` |
 | Auth | `POST /auth/otp`, `POST /auth/verify`, `POST /auth/refresh`, `POST /auth/logout` |

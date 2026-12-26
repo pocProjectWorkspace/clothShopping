@@ -1,10 +1,13 @@
+'use client';
+
 import { t } from '@kapda/catalog';
 
-import { market } from '@/lib/market';
+import { useMarketRules } from '@/lib/market-rules';
 
 import { CashIcon, ReturnIcon, TruckIcon } from './icons';
 
 export function TrustChips() {
+  const market = useMarketRules();
   const chips = [
     { Icon: TruckIcon, label: t('trust.freeDelivery') },
     ...(market.codAvailable ? [{ Icon: CashIcon, label: t('trust.cod') }] : []),

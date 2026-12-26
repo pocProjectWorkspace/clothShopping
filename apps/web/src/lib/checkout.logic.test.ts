@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { addressSummary, codState, safeNextPath } from './checkout.logic';
+import { addressSummary, codState, onlinePaymentHint, safeNextPath } from './checkout.logic';
 
 const place = {
   market: 'IN' as const,
@@ -50,5 +50,17 @@ describe('safeNextPath', () => {
     expect(safeNextPath('//evil.example')).toBe('/account');
     expect(safeNextPath('https://evil.example')).toBe('/account');
     expect(safeNextPath(undefined, '/bag')).toBe('/bag');
+  });
+});
+
+describe('onlinePaymentHint', () => {
+  it('names the market’s online methods in a sentence', () => {
+    expect(onlinePaymentHint(['upi', 'cards', 'netbanking', 'wallets', 'emi'])).toBe(
+      'UPI, cards, net banking, wallets and EMI',
+    );
+    expect(onlinePaymentHint(['cards', 'apple_pay', 'google_pay'])).toBe(
+      'Cards, Apple Pay and Google Pay',
+    );
+    expect(onlinePaymentHint(['cards'])).toBe('Cards');
   });
 });
