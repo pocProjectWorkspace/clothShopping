@@ -24,6 +24,10 @@ admin_domain   = "admin.kapda.in"
 api_domain     = "api.kapda.in"
 cdn_domain     = "cdn.kapda.in"
 
+# The India stack is the catalogue's source; it publishes to the UAE API.
+catalogue_sync_role       = "source"
+catalogue_sync_target_url = "https://api.kapda.ae"
+
 use_fargate_spot = false
 services = {
   api   = { cpu = 1024, memory = 2048, desired = 2, min = 2, max = 8 }

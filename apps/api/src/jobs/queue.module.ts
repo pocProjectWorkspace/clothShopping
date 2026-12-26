@@ -40,6 +40,13 @@ export type InventoryQueue = Queue<Record<string, never>, unknown, 'sweep-alerts
 export const INVENTORY_QUEUE = Symbol('InventoryQueue');
 export const INVENTORY_QUEUE_NAME = 'inventory';
 
+export interface CatalogueSyncJob {
+  productId: string;
+}
+export type CatalogueSyncQueue = Queue<CatalogueSyncJob, unknown, 'publish'>;
+export const CATALOGUE_SYNC_QUEUE = Symbol('CatalogueSyncQueue');
+export const CATALOGUE_SYNC_QUEUE_NAME = 'catalogue-sync';
+
 /** BullMQ opens its own connections (workers block on Redis), so it gets options, not our client. */
 export function queueConnection(redisUrl: string): ConnectionOptions {
   const url = new URL(redisUrl);
@@ -60,7 +67,8 @@ export function queueConnection(redisUrl: string): ConnectionOptions {
  * cancel orders nobody paid for; `orders` carries the nightly `close-delivered` job that closes
  * delivered orders whose return window has ended; `refunds` sends money back through the
  * gateway and sweeps for refunds still pending; `notifications` sends order updates with
- * retries; `inventory` runs the low-stock sweep (STK-10). Workers run inside the API process.
+ * retries; `inventory` runs the low-stock sweep (STK-10); `catalogue-sync` posts catalogue
+ * changes from the source stack to the target (T6.4). Workers run inside the API process.
  */
 @Global()
 @Module({
@@ -140,6 +148,21 @@ export function queueConnection(redisUrl: string): ConnectionOptions {
           defaultJobOptions: { attempts: 3, removeOnComplete: 100, removeOnFail: 500 },
         }),
     },
+    {
+      provide: CATALOGUE_SYNC_QUEUE,
+      inject: [QUEUE_CONNECTION, QUEUE_PREFIX],
+      useFactory: (connection: ConnectionOptions, prefix: string): CatalogueSyncQueue =>
+        new Queue(CATALOGUE_SYNC_QUEUE_NAME, {
+          connection,
+          prefix,
+          defaultJobOptions: {
+            attempts: 8,
+            backoff: { type: 'exponential', delay: 5000 },
+            removeOnComplete: 1000,
+            removeOnFail: 5000,
+          },
+        }),
+    },
   ],
   exports: [
     PAYMENTS_QUEUE,
@@ -147,6 +170,7 @@ export function queueConnection(redisUrl: string): ConnectionOptions {
     REFUNDS_QUEUE,
     NOTIFICATIONS_QUEUE,
     INVENTORY_QUEUE,
+    CATALOGUE_SYNC_QUEUE,
     QUEUE_CONNECTION,
     QUEUE_PREFIX,
   ],
@@ -158,6 +182,7 @@ export class QueueModule implements OnApplicationShutdown {
     @Inject(REFUNDS_QUEUE) private readonly refunds: RefundsQueue,
     @Inject(NOTIFICATIONS_QUEUE) private readonly notifications: NotificationsQueue,
     @Inject(INVENTORY_QUEUE) private readonly inventory: InventoryQueue,
+    @Inject(CATALOGUE_SYNC_QUEUE) private readonly catalogueSync: CatalogueSyncQueue,
   ) {}
 
   async onApplicationShutdown(): Promise<void> {
@@ -167,6 +192,7 @@ export class QueueModule implements OnApplicationShutdown {
       this.refunds.close(),
       this.notifications.close(),
       this.inventory.close(),
+      this.catalogueSync.close(),
     ]);
   }
 }

@@ -45,6 +45,28 @@ describe('loadConfig', () => {
     });
   });
 
+  it('needs a shared secret for catalogue sync, and a target URL on the source', () => {
+    expect(loadConfig(valid).catalogueSync).toEqual({ role: 'off', secret: null, targetUrl: null });
+    expect(() => loadConfig({ ...valid, CATALOGUE_SYNC_ROLE: 'target' })).toThrow(
+      /CATALOGUE_SYNC_SECRET/,
+    );
+    expect(() =>
+      loadConfig({
+        ...valid,
+        CATALOGUE_SYNC_ROLE: 'source',
+        CATALOGUE_SYNC_SECRET: 's'.repeat(32),
+      }),
+    ).toThrow(/CATALOGUE_SYNC_TARGET_URL/);
+    expect(
+      loadConfig({
+        ...valid,
+        CATALOGUE_SYNC_ROLE: 'source',
+        CATALOGUE_SYNC_SECRET: 's'.repeat(32),
+        CATALOGUE_SYNC_TARGET_URL: 'https://api.kapda.ae/',
+      }).catalogueSync,
+    ).toEqual({ role: 'source', secret: 's'.repeat(32), targetUrl: 'https://api.kapda.ae' });
+  });
+
   it('refuses a fake payment gateway in production and demands the keys when live', () => {
     expect(() => loadConfig({ ...valid, NODE_ENV: 'production', PAYMENT_MODE: 'fake' })).toThrow(
       /PAYMENT_MODE/,

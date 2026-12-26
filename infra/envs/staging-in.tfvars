@@ -24,6 +24,10 @@ admin_domain   = "admin.staging.kapda.in"
 api_domain     = "api.staging.kapda.in"
 cdn_domain     = "cdn.staging.kapda.in"
 
+# The India stack is the catalogue's source; it publishes to the UAE API.
+catalogue_sync_role       = "source"
+catalogue_sync_target_url = "https://api.staging.kapda.ae"
+
 use_fargate_spot = true
 services = {
   api   = { cpu = 512, memory = 1024, desired = 1, min = 1, max = 2 }

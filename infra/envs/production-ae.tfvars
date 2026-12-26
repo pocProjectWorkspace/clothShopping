@@ -23,6 +23,8 @@ admin_domain   = "admin.kapda.ae"
 api_domain     = "api.kapda.ae"
 cdn_domain     = "cdn.kapda.ae"
 
+catalogue_sync_role = "target"
+
 use_fargate_spot = false
 services = {
   api   = { cpu = 1024, memory = 2048, desired = 2, min = 2, max = 8 }

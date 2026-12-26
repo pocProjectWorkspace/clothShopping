@@ -24,6 +24,7 @@ All configuration comes from environment variables, validated at start-up (task 
 | `REDIS_URL`, `QUEUE_PREFIX` | api | Cache, OTP, and the BullMQ queues (workers run inside the API process). `QUEUE_PREFIX` (default `bull`) keeps one Redis shareable between environments |
 | `OPENSEARCH_URL` | api | Search |
 | `MARKET_DEFAULT` | api | `IN` or `AE` for this deployment |
+| `CATALOGUE_SYNC_ROLE`, `CATALOGUE_SYNC_SECRET`, `CATALOGUE_SYNC_TARGET_URL` | api | `source` on the India stack, `target` on the UAE stack (T6.4). The secret signs every envelope and is the same on both; the source posts to the target API's URL |
 | `JWT_SECRET`, `JWT_REFRESH_SECRET` | api | Rotated every 90 days |
 | `S3_BUCKET_MEDIA`, `S3_BUCKET_PRIVATE`, `CDN_URL` | api, web | Images through the CDN; invoices and labels in the private bucket, streamed by the API to their owner |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | api (IN) | Payments |

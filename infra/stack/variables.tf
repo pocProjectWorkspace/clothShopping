@@ -98,13 +98,14 @@ variable "partner_secret_names" {
   description = "Partner credentials the API reads (docs/07 7.2). Created empty here; operators fill them with the AWS CLI, never through Terraform."
   type        = list(string)
   default = [
-    "payment",      # RAZORPAY_* (IN) or UAE_GATEWAY_* (AE)
-    "courier",      # SHIPROCKET_* (IN) or UAE_COURIER_* (AE)
-    "sms",          # MSG91_AUTH_KEY (IN) or UAE_SMS_* (AE)
-    "whatsapp",     # MSG91_WHATSAPP_* (IN) or UAE_WHATSAPP_* (AE)
-    "email",        # EMAIL_API_URL, EMAIL_API_KEY, EMAIL_FROM
-    "push",         # FCM_*, APNS_*
-    "observability" # SENTRY_DSN, OTEL_EXPORTER_OTLP_ENDPOINT
+    "payment",       # RAZORPAY_* (IN) or UAE_GATEWAY_* (AE)
+    "courier",       # SHIPROCKET_* (IN) or UAE_COURIER_* (AE)
+    "sms",           # MSG91_AUTH_KEY (IN) or UAE_SMS_* (AE)
+    "whatsapp",      # MSG91_WHATSAPP_* (IN) or UAE_WHATSAPP_* (AE)
+    "email",         # EMAIL_API_URL, EMAIL_API_KEY, EMAIL_FROM
+    "push",          # FCM_*, APNS_*
+    "observability", # SENTRY_DSN, OTEL_EXPORTER_OTLP_ENDPOINT
+    "sync"           # CATALOGUE_SYNC_SECRET, the same value on both stacks
   ]
 }
 
@@ -179,6 +180,22 @@ variable "log_retention_days" {
 
 variable "alarm_email" {
   description = "Address subscribed to the alarm topic, or null to wire alerting later (T6.6)."
+  type        = string
+  default     = null
+}
+
+variable "catalogue_sync_role" {
+  description = "off, source (the India stack publishes catalogue changes) or target (the UAE stack receives them)."
+  type        = string
+  default     = "off"
+  validation {
+    condition     = contains(["off", "source", "target"], var.catalogue_sync_role)
+    error_message = "catalogue_sync_role must be off, source or target."
+  }
+}
+
+variable "catalogue_sync_target_url" {
+  description = "The target stack's API URL, required when catalogue_sync_role is source."
   type        = string
   default     = null
 }

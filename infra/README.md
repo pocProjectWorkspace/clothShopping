@@ -70,8 +70,9 @@ The API task reads `DATABASE_URL`, `REDIS_URL` and `OPENSEARCH_URL` from the `ur
 `postgres/master`, `redis/auth` and `opensearch/master` secrets, its own keys from `app/keys`,
 and the partner variables named in `stack/compute.tf` from the `app/<partner>` secrets. ECS
 refuses to start a task whose secret key is missing, so fill `payment`, `courier`, `sms`,
-`whatsapp` and `email` before the first deploy (sandbox values on staging). `push` and
-`observability` are read later (T6.6, T7.6).
+`whatsapp`, `email` and `sync` before the first deploy (sandbox values on staging; `sync` holds
+`CATALOGUE_SYNC_SECRET`, the same value in both stacks). `push` and `observability` are read
+later (T6.6, T7.6).
 
 The Next.js services receive only `API_URL` (server-side fetches) at run time. `NEXT_PUBLIC_API_URL`,
 `NEXT_PUBLIC_MARKET`, `NEXT_PUBLIC_CDN_HOST`, `NEXT_PUBLIC_WEB_URL` and the `NEXT_PUBLIC_SITE_URL_*`

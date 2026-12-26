@@ -143,6 +143,16 @@ export const variantPrices = pgTable(
   (t) => [primaryKey({ columns: [t.variantId, t.market] })],
 );
 
+/** The last catalogue sync envelope applied per product on a target stack (T6.4a). */
+export const catalogueSyncState = pgTable('catalogue_sync_state', {
+  productId: uuid('product_id')
+    .primaryKey()
+    .references(() => products.id, { onDelete: 'cascade' }),
+  eventId: text('event_id').notNull(),
+  emittedAt: timestamp('emitted_at', { withTimezone: true }).notNull(),
+  appliedAt: timestamp('applied_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const reviews = pgTable(
   'reviews',
   {

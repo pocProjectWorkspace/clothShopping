@@ -52,6 +52,10 @@ const EnvSchema = z
       .regex(/^[a-z][a-z0-9_]{0,30}$/)
       .default('kapda'),
     CORS_ORIGINS: csv('http://localhost:3000,http://localhost:3100'),
+    // Catalogue sync (T6.4): the India stack is the `source`, the UAE stack the `target`.
+    CATALOGUE_SYNC_ROLE: z.enum(['off', 'source', 'target']).default('off'),
+    CATALOGUE_SYNC_SECRET: z.string().min(32).optional(),
+    CATALOGUE_SYNC_TARGET_URL: url(['http', 'https']).optional(),
     /** host=MARKET pairs. A request from a listed host (or its subdomains) is pinned to that market. */
     MARKET_HOSTS: csv('kapda.in=IN,kapda.ae=AE').transform((pairs, ctx) => {
       const hosts: Record<string, 'IN' | 'AE'> = {};
@@ -249,6 +253,20 @@ const EnvSchema = z
           });
       }
     }
+    if (e.CATALOGUE_SYNC_ROLE !== 'off' && !e.CATALOGUE_SYNC_SECRET) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['CATALOGUE_SYNC_SECRET'],
+        message: 'is required when CATALOGUE_SYNC_ROLE is source or target',
+      });
+    }
+    if (e.CATALOGUE_SYNC_ROLE === 'source' && !e.CATALOGUE_SYNC_TARGET_URL) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['CATALOGUE_SYNC_TARGET_URL'],
+        message: 'is required when CATALOGUE_SYNC_ROLE=source',
+      });
+    }
     if (e.NODE_ENV === 'production' && e.PAYMENT_MODE !== 'live') {
       ctx.addIssue({
         code: 'custom',
@@ -288,6 +306,12 @@ export interface AppConfig {
   search: { indexPrefix: string };
   corsOrigins: string[];
   marketHosts: Record<string, 'IN' | 'AE'>;
+  /** Catalogue sync between the stacks (T6.4). `off` on a single-market deployment and in tests. */
+  catalogueSync: {
+    role: 'off' | 'source' | 'target';
+    secret: string | null;
+    targetUrl: string | null;
+  };
   trustProxy: number;
   otp: { secret: string; requestsPerHour: number };
   jwt: { secret: string; refreshSecret: string };
@@ -367,6 +391,11 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     search: { indexPrefix: e.OPENSEARCH_INDEX_PREFIX },
     corsOrigins: e.CORS_ORIGINS,
     marketHosts: e.MARKET_HOSTS,
+    catalogueSync: {
+      role: e.CATALOGUE_SYNC_ROLE,
+      secret: e.CATALOGUE_SYNC_SECRET ?? null,
+      targetUrl: e.CATALOGUE_SYNC_TARGET_URL?.replace(/\/$/, '') ?? null,
+    },
     trustProxy: e.TRUST_PROXY,
     otp: { secret: e.OTP_SECRET, requestsPerHour: e.OTP_REQUESTS_PER_HOUR },
     jwt: { secret: e.JWT_SECRET, refreshSecret: e.JWT_REFRESH_SECRET },

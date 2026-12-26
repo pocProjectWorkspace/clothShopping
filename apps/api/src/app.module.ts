@@ -27,6 +27,7 @@ import { CmsModule } from './cms/cms.module';
 import { AdminCouponsModule } from './coupons/admin-coupons.module';
 import { AdminMarketModule } from './market/admin-market.module';
 import { SupportModule } from './support/support.module';
+import { SyncModule } from './sync/sync.module';
 import { QueueModule } from './jobs/queue.module';
 import { OrdersModule } from './orders/orders.module';
 import { PaymentsModule } from './payments/payments.module';
@@ -70,6 +71,7 @@ import { UsersModule } from './users/users.module';
     NotificationsModule,
     StockAlertsModule,
     SupportModule,
+    SyncModule,
     CmsModule,
     AdminCouponsModule,
     AdminMarketModule,

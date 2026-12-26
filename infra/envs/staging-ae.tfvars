@@ -23,6 +23,8 @@ admin_domain   = "admin.staging.kapda.ae"
 api_domain     = "api.staging.kapda.ae"
 cdn_domain     = "cdn.staging.kapda.ae"
 
+catalogue_sync_role = "target"
+
 use_fargate_spot = true
 services = {
   api   = { cpu = 512, memory = 1024, desired = 1, min = 1, max = 2 }

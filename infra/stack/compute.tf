@@ -28,6 +28,10 @@ locals {
     EMAIL_MODE        = "live"
     PUSH_MODE         = "off"
   }
+  sync_environment = merge(
+    { CATALOGUE_SYNC_ROLE = var.catalogue_sync_role },
+    var.catalogue_sync_target_url == null ? {} : { CATALOGUE_SYNC_TARGET_URL = var.catalogue_sync_target_url },
+  )
 
   # Which partner secret holds each variable, per market (the names are the API's).
   partner_env = {
@@ -60,11 +64,14 @@ locals {
       UAE_WHATSAPP_API_KEY       = "whatsapp"
     }
   }
-  common_partner_env = {
-    EMAIL_API_URL = "email"
-    EMAIL_API_KEY = "email"
-    EMAIL_FROM    = "email"
-  }
+  common_partner_env = merge(
+    {
+      EMAIL_API_URL = "email"
+      EMAIL_API_KEY = "email"
+      EMAIL_FROM    = "email"
+    },
+    var.catalogue_sync_role == "off" ? {} : { CATALOGUE_SYNC_SECRET = "sync" },
+  )
 
   # ECS reads one JSON key per variable: "<secret arn>:<key>::".
   api_secrets = merge(
@@ -154,7 +161,7 @@ module "api" {
   host               = var.api_domain
   origin_verify      = random_password.origin_verify.result
   health_check_path  = "/v1/health"
-  environment        = local.api_environment
+  environment        = merge(local.api_environment, local.sync_environment)
   secrets            = local.api_secrets
   secret_arns        = local.api_secret_arns
   task_policy_json   = data.aws_iam_policy_document.api_task.json

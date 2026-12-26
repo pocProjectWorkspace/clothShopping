@@ -114,6 +114,7 @@ payments (id PK, order_id FK, provider ('razorpay'|'uae_gateway'|'cod'), provide
 refunds (id PK, order_id FK, return_id FK NULL, payment_id FK NULL, amount bigint, currency,
   method ('original'|'bank'|'wallet'), status ('pending'|'processing'|'refunded'|'failed'), provider_refund_id,
   payout_details jsonb NULL -- bank or wallet account the shopper gave, payout_reference, completed_at, reason)
+catalogue_sync_state (product_id PK FK, event_id, emitted_at, applied_at)  -- last envelope applied on a target stack (T6.4a)
 webhook_events (id PK, provider, event_id, payload jsonb, received_at, processed_at,
   UNIQUE (provider, event_id))
 
@@ -165,6 +166,7 @@ REST under `/v1`, with Zod validation as in the current controllers. Admin route
 | Area | Endpoints |
 | --- | --- |
 | Market (T6.1a) | `GET /market`: the request market's rules for shoppers (currency, dial code, address rules, delivery fee and free-delivery threshold, delivery days, return window, COD switch and cap, online payment methods); fees come from the `markets` row the console edits, the rest from the shared config |
+| Catalogue sync (T6.4a) | `POST /sync/catalogue`: the source stack posts one signed envelope per changed product (category, product, media rows, variants; never prices, market switches, stock, ratings or people). Verified with `X-Sync-Signature` (HMAC-SHA256 of the body with `CATALOGUE_SYNC_SECRET`), stored in `webhook_events` as provider `catalogue_sync`, applied in one transaction and recorded in `catalogue_sync_state`; answers `{ received, duplicate, applied }`, 401 on a bad signature, 404 on a stack that is not the target. |
 | Catalogue (phase 0) | `GET /categories`, `GET /products`, `GET /products/:slug`, `GET /home` (T5.9a: the market's live hero banners in position order and its collections hydrated to product cards, only products sold here). Cards carry `inStock` and each variant on the detail page carries `inStock`, both from `on_hand - reserved` in the market's warehouse (T5.3b); the search index's `inStock` is refreshed when staff change stock and on every full reindex |
 | Cart (phase 0) | `POST /cart/price`; phase 3 adds (signed in): `GET /cart`, `PUT /cart/items/:variantId`, `PUT /cart/coupon`, `POST /cart/merge` |
 | Auth | `POST /auth/otp`, `POST /auth/verify`, `POST /auth/refresh`, `POST /auth/logout` |

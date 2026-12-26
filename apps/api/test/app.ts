@@ -15,6 +15,7 @@ import {
   PAYMENTS_QUEUE_NAME,
   REFUNDS_QUEUE_NAME,
   INVENTORY_QUEUE_NAME,
+  CATALOGUE_SYNC_QUEUE_NAME,
   queueConnection,
 } from '../src/jobs/queue.module';
 import { LOG_STREAM } from '../src/logging/logging.module';
@@ -89,6 +90,7 @@ async function removeQueues(prefix: string): Promise<void> {
     REFUNDS_QUEUE_NAME,
     NOTIFICATIONS_QUEUE_NAME,
     INVENTORY_QUEUE_NAME,
+    CATALOGUE_SYNC_QUEUE_NAME,
   ]) {
     const queue = new Queue(name, { connection, prefix });
     try {
