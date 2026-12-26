@@ -29,6 +29,14 @@ test('an admin signs in with 2-step verification and reaches every section', asy
   await expect(page.getByRole('heading', { name: 'Refund reconciliation' })).toBeVisible();
   await expect(page.getByTestId('report-byStatus')).toContainText('refunded');
 
+  await nav.getByRole('link', { name: 'Staff', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Staff', exact: true })).toBeVisible();
+  await expect(page.getByRole('table')).toBeVisible();
+
+  await nav.getByRole('link', { name: 'Audit log' }).click();
+  await expect(page.getByRole('heading', { name: 'Audit log' })).toBeVisible();
+  await expect(page.getByTestId('audit-count')).toContainText('entries');
+
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/login$/);
 });

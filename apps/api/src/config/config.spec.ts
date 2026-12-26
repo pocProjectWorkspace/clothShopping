@@ -114,6 +114,7 @@ describe('loadConfig', () => {
       EMAIL_FROM: 'kapda <orders@kapda.ae>',
       PUSH_MODE: 'off',
       WEB_URL: 'https://kapda.ae/',
+      ADMIN_URL: 'https://admin.kapda.ae/',
       MEDIA_STORAGE: 's3',
       S3_BUCKET_MEDIA: 'b',
       S3_BUCKET_PRIVATE: 'p',
@@ -157,6 +158,7 @@ describe('loadConfig', () => {
       },
       push: { mode: 'off' },
       webUrl: 'https://kapda.ae',
+      adminUrl: 'https://admin.kapda.ae',
       stockAlertEmail: null,
     });
     expect(config.port).toBe(4100);

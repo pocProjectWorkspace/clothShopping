@@ -113,6 +113,8 @@ const EnvSchema = z
     PUSH_MODE: z.enum(['fake', 'off']).default('fake'),
     /** Public web origin for links in messages, e.g. https://kapda.in */
     WEB_URL: url(['http', 'https']).default('http://localhost:3000'),
+    /** Staff console origin, sent in staff invites, e.g. https://admin.kapda.in */
+    ADMIN_URL: url(['http', 'https']).default('http://localhost:3100'),
     /** fake answers serviceability from a rule (tests, local dev); live uses Shiprocket for IN and the UAE courier for AE. */
     COURIER_MODE: z.enum(['fake', 'live']).default('fake'),
     SHIPROCKET_EMAIL: z.string().min(1).optional(),
@@ -314,6 +316,7 @@ export interface AppConfig {
     email: { mode: 'fake' | 'live'; http: { url: string; apiKey: string; from: string } | null };
     push: { mode: 'fake' | 'off' };
     webUrl: string;
+    adminUrl: string;
     /** Inbox for stock alerts, or null for console-only alerts. */
     stockAlertEmail: string | null;
   };
@@ -417,6 +420,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       },
       push: { mode: e.PUSH_MODE },
       webUrl: e.WEB_URL.replace(/\/$/, ''),
+      adminUrl: e.ADMIN_URL.replace(/\/$/, ''),
       stockAlertEmail: e.STOCK_ALERT_EMAIL ?? null,
     },
     courier: {

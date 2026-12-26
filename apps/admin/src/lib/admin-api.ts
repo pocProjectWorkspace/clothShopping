@@ -6,7 +6,9 @@ import type {
   AdminOrderView,
   AdminRefundView,
   CmsBlockView,
+  PublicUserView,
   CouponView,
+  AuditPageView,
   MarketSettingsView,
   CmsPlacement,
   AdminReturnView,
@@ -100,6 +102,24 @@ export const reorderCmsBlocks = (placement: CmsPlacement, ids: string[]) =>
     method: 'PUT',
     body: { placement, ids },
   });
+
+// Staff and audit (T5.10)
+
+export const fetchStaff = async () =>
+  (await authedFetch<{ items: PublicUserView[] }>('/v1/admin/staff')).items;
+
+export const inviteStaff = (body: { phone: string; name?: string; roles: string[] }) =>
+  authedFetch<PublicUserView>('/v1/admin/staff/invites', { method: 'POST', body });
+
+export const updateStaffRoles = (id: string, roles: string[]) =>
+  authedFetch<PublicUserView>(`/v1/admin/staff/${id}/roles`, { method: 'PATCH', body: { roles } });
+
+export const fetchAuditLog = (query: Record<string, string | number | undefined>) => {
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(query))
+    if (v !== undefined && v !== '') params.set(k, String(v));
+  return authedFetch<AuditPageView>(`/v1/admin/audit?${params.toString()}`);
+};
 
 // Coupons and fees (T5.9b)
 

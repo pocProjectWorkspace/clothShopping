@@ -244,6 +244,24 @@ export interface AdminOrderView extends OrderView {
   events: OrderEventView[];
 }
 
+/** One staff action from the audit log (T5.10). The actor's phone is masked to its last four digits. */
+export interface AuditEntryView {
+  id: string;
+  actor: { id: string; name: string | null; phone: string | null };
+  action: string;
+  entity: string;
+  entityId: string;
+  before: unknown;
+  after: unknown;
+  ip: string | null;
+  at: string;
+}
+
+/** A page of the audit log plus every entity name seen, for the console's filter. */
+export interface AuditPageView extends PageView<AuditEntryView> {
+  entities: string[];
+}
+
 /** A coupon as the console edits it (T5.9b). Money in minor units; `value` is whole percent for percent coupons. */
 export interface CouponView {
   id: string;
