@@ -76,8 +76,8 @@ export class CatalogueService {
     return { ...page, items: await this.summaries(page.items, market.code) };
   }
 
-  /** Cards for explicit ids (wishlist, recently viewed), in the asked order, only those sold here. */
-  private async listByIds(market: MarketRecord, ids: string[]): Promise<Page<ProductSummaryView>> {
+  /** Cards for explicit ids (wishlist, recently viewed, home collections), in the asked order, only those sold here. */
+  async listByIds(market: MarketRecord, ids: string[]): Promise<Page<ProductSummaryView>> {
     const found = await this.repo.findProducts(ids);
     const byId = new Map(found.map((p) => [p.id, p]));
     const sold = ids

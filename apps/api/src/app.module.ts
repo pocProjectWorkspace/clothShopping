@@ -23,6 +23,7 @@ import { InvoicesModule } from './invoices/invoices.module';
 import { CheckoutModule } from './checkout/checkout.module';
 import { InventoryModule } from './inventory/inventory.module';
 import { StockAlertsModule } from './inventory/stock-alerts.module';
+import { CmsModule } from './cms/cms.module';
 import { SupportModule } from './support/support.module';
 import { QueueModule } from './jobs/queue.module';
 import { OrdersModule } from './orders/orders.module';
@@ -67,6 +68,7 @@ import { UsersModule } from './users/users.module';
     NotificationsModule,
     StockAlertsModule,
     SupportModule,
+    CmsModule,
     DevModule,
     MeModule,
     AdminModule,

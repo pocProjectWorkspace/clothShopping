@@ -5,6 +5,8 @@ import type {
   AdminOrderSummaryView,
   AdminOrderView,
   AdminRefundView,
+  CmsBlockView,
+  CmsPlacement,
   AdminReturnView,
   CategoryView,
   MarketCode,
@@ -65,6 +67,37 @@ export const handOverParcels = (shipmentIds: string[]) =>
 
 export const fetchHandover = (id: string) =>
   authedFetch<CourierHandoverView>(`/v1/admin/warehouse/handovers/${id}`);
+
+// Home page content (T5.9a)
+
+export const fetchCmsBlocks = async () =>
+  (await authedFetch<{ items: CmsBlockView[] }>('/v1/admin/cms')).items;
+
+export const createCmsBlock = (body: {
+  placement: CmsPlacement;
+  payload: Record<string, unknown>;
+  startsAt?: string | null;
+  endsAt?: string | null;
+}) => authedFetch<CmsBlockView>('/v1/admin/cms', { method: 'POST', body });
+
+export const updateCmsBlock = (
+  id: string,
+  body: {
+    payload?: Record<string, unknown>;
+    startsAt?: string | null;
+    endsAt?: string | null;
+    position?: number;
+  },
+) => authedFetch<CmsBlockView>(`/v1/admin/cms/${id}`, { method: 'PATCH', body });
+
+export const deleteCmsBlock = (id: string) =>
+  authedFetch<null>(`/v1/admin/cms/${id}`, { method: 'DELETE' });
+
+export const reorderCmsBlocks = (placement: CmsPlacement, ids: string[]) =>
+  authedFetch<CmsBlockView[]>('/v1/admin/cms/order', {
+    method: 'PUT',
+    body: { placement, ids },
+  });
 
 // Support console: orders (T5.8)
 

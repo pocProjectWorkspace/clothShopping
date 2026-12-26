@@ -11,8 +11,7 @@ import { HeartIcon } from '@/components/icons';
 import { ProductGrid } from '@/components/ProductGrid';
 import { SearchForm } from '@/components/SearchForm';
 import { TrustChips } from '@/components/TrustChips';
-import { listBanners } from '@/lib/banners';
-import { listProducts } from '@/lib/catalogue';
+import { getHome, listProducts } from '@/lib/catalogue';
 
 async function Deals() {
   await connection();
@@ -20,9 +19,54 @@ async function Deals() {
   return <ProductGrid products={deals.items} />;
 }
 
-export default function HomePage() {
-  const [banner] = listBanners();
+/** The first live hero banner from the CMS; nothing when none is scheduled. */
+async function Hero() {
+  await connection();
+  const { banners } = await getHome();
+  const [banner] = banners;
+  if (!banner) return null;
+  return (
+    <section className="px-4">
+      <div className="relative overflow-hidden rounded-card bg-gradient-to-br from-coral to-[#F2744A] p-5 text-white">
+        <p className="text-xs font-semibold tracking-wider uppercase opacity-90">
+          {banner.eyebrow}
+        </p>
+        <h2 className="mt-1 text-xl font-extrabold">{banner.title}</h2>
+        <Link
+          href={banner.href}
+          className="tap mt-4 inline-flex items-center rounded-pill bg-white px-5 text-sm font-bold text-coral"
+        >
+          {banner.cta}
+        </Link>
+      </div>
+    </section>
+  );
+}
 
+/** Curated collections from the CMS, each a titled grid of product cards. */
+async function Collections() {
+  await connection();
+  const { collections } = await getHome();
+  return (
+    <>
+      {collections.map((c) => (
+        <section key={c.id} className="px-4" data-testid="home-collection">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-lg font-extrabold">{c.title}</h2>
+            {c.href && (
+              <Link href={c.href} className="text-sm font-bold text-coral">
+                {t('home.seeAll')}
+              </Link>
+            )}
+          </div>
+          <ProductGrid products={c.products} />
+        </section>
+      ))}
+    </>
+  );
+}
+
+export default function HomePage() {
   return (
     <main className="flex flex-col gap-5 pb-4">
       <header className="flex items-start justify-between px-4 pt-3 md:hidden">
@@ -52,22 +96,9 @@ export default function HomePage() {
         <CategoryRings />
       </Suspense>
 
-      {banner && (
-        <section className="px-4">
-          <div className="relative overflow-hidden rounded-card bg-gradient-to-br from-coral to-[#F2744A] p-5 text-white">
-            <p className="text-xs font-semibold uppercase tracking-wider opacity-90">
-              {banner.eyebrow}
-            </p>
-            <h2 className="mt-1 text-xl font-extrabold">{banner.title}</h2>
-            <Link
-              href={banner.href}
-              className="tap mt-4 inline-flex items-center rounded-pill bg-white px-5 text-sm font-bold text-coral"
-            >
-              {banner.cta}
-            </Link>
-          </div>
-        </section>
-      )}
+      <Suspense fallback={null}>
+        <Hero />
+      </Suspense>
 
       <TrustChips />
 
@@ -82,6 +113,10 @@ export default function HomePage() {
           <Deals />
         </Suspense>
       </section>
+
+      <Suspense fallback={null}>
+        <Collections />
+      </Suspense>
     </main>
   );
 }

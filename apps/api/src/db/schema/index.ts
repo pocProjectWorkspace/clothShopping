@@ -10,5 +10,6 @@ export * from './invoices';
 export * from './audit';
 export * from './shipments';
 export * from './refunds';
+export * from './cms';
 export * from './returns';
 export * from './notifications';

@@ -24,7 +24,7 @@ import {
  * Suites run in parallel against one database, so each needs its own phone series or two
  * suites sign up the same user at once (unique violation, or one consuming the other's code).
  * Taken: 98765 identity, 98900 inventory, 99000 checkout, 99050 payments, 99060 payment-timeout, 99070 invoices, 99080 fulfilment, 99090 cancellation, 99100 orders-model, 99120 returns, 99130 refunds, 99140 notifications, 99200 coupons, 99300 cart, 99400 media, 99401 dev-otp, 99402 dev-staff, 99500 wishlist, 99600 account,
- * 99700 admin, 99720 admin-products, 99730 inventory-availability, 99740 inventory-adjustments, 99750 inventory-counts, 99760 purchase-orders, 99770 goods-receipts, 99780 inventory-alerts, 99790 inventory-reports, 99795 sales-report, 99810 warehouse-packing, 99820 courier-handover, 99830 support-orders,
+ * 99700 admin, 99720 admin-products, 99730 inventory-availability, 99740 inventory-adjustments, 99750 inventory-counts, 99760 purchase-orders, 99770 goods-receipts, 99780 inventory-alerts, 99790 inventory-reports, 99795 sales-report, 99810 warehouse-packing, 99820 courier-handover, 99830 support-orders, 99840 cms-blocks, 99850 coupons-fees,
  * 99800 sessions, 99900 auth.
  */
 let ipCounter = 0;

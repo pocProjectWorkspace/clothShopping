@@ -1,5 +1,6 @@
 import type {
   CategoryView,
+  HomeView,
   PageView,
   ProductDetailView,
   ProductSort,
@@ -34,6 +35,13 @@ export async function listCategories(): Promise<CategoryView[]> {
 export async function getCategory(slug: string): Promise<CategoryView | null> {
   const categories = await listCategories();
   return categories.find((c) => c.slug === slug) ?? null;
+}
+
+/** Live home page content: banners and collections for this market (T5.9a). */
+export async function getHome(): Promise<HomeView> {
+  'use cache';
+  cacheLife('catalogue');
+  return apiFetch<HomeView>('/v1/home');
 }
 
 export async function listProducts(query: ListQuery): Promise<PageView<ProductSummaryView>> {

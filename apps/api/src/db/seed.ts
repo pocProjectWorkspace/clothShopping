@@ -6,6 +6,7 @@ import type { Db } from './db.module';
 import { markets } from './schema';
 import type { NewMarketRow } from './schema';
 import { seedCatalogue } from './seed-catalogue';
+import { seedCmsBlocks } from './seed-cms';
 import { seedCoupons } from './seed-coupons';
 import { seedInventory } from './seed-inventory';
 
@@ -64,12 +65,13 @@ export async function seedMarkets(db: Db): Promise<void> {
     });
 }
 
-/** Everything a fresh database needs: markets, the demo catalogue and the demo coupons. */
+/** Everything a fresh database needs: markets, the demo catalogue, coupons, stock and home banners. */
 export async function seedAll(db: Db): Promise<void> {
   await seedMarkets(db);
   await seedCatalogue(db);
   await seedCoupons(db);
   await seedInventory(db);
+  await seedCmsBlocks(db);
 }
 
 if (require.main === module) {

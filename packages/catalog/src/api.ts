@@ -1,6 +1,6 @@
 import type { BagTotals } from './pricing.js';
 import type { FromPrice } from './query.js';
-import type { CouponRule, Currency, MarketCode, MediaItem, SizeChart } from './types.js';
+import type { Banner, CouponRule, Currency, MarketCode, MediaItem, SizeChart } from './types.js';
 
 /**
  * Response shapes of the kapda API, shared by the server that produces them and the web and
@@ -242,6 +242,51 @@ export interface OrderEventView {
 export interface AdminOrderView extends OrderView {
   customer: AdminOrderCustomerView;
   events: OrderEventView[];
+}
+
+/** Home page content (T5.9a). A block is a hero banner or a curated collection, per market. */
+export type CmsPlacement = 'hero' | 'collection';
+
+export interface HeroPayload {
+  eyebrow: string;
+  title: string;
+  cta: string;
+  href: string;
+}
+
+export interface CollectionPayload {
+  title: string;
+  /** Where "See all" goes, if anywhere. */
+  href: string | null;
+  /** Products in display order; only those sold in the market are shown. */
+  productIds: string[];
+}
+
+export type CmsPayload = HeroPayload | CollectionPayload;
+
+export interface CmsBlockView {
+  id: string;
+  market: MarketCode;
+  placement: CmsPlacement;
+  payload: CmsPayload;
+  startsAt: string | null;
+  endsAt: string | null;
+  position: number;
+  /** Whether shoppers see it right now (inside its schedule). */
+  live: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** What the shopper home page renders: `GET /home`. */
+export interface HomeView {
+  banners: Banner[];
+  collections: {
+    id: string;
+    title: string;
+    href: string | null;
+    products: ProductSummaryView[];
+  }[];
 }
 
 export type ReturnReasonView =
