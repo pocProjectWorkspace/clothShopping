@@ -2,7 +2,23 @@ import { z } from 'zod';
 
 import { CMS_PLACEMENTS } from '../../db/schema';
 
-const Href = z.string().trim().min(1).max(200).regex(/^\//, 'A path on this site, starting with /');
+/** A path on this site: one leading slash, no second slash or backslash (which browsers read as another host), no whitespace. */
+const Href = z
+  .string()
+  .trim()
+  .min(1)
+  .max(200)
+  .regex(/^\/(?![/\\])[^\s\\]*$/, 'A path on this site, starting with a single /')
+  .refine(
+    (h) => {
+      try {
+        return new URL(h, 'https://site.invalid').origin === 'https://site.invalid';
+      } catch {
+        return false;
+      }
+    },
+    { message: 'A path on this site, starting with a single /' },
+  );
 const Instant = z.string().datetime({ offset: true });
 
 export const HeroPayloadSchema = z.object({

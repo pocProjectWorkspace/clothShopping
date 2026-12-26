@@ -64,6 +64,14 @@ describe('home page content (T5.9a, ADM-1)', () => {
       .set(catalogue)
       .send({ placement: 'hero', payload: { title: 'x' } })
       .expect(400);
+    // Links stay on this site: a protocol-relative URL would send shoppers to another host.
+    for (const href of ['//evil.example/x', '/\\evil.example', 'https://evil.example', '/a b']) {
+      await api()
+        .post('/v1/admin/cms')
+        .set(catalogue)
+        .send({ placement: 'hero', payload: { eyebrow: 'x', title: 'x', cta: 'x', href } })
+        .expect(400);
+    }
 
     const future = new Date(Date.now() + 7 * 86_400_000).toISOString();
     const scheduled = (
