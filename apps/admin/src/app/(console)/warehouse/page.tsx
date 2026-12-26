@@ -48,7 +48,15 @@ export default function WarehouseQueuePage() {
 
   return (
     <section>
-      <h1 className="text-xl font-extrabold">{t('admin.queue.title')}</h1>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <h1 className="text-xl font-extrabold">{t('admin.queue.title')}</h1>
+        <Link
+          href="/warehouse/handover"
+          className="tap inline-flex items-center justify-center rounded-pill border-2 border-ink px-4 text-sm font-bold"
+        >
+          {t('admin.handover.title')}
+        </Link>
+      </div>
       <p className="mt-1 mb-4 text-sm text-muted">{t('admin.queue.hint')}</p>
       <DataTable
         columns={columns}

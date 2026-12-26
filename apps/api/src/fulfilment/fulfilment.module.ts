@@ -10,6 +10,7 @@ import { UsersModule } from '../users/users.module';
 import { CourierWebhooksController } from './courier-webhooks.controller';
 import { FulfilmentController } from './fulfilment.controller';
 import { FulfilmentService } from './fulfilment.service';
+import { HandoverService } from './handover.service';
 
 @Module({
   imports: [
@@ -22,7 +23,7 @@ import { FulfilmentService } from './fulfilment.service';
     UsersModule,
   ],
   controllers: [FulfilmentController, CourierWebhooksController],
-  providers: [FulfilmentService],
+  providers: [FulfilmentService, HandoverService],
   exports: [FulfilmentService],
 })
 export class FulfilmentModule {}

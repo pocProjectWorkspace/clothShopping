@@ -11,11 +11,13 @@ import { InvoicesService } from '../invoices/invoices.service';
 import { Market } from '../market/market.decorator';
 import type { MarketRecord } from '../market/market.types';
 import { FulfilmentService } from './fulfilment.service';
+import { HandoverService } from './handover.service';
 
 /** Express 5 leaves `req.body` undefined on a bodiless POST, so the whole body is optional. */
 const PackBodySchema = z
   .object({ scanned: z.array(z.string().trim().min(1).max(60)).max(500).optional() })
   .optional();
+const HandoverBodySchema = z.object({ shipmentIds: z.array(z.string().uuid()).min(1).max(500) });
 
 /** Warehouse staff: the queue, pick lists, packing (which books the courier), labels and invoices. */
 @Controller('admin')
@@ -25,11 +27,33 @@ export class FulfilmentController {
   constructor(
     private readonly fulfilment: FulfilmentService,
     private readonly invoices: InvoicesService,
+    private readonly handovers: HandoverService,
   ) {}
 
   @Get('warehouse/queue')
   async queue(@Market() market: MarketRecord) {
     return { items: await this.fulfilment.queue(market) };
+  }
+
+  /** Packed parcels waiting for their courier (T5.7b). */
+  @Get('warehouse/handover')
+  async pendingHandover(@Market() market: MarketRecord) {
+    return { items: await this.handovers.pending(market) };
+  }
+
+  @Post('warehouse/handover')
+  handOver(
+    @Market() market: MarketRecord,
+    @CurrentUser() user: AuthenticatedUser,
+    @Ip() ip: string,
+    @Body(new ZodValidationPipe(HandoverBodySchema)) body: z.infer<typeof HandoverBodySchema>,
+  ) {
+    return this.handovers.handOver(market, body.shipmentIds, { id: user.id, ip });
+  }
+
+  @Get('warehouse/handovers/:id')
+  handover(@Market() market: MarketRecord, @Param('id') id: string) {
+    return this.handovers.view(market, id);
   }
 
   @Get('orders/:id/pick-list')

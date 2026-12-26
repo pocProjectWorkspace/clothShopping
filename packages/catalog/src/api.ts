@@ -505,6 +505,30 @@ export interface PickListView {
   shipment: ShipmentView | null;
 }
 
+/** A packed parcel waiting to go out with its courier. */
+export interface HandoverParcelView {
+  shipmentId: string;
+  orderId: string;
+  number: string;
+  courier: string;
+  awb: string;
+  paymentMethod: 'cod' | 'online';
+  /** Cash the courier collects on delivery, 0 for prepaid orders. */
+  codAmount: number;
+  currency: string;
+  packedAt: string;
+}
+
+/** The manifest signed by the courier at pickup (FUL-1). */
+export interface CourierHandoverView {
+  id: string;
+  courier: string;
+  parcelCount: number;
+  handedAt: string;
+  handedBy: string;
+  parcels: HandoverParcelView[];
+}
+
 export interface WarehouseQueueEntryView {
   id: string;
   number: string;

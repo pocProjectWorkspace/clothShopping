@@ -9,6 +9,8 @@ import type {
   Page,
   AgeingReportView,
   MovementsReportView,
+  CourierHandoverView,
+  HandoverParcelView,
   PickListView,
   RefundReportView,
   SalesReportView,
@@ -47,6 +49,18 @@ export const packOrder = (orderId: string, scanned?: string[]) =>
     method: 'POST',
     body: scanned ? { scanned } : {},
   });
+
+export const fetchHandoverQueue = async () =>
+  (await authedFetch<{ items: HandoverParcelView[] }>('/v1/admin/warehouse/handover')).items;
+
+export const handOverParcels = (shipmentIds: string[]) =>
+  authedFetch<CourierHandoverView>('/v1/admin/warehouse/handover', {
+    method: 'POST',
+    body: { shipmentIds },
+  });
+
+export const fetchHandover = (id: string) =>
+  authedFetch<CourierHandoverView>(`/v1/admin/warehouse/handovers/${id}`);
 
 /** Fetches a staff-only PDF with the session token and opens it in a new tab for printing. */
 export async function openPdf(path: string): Promise<void> {

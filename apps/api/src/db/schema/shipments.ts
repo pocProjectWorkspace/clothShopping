@@ -1,5 +1,17 @@
-import { date, index, jsonb, pgEnum, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import {
+  date,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core';
 
+import { users } from './identity';
+import { warehouses } from './inventory';
 import { orders } from './orders';
 
 export const SHIPMENT_KINDS = ['forward', 'return'] as const;
@@ -19,6 +31,24 @@ export const SHIPMENT_STATUSES = [
 ] as const;
 export type ShipmentStatus = (typeof SHIPMENT_STATUSES)[number];
 
+/** A manifest of packed parcels handed to one courier at one warehouse (FUL-1, T5.7b). */
+export const courierHandovers = pgTable(
+  'courier_handovers',
+  {
+    id: uuid('id').primaryKey(),
+    warehouseId: uuid('warehouse_id')
+      .notNull()
+      .references(() => warehouses.id),
+    courier: text('courier').notNull(),
+    parcelCount: integer('parcel_count').notNull(),
+    handedBy: uuid('handed_by')
+      .notNull()
+      .references(() => users.id),
+    handedAt: timestamp('handed_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('courier_handovers_warehouse_idx').on(t.warehouseId, t.handedAt)],
+);
+
 /** One parcel booked with a courier (FUL-1): the forward parcel, or a reverse pickup for a return. */
 export const shipments = pgTable(
   'shipments',
@@ -33,6 +63,8 @@ export const shipments = pgTable(
     labelKey: text('label_s3_key'),
     status: text('status').$type<ShipmentStatus>().notNull().default('booked'),
     promisedBy: date('promised_by'),
+    /** Set when the parcel went out on a handover manifest; the order still waits for the courier's scan. */
+    handoverId: uuid('handover_id').references(() => courierHandovers.id),
     shippedAt: timestamp('shipped_at', { withTimezone: true }),
     deliveredAt: timestamp('delivered_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -58,4 +90,5 @@ export const shipmentEvents = pgTable(
 );
 
 export type ShipmentRow = typeof shipments.$inferSelect;
+export type CourierHandoverRow = typeof courierHandovers.$inferSelect;
 export type ShipmentEventRow = typeof shipmentEvents.$inferSelect;
