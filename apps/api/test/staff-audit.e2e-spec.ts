@@ -152,6 +152,30 @@ describe('staff and audit (T5.10, ADM-2)', () => {
       .expect(401);
   });
 
+  it('a demoted admin cannot use a still-valid token to give the role back or invite anyone', async () => {
+    const other = await staffSession(app, '+919986000003', 'admin');
+    const otherId = (await api().get('/v1/me').set(other).expect(200)).body.id as string;
+    await api()
+      .patch(`/v1/admin/staff/${otherId}/roles`)
+      .set(admin)
+      .send({ roles: ['support'] })
+      .expect(200);
+    // The access token still says admin for up to 15 minutes; RolesGuard re-reads the database.
+    await api()
+      .patch(`/v1/admin/staff/${otherId}/roles`)
+      .set(other)
+      .send({ roles: ['admin', 'support'] })
+      .expect(403);
+    await api()
+      .post('/v1/admin/staff/invites')
+      .set(other)
+      .send({ phone: '99860 00012', roles: ['admin'] })
+      .expect(403);
+    expect(await app.get(UsersRepository).findByPhone('+919986000012')).toBeNull();
+    const fresh = await app.get(UsersRepository).findById(otherId);
+    expect([...fresh!.roles].sort()).toEqual(['shopper', 'support']);
+  });
+
   it('the audit log lists staff actions with filters and paging, for admins only', async () => {
     await api().get('/v1/admin/audit').set(support).expect(403);
     const user = (await app.get(UsersRepository).findByPhone(invitee))!;
