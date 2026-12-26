@@ -15,3 +15,18 @@ search_volume_size    = 20
 deletion_protection   = false
 
 create_opensearch_service_linked_role = false
+
+# Domains (kapda is a placeholder brand). Put the Route53 zone id of the market's domain here.
+hosted_zone_id = "REPLACE_WITH_ROUTE53_ZONE_ID"
+site_domain    = "staging.kapda.ae"
+admin_domain   = "admin.staging.kapda.ae"
+api_domain     = "api.staging.kapda.ae"
+cdn_domain     = "cdn.staging.kapda.ae"
+
+use_fargate_spot = true
+services = {
+  api   = { cpu = 512, memory = 1024, desired = 1, min = 1, max = 2 }
+  web   = { cpu = 512, memory = 1024, desired = 1, min = 1, max = 2 }
+  admin = { cpu = 256, memory = 512, desired = 1, min = 1, max = 1 }
+}
+log_retention_days = 30

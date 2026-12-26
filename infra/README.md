@@ -26,10 +26,14 @@ multi-AZ database, Redis failover and two search nodes with deletion protection 
 | `modules/cache` | ElastiCache Redis 7 replication group (TLS in transit and at rest, auth token in Secrets Manager) for OTP, rate limits, caches and the BullMQ queues |
 | `modules/search` | OpenSearch 2 domain inside the VPC with fine-grained access control and its master user in Secrets Manager |
 | `modules/storage` | The media bucket (served through CloudFront) and the private bucket (invoices, labels, return photos), public access blocked, private bucket versioned |
-| `modules/secrets` | Generated JWT signing secrets and empty partner secrets (payment, courier, SMS, WhatsApp, email, push, observability) for operators to fill |
+| `modules/secrets` | Generated API keys (JWT, OTP, TOTP) and empty partner secrets (payment, courier, SMS, WhatsApp, email, push, observability) for operators to fill |
+| `modules/cluster` | ECR repositories (immutable tags, scan on push), the ECS cluster (Fargate and Fargate Spot), the load balancer with a certificate for its origin hostname, reachable only from CloudFront's address ranges |
+| `modules/service` | One Fargate service: task definition (arm64), execution and task roles, target group and listener rule (host plus the `X-Origin-Verify` header), CPU autoscaling, CloudWatch logs, 5xx-rate and p95 alarms |
+| `modules/edge` | The CloudFront distribution for the site, console and API (one origin, host routing), the media distribution over the S3 bucket with origin access control, the WAF web ACL (AWS managed groups plus a per-IP rate limit), the us-east-1 certificate and the Route53 records |
 
-Compute and edge (ECR, ECS Fargate services, the load balancer, CloudFront and WAF) arrive with
-T6.3b; the deploy pipeline with T6.5.
+The root wires three services (`api`, `web`, `admin`) and the edge in `stack/compute.tf`. The deploy
+pipeline (T6.5) builds the images and registers new task definitions; Terraform ignores
+`task_definition` and `desired_count` changes on the services for that reason.
 
 ## First time in an account
 
@@ -62,9 +66,21 @@ aws secretsmanager put-secret-value --secret-id kapda-stg-in/app/payment \
   --secret-string '{"RAZORPAY_KEY_ID":"...","RAZORPAY_KEY_SECRET":"...","RAZORPAY_WEBHOOK_SECRET":"..."}'
 ```
 
-The API reads `DATABASE_URL`, `REDIS_URL` and `OPENSEARCH_URL` from the `url` fields of the
-`postgres/master`, `redis/auth` and `opensearch/master` secrets (T6.3b wires them into the task
-definitions).
+The API task reads `DATABASE_URL`, `REDIS_URL` and `OPENSEARCH_URL` from the `url` fields of the
+`postgres/master`, `redis/auth` and `opensearch/master` secrets, its own keys from `app/keys`,
+and the partner variables named in `stack/compute.tf` from the `app/<partner>` secrets. ECS
+refuses to start a task whose secret key is missing, so fill `payment`, `courier`, `sms`,
+`whatsapp` and `email` before the first deploy (sandbox values on staging). `push` and
+`observability` are read later (T6.6, T7.6).
+
+The Next.js services receive only `API_URL` (server-side fetches) at run time. `NEXT_PUBLIC_API_URL`,
+`NEXT_PUBLIC_MARKET`, `NEXT_PUBLIC_CDN_HOST`, `NEXT_PUBLIC_WEB_URL` and the `NEXT_PUBLIC_SITE_URL_*`
+values are compiled into the image, so the pipeline builds one web and one admin image per stack.
+
+Before the first apply of a stack: create the Route53 hosted zone for the market's domain and
+put its id in the `tfvars` file. The first apply creates the ECR repositories; the services start
+once the pipeline has pushed images tagged `image_tag` (default `bootstrap`) and the ECS
+deployment circuit breaker keeps a failing roll-out from replacing a healthy one.
 
 ## Checks
 

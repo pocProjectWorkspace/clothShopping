@@ -112,3 +112,73 @@ variable "extra_tags" {
   type    = map(string)
   default = {}
 }
+
+variable "hosted_zone_id" {
+  description = "Route53 hosted zone of the market's domain; holds every record the stack creates."
+  type        = string
+}
+
+variable "site_domain" {
+  description = "Shopper site, e.g. kapda.in or staging.kapda.in."
+  type        = string
+}
+
+variable "admin_domain" {
+  description = "Staff console, e.g. admin.kapda.in."
+  type        = string
+}
+
+variable "api_domain" {
+  description = "API, e.g. api.kapda.in."
+  type        = string
+}
+
+variable "cdn_domain" {
+  description = "Product images, e.g. cdn.kapda.in."
+  type        = string
+}
+
+variable "image_tag" {
+  description = "Image tag the services start from; the deploy pipeline (T6.5) registers later task definitions."
+  type        = string
+  default     = "bootstrap"
+}
+
+variable "use_fargate_spot" {
+  description = "Run tasks on Fargate Spot (staging). Production stays on on-demand Fargate."
+  type        = bool
+  default     = false
+}
+
+variable "services" {
+  description = "Size and count of each service."
+  type = map(object({
+    cpu     = number
+    memory  = number
+    desired = number
+    min     = number
+    max     = number
+  }))
+  default = {
+    api   = { cpu = 512, memory = 1024, desired = 1, min = 1, max = 4 }
+    web   = { cpu = 512, memory = 1024, desired = 1, min = 1, max = 4 }
+    admin = { cpu = 256, memory = 512, desired = 1, min = 1, max = 2 }
+  }
+}
+
+variable "waf_rate_limit" {
+  description = "Requests per five minutes from one IP before the WAF blocks it."
+  type        = number
+  default     = 2000
+}
+
+variable "log_retention_days" {
+  type    = number
+  default = 30
+}
+
+variable "alarm_email" {
+  description = "Address subscribed to the alarm topic, or null to wire alerting later (T6.6)."
+  type        = string
+  default     = null
+}

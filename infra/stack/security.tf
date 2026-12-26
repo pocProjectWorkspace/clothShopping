@@ -15,3 +15,16 @@ resource "aws_security_group" "app" {
 
   tags = { Name = "${local.name}-app" }
 }
+
+# The load balancer reaches each service on its container port.
+resource "aws_security_group_rule" "app_from_alb" {
+  for_each = local.container_ports
+
+  type                     = "ingress"
+  description              = "${each.key} from the load balancer"
+  from_port                = each.value
+  to_port                  = each.value
+  protocol                 = "tcp"
+  security_group_id        = aws_security_group.app.id
+  source_security_group_id = module.cluster.alb_security_group_id
+}

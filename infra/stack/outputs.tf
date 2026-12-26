@@ -47,10 +47,40 @@ output "private_bucket" {
   value = module.storage.private_bucket
 }
 
-output "jwt_secret_arn" {
-  value = module.secrets.jwt_secret_arn
+output "keys_secret_arn" {
+  value = module.secrets.keys_secret_arn
 }
 
 output "partner_secret_arns" {
   value = module.secrets.partner_secret_arns
+}
+
+output "cluster_name" {
+  value = module.cluster.cluster_name
+}
+
+output "repository_urls" {
+  description = "ECR repositories the deploy pipeline pushes to."
+  value       = module.cluster.repository_urls
+}
+
+output "service_names" {
+  value = {
+    api   = module.api.service_name
+    web   = module.web.service_name
+    admin = module.admin.service_name
+  }
+}
+
+output "app_distribution_id" {
+  description = "CloudFront distribution for the site, console and API (invalidate after a web deploy)."
+  value       = module.edge.app_distribution_id
+}
+
+output "media_distribution_id" {
+  value = module.edge.media_distribution_id
+}
+
+output "alarm_topic_arn" {
+  value = aws_sns_topic.alarms.arn
 }
