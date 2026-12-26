@@ -2,49 +2,15 @@
 
 import { formatMoney, t } from '@kapda/catalog';
 import type { Currency, WarehouseQueueEntryView } from '@kapda/catalog';
-import { useState } from 'react';
+import Link from 'next/link';
 
 import { DataTable, formatDateTime, formatDay, useList } from '@/components/DataTable';
 import type { Column } from '@/components/DataTable';
-import { fetchQueue, packOrder } from '@/lib/admin-api';
-import { ApiError } from '@/lib/api';
+import { fetchQueue } from '@/lib/admin-api';
 
-const API = process.env['NEXT_PUBLIC_API_URL'] ?? 'http://localhost:4000';
-
+/** Orders to pack, oldest promised date first. Each row opens its pick-and-pack screen. */
 export default function WarehouseQueuePage() {
   const list = useList(fetchQueue, []);
-  const [notice, setNotice] = useState<{
-    kind: 'ok' | 'error';
-    text: string;
-    labelUrl?: string;
-  } | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
-
-  const pack = async (row: WarehouseQueueEntryView) => {
-    setBusy(row.id);
-    setNotice(null);
-    try {
-      const parcel = await packOrder(row.id);
-      setNotice({
-        kind: 'ok',
-        text: t('admin.queue.packed', {
-          number: row.number,
-          courier: parcel.courier,
-          awb: parcel.awb,
-        }),
-        labelUrl: `${API}/v1/admin/orders/${row.id}/label.pdf`,
-      });
-      list.setRows(list.rows.filter((r) => r.id !== row.id));
-    } catch (err) {
-      const reason = err instanceof ApiError ? err.body.message : '';
-      setNotice({
-        kind: 'error',
-        text: t('admin.queue.packFailed', { number: row.number, reason }),
-      });
-    } finally {
-      setBusy(null);
-    }
-  };
 
   const columns: Column<WarehouseQueueEntryView>[] = [
     {
@@ -84,21 +50,6 @@ export default function WarehouseQueuePage() {
     <section>
       <h1 className="text-xl font-extrabold">{t('admin.queue.title')}</h1>
       <p className="mt-1 mb-4 text-sm text-muted">{t('admin.queue.hint')}</p>
-      {notice && (
-        <p
-          role="status"
-          className={`mb-4 rounded-card px-4 py-3 text-sm font-semibold ${
-            notice.kind === 'ok' ? 'bg-success/10 text-success' : 'bg-coral-soft text-coral'
-          }`}
-        >
-          {notice.text}{' '}
-          {notice.labelUrl && (
-            <a href={notice.labelUrl} target="_blank" rel="noreferrer" className="underline">
-              {t('admin.queue.label')}
-            </a>
-          )}
-        </p>
-      )}
       <DataTable
         columns={columns}
         rows={list.rows}
@@ -107,14 +58,12 @@ export default function WarehouseQueuePage() {
         emptyHint={t('admin.queue.emptyHint')}
         onRetry={list.reload}
         actions={(r) => (
-          <button
-            type="button"
-            disabled={busy !== null}
-            onClick={() => void pack(r)}
-            className="tap inline-flex items-center justify-center rounded-pill bg-coral px-4 text-sm font-bold text-white disabled:opacity-50"
+          <Link
+            href={`/warehouse/${r.id}`}
+            className="tap inline-flex items-center justify-center rounded-pill bg-coral px-4 text-sm font-bold text-white"
           >
-            {t('admin.queue.pack')}
-          </button>
+            {t('admin.queue.pickAndPack')}
+          </Link>
         )}
       />
     </section>

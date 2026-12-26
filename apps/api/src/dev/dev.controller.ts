@@ -80,13 +80,13 @@ export class DevController {
    */
   @Post('orders/:id/deliver')
   @HttpCode(200)
-  async deliver(@Param('id') id: string) {
+  async deliver(@Market() market: MarketRecord, @Param('id') id: string) {
     if (this.config.courier.mode !== 'fake') throw new NotFoundException();
     const order = await this.orders.findById(id);
     if (!order) throw new NotFoundException('No such order');
     const parcel =
       order.status === 'placed'
-        ? await this.fulfilment.pack(order.id, { id: order.userId })
+        ? await this.fulfilment.pack(market, order.id, { id: order.userId })
         : await this.fulfilment.forwardShipment(order.id);
     if (!parcel) throw new BadRequestException('The order has no parcel to deliver');
     for (const status of ['picked_up', 'delivered']) {

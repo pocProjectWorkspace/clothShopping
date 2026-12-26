@@ -480,6 +480,31 @@ export interface AdminProductView {
 }
 
 /** One order waiting to be packed, as the warehouse queue lists it (oldest promised date first). */
+/** One line of a pick list, sorted by bin (FUL-1). */
+export interface PickListLineView {
+  orderItemId: string;
+  variantId: string;
+  sku: string;
+  barcode: string | null;
+  title: string;
+  size: string;
+  colour: string;
+  quantity: number;
+  bin: string | null;
+}
+
+/** What the packer sees for one order: the lines by bin and, once packed, the parcel. */
+export interface PickListView {
+  orderId: string;
+  number: string;
+  status: OrderStatusView;
+  paymentMethod: 'cod' | 'online';
+  placedAt: string;
+  promisedBy: string;
+  lines: PickListLineView[];
+  shipment: ShipmentView | null;
+}
+
 export interface WarehouseQueueEntryView {
   id: string;
   number: string;

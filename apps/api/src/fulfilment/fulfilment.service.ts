@@ -6,7 +6,7 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
-import type { ShipmentView, WarehouseQueueEntryView } from '@kapda/catalog';
+import type { PickListView, ShipmentView, WarehouseQueueEntryView } from '@kapda/catalog';
 import { and, asc, eq } from 'drizzle-orm';
 
 import { AuditService } from '../audit/audit.service';
@@ -23,6 +23,7 @@ import {
   returns,
   shipmentEvents,
   shipments,
+  stockLevels,
   variants,
   webhookEvents,
 } from '../db/schema';
@@ -117,10 +118,68 @@ export class FulfilmentService {
     return out;
   }
 
-  async pack(orderId: string, actor: StaffActor): Promise<ShipmentView> {
-    if (!/^[0-9a-f-]{36}$/.test(orderId)) throw new NotFoundException('Order not found');
-    const order = await this.orders.findWithItems(orderId);
-    if (!order) throw new NotFoundException('Order not found');
+  /** The order's lines sorted by bin location in this market's warehouse, for picking (FUL-1). */
+  async pickList(market: MarketRecord, orderId: string): Promise<PickListView> {
+    const order = await this.orderInMarket(market, orderId);
+    const warehouse = await this.inventory.warehouseFor(market.code);
+    const codes = await this.codesFor(order);
+    const lines = [];
+    for (const item of order.items) {
+      const [level] = await this.db
+        .select({ bin: stockLevels.binLocation })
+        .from(stockLevels)
+        .where(
+          and(eq(stockLevels.variantId, item.variantId), eq(stockLevels.warehouseId, warehouse.id)),
+        )
+        .limit(1);
+      const code = codes.get(item.variantId);
+      lines.push({
+        orderItemId: item.id,
+        variantId: item.variantId,
+        sku: code?.sku ?? item.variantId,
+        barcode: code?.barcode ?? null,
+        title: item.titleSnapshot,
+        size: item.size,
+        colour: item.colour,
+        quantity: item.quantity,
+        bin: level?.bin ?? null,
+      });
+    }
+    lines.sort((a, b) =>
+      a.bin === b.bin
+        ? a.sku.localeCompare(b.sku)
+        : a.bin === null
+          ? 1
+          : b.bin === null
+            ? -1
+            : a.bin.localeCompare(b.bin),
+    );
+    const shipment = await this.forwardShipment(order.id);
+    return {
+      orderId: order.id,
+      number: order.number,
+      status: order.status,
+      paymentMethod: order.paymentMethod,
+      placedAt: (order.placedAt ?? order.createdAt).toISOString(),
+      promisedBy:
+        shipment?.promisedBy ??
+        promisedDate(order.placedAt ?? order.createdAt, market.deliveryDaysMax),
+      lines,
+      shipment: shipment ? toShipmentView(shipment) : null,
+    };
+  }
+
+  /**
+   * Packs an order: books the courier and moves it to `packed`. When the packer scanned the
+   * parcel, every unit must be accounted for by barcode or SKU, or nothing happens (409).
+   */
+  async pack(
+    market: MarketRecord,
+    orderId: string,
+    actor: StaffActor,
+    scanned?: readonly string[],
+  ): Promise<ShipmentView> {
+    const order = await this.orderInMarket(market, orderId);
     if (order.status !== 'placed') {
       throw new ConflictException(`An order in ${order.status} cannot be packed`);
     }
@@ -129,7 +188,9 @@ export class FulfilmentService {
       .from(markets)
       .where(eq(markets.code, order.market))
       .limit(1);
-    const skus = await this.skusFor(order);
+    const codes = await this.codesFor(order);
+    if (scanned) this.checkScans(order, codes, scanned);
+    const skus = new Map([...codes].map(([id, c]) => [id, c.sku]));
     const booking = await this.couriers.for(order.market).book({
       direction: 'forward',
       orderId: order.id,
@@ -313,22 +374,68 @@ export class FulfilmentService {
     return row ?? null;
   }
 
-  private async skusFor(order: OrderWithItems): Promise<Map<string, string>> {
-    const out = new Map<string, string>();
+  private async orderInMarket(market: MarketRecord, orderId: string): Promise<OrderWithItems> {
+    if (!/^[0-9a-f-]{36}$/.test(orderId)) throw new NotFoundException('Order not found');
+    const order = await this.orders.findWithItems(orderId);
+    if (!order || order.market.trim() !== market.code)
+      throw new NotFoundException('Order not found');
+    return order;
+  }
+
+  private async codesFor(
+    order: OrderWithItems,
+  ): Promise<Map<string, { sku: string; barcode: string | null }>> {
+    const out = new Map<string, { sku: string; barcode: string | null }>();
     for (const item of order.items) {
       const [v] = await this.db
-        .select({ sku: variants.sku })
+        .select({ sku: variants.sku, barcode: variants.barcode })
         .from(variants)
         .where(eq(variants.id, item.variantId))
         .limit(1);
-      if (v) out.set(item.variantId, v.sku);
+      if (v) out.set(item.variantId, v);
     }
     return out;
   }
 
+  /** Every scanned code must be one of the order's SKUs or barcodes, and the counts must match. */
+  private checkScans(
+    order: OrderWithItems,
+    codes: Map<string, { sku: string; barcode: string | null }>,
+    scanned: readonly string[],
+  ): void {
+    const byCode = new Map<string, string>();
+    for (const [variantId, c] of codes) {
+      byCode.set(c.sku, variantId);
+      if (c.barcode) byCode.set(c.barcode, variantId);
+    }
+    const seen = new Map<string, number>();
+    const unexpected: string[] = [];
+    for (const code of scanned) {
+      const variantId = byCode.get(code);
+      if (!variantId) unexpected.push(code);
+      else seen.set(variantId, (seen.get(variantId) ?? 0) + 1);
+    }
+    const missing: { sku: string; quantity: number }[] = [];
+    for (const item of order.items) {
+      const sku = codes.get(item.variantId)?.sku ?? item.variantId;
+      const diff = item.quantity - (seen.get(item.variantId) ?? 0);
+      if (diff > 0) missing.push({ sku, quantity: diff });
+      for (let i = diff; i < 0; i++) unexpected.push(sku);
+    }
+    if (missing.length > 0 || unexpected.length > 0) {
+      throw new ConflictException({
+        message: 'The scanned units do not match the order',
+        reason: 'scan_mismatch',
+        missing,
+        unexpected,
+      });
+    }
+  }
+
   /** Books a reverse pickup from the shopper for a return and records it as a `return` shipment. */
   async bookReturnPickup(tx: Tx, order: OrderWithItems, returnId: string): Promise<ShipmentRow> {
-    const skus = await this.skusFor(order);
+    const codes = await this.codesFor(order);
+    const skus = new Map([...codes].map(([id, c]) => [id, c.sku]));
     const booking = await this.couriers.for(order.market).book({
       direction: 'return',
       orderId: order.id,

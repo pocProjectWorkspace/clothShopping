@@ -68,7 +68,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const current = sectionForPath(pathname);
   return (
     <div className="flex min-h-dvh">
-      <aside className="flex w-60 shrink-0 flex-col border-r border-line bg-white">
+      <aside className="flex w-60 shrink-0 flex-col border-r border-line bg-white print:hidden">
         <Link href="/" className="px-5 py-4 text-xl font-extrabold text-coral">
           {t('admin.title')}
         </Link>
@@ -88,7 +88,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </nav>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-end gap-4 border-b border-line bg-white/80 px-6 py-3 text-sm">
+        <header className="flex items-center justify-end gap-4 border-b border-line bg-white/80 px-6 py-3 text-sm print:hidden">
           <span className="text-muted">
             {t('admin.dashboard.signedInAs', {
               phone: session.user?.phone ? maskPhone(session.user.phone) : '',

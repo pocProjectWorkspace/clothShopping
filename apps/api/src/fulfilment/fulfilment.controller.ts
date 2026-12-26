@@ -1,29 +1,51 @@
-import { Controller, Get, Ip, Param, Post, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Ip, Param, Post, Res, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
+import { z } from 'zod';
 
 import { AuthGuard, CurrentUser } from '../auth/auth.guard';
 import type { AuthenticatedUser } from '../auth/auth.guard';
 import { Roles } from '../auth/roles';
 import { RolesGuard } from '../auth/roles.guard';
+import { ZodValidationPipe } from '../common/zod-validation.pipe';
+import { InvoicesService } from '../invoices/invoices.service';
 import { Market } from '../market/market.decorator';
 import type { MarketRecord } from '../market/market.types';
 import { FulfilmentService } from './fulfilment.service';
 
-/** Warehouse staff: the queue of orders to pack, packing (which books the courier) and labels. */
+/** Express 5 leaves `req.body` undefined on a bodiless POST, so the whole body is optional. */
+const PackBodySchema = z
+  .object({ scanned: z.array(z.string().trim().min(1).max(60)).max(500).optional() })
+  .optional();
+
+/** Warehouse staff: the queue, pick lists, packing (which books the courier), labels and invoices. */
 @Controller('admin')
 @UseGuards(AuthGuard, RolesGuard)
 @Roles('warehouse', 'admin')
 export class FulfilmentController {
-  constructor(private readonly fulfilment: FulfilmentService) {}
+  constructor(
+    private readonly fulfilment: FulfilmentService,
+    private readonly invoices: InvoicesService,
+  ) {}
 
   @Get('warehouse/queue')
   async queue(@Market() market: MarketRecord) {
     return { items: await this.fulfilment.queue(market) };
   }
 
+  @Get('orders/:id/pick-list')
+  pickList(@Market() market: MarketRecord, @Param('id') id: string) {
+    return this.fulfilment.pickList(market, id);
+  }
+
   @Post('orders/:id/pack')
-  pack(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Ip() ip: string) {
-    return this.fulfilment.pack(id, { id: user.id, ip });
+  pack(
+    @Market() market: MarketRecord,
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Ip() ip: string,
+    @Body(new ZodValidationPipe(PackBodySchema)) body: z.infer<typeof PackBodySchema>,
+  ) {
+    return this.fulfilment.pack(market, id, { id: user.id, ip }, body?.scanned);
   }
 
   @Get('orders/:id/label.pdf')
@@ -33,6 +55,22 @@ export class FulfilmentController {
       .status(200)
       .setHeader('Content-Type', 'application/pdf')
       .setHeader('Content-Disposition', `inline; filename="${shipment.awb}.pdf"`)
+      .setHeader('Cache-Control', 'private, no-store')
+      .send(body);
+  }
+
+  /** The invoice that goes in the parcel. Issued now if the background attempt failed. */
+  @Get('orders/:id/invoice.pdf')
+  async invoice(
+    @Market() market: MarketRecord,
+    @Param('id') id: string,
+    @Res() res: Response,
+  ): Promise<void> {
+    const { row, body } = await this.invoices.pdfForMarket(market.code, id);
+    res
+      .status(200)
+      .setHeader('Content-Type', 'application/pdf')
+      .setHeader('Content-Disposition', `inline; filename="${row.number.replaceAll('/', '-')}.pdf"`)
       .setHeader('Cache-Control', 'private, no-store')
       .send(body);
   }

@@ -249,6 +249,21 @@ export class InvoicesService {
     return { row, body: stored.body };
   }
 
+  /** Staff in the order's market print the invoice for the parcel (FUL-1). */
+  async pdfForMarket(
+    marketCode: string,
+    orderId: string,
+  ): Promise<{ row: InvoiceRow; body: Buffer }> {
+    if (!/^[0-9a-f-]{36}$/.test(orderId)) throw new NotFoundException('Order not found');
+    const order = await this.orders.findWithItems(orderId);
+    if (!order || order.market.trim() !== marketCode)
+      throw new NotFoundException('Order not found');
+    const row = (await this.findForOrder(order.id)) ?? (await this.issueForOrder(order.id));
+    const stored = await this.storage.get(row.pdfKey);
+    if (!stored) throw new NotFoundException('Invoice file not found');
+    return { row, body: stored.body };
+  }
+
   private async orderForUser(orderId: string, userId: string): Promise<OrderWithItems> {
     if (!/^[0-9a-f-]{36}$/.test(orderId)) throw new NotFoundException('Order not found');
     const order = await this.orders.findForUser(orderId, userId);

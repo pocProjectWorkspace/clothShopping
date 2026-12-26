@@ -9,6 +9,7 @@ import type {
   Page,
   AgeingReportView,
   MovementsReportView,
+  PickListView,
   RefundReportView,
   SalesReportView,
   SellThroughReportView,
@@ -37,8 +38,23 @@ import { authedFetch } from './auth';
 export const fetchQueue = async () =>
   (await authedFetch<{ items: WarehouseQueueEntryView[] }>('/v1/admin/warehouse/queue')).items;
 
-export const packOrder = (orderId: string) =>
-  authedFetch<ShipmentView>(`/v1/admin/orders/${orderId}/pack`, { method: 'POST', body: {} });
+export const fetchPickList = (orderId: string) =>
+  authedFetch<PickListView>(`/v1/admin/orders/${orderId}/pick-list`);
+
+/** With `scanned`, the API refuses (409 `scan_mismatch`) unless every unit was scanned. */
+export const packOrder = (orderId: string, scanned?: string[]) =>
+  authedFetch<ShipmentView>(`/v1/admin/orders/${orderId}/pack`, {
+    method: 'POST',
+    body: scanned ? { scanned } : {},
+  });
+
+/** Fetches a staff-only PDF with the session token and opens it in a new tab for printing. */
+export async function openPdf(path: string): Promise<void> {
+  const blob = await authedFetch<Blob>(path, { accept: 'blob' });
+  const url = URL.createObjectURL(blob);
+  window.open(url, '_blank', 'noopener');
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
 
 export const fetchReturns = async (status?: string) =>
   (
