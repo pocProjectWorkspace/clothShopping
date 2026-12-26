@@ -3,6 +3,7 @@ export * from './markets.js';
 export * from './money.js';
 export * from './pricing.js';
 export * from './tax.js';
+export * from './size.js';
 export * from './query.js';
 export * from './api.js';
 export * from './messages/index.js';

@@ -47,7 +47,9 @@ export const en = {
   'product.details': 'Product details',
   'product.notFound': 'We could not find that product.',
   'product.gallery': 'Product photos',
-  'product.sizeChartUnit': 'Measurements in cm',
+  'product.sizeChartUnits': 'Measurements in',
+  'product.unit.cm': 'cm',
+  'product.unit.in': 'inches',
   'product.sizeColumn': 'Size',
 
   'category.sort': 'Sort',
@@ -218,7 +220,6 @@ export const en = {
   'success.paidNote': 'Paid {amount} online.',
   'success.continue': 'Continue shopping',
   'success.notFound': 'We could not find that order.',
-  'checkout.comingSoon': 'Checkout is on its way. For now, your bag is saved on this device.',
 
   // Orders and tracking (ORD-2)
   'orders.title': 'My orders',
@@ -892,12 +893,8 @@ export const en = {
   'admin.reports.ageDays': '{days} days',
   'admin.reports.empty': 'Nothing to show for this range.',
 
-  'market.switch': 'Switch market',
-  'market.IN': 'India',
-  'market.AE': 'UAE',
-
   'sms.staffInvite':
-    'You now have access to the {brand} staff console as {roles}. Sign in with this mobile number at {url}',
+    'You now have access to the {brand} staff console as {roles}. Sign in with this mobile number at {url}.',
   'sms.otp':
     '{code} is your {brand} sign-in code. It expires in {minutes} minutes. Never share it.',
 
@@ -926,10 +923,10 @@ export const en = {
     '{brand}: order {orderNumber} was delivered. Not quite right? Returns are open for {returnDays} days: {link}',
   'notify.cancelled.title': 'Order {orderNumber} cancelled',
   'notify.cancelled.body':
-    '{brand}: order {orderNumber} is cancelled. Any payment is refunded to the original method within 5 to 7 working days. {link}',
+    '{brand}: order {orderNumber} has been cancelled. Any payment goes back to the original method within 5 to 7 working days. {link}',
   'notify.rto.title': 'Order {orderNumber} is coming back to us',
   'notify.rto.body':
-    '{brand}: order {orderNumber} could not be delivered and is on its way back to us. Any payment is refunded. {link}',
+    '{brand}: order {orderNumber} could not be delivered and is on its way back to us. Any payment will be refunded. {link}',
   'notify.return_requested.title': 'Return request received for order {orderNumber}',
   'notify.return_requested.body':
     '{brand}: we have your return request for order {orderNumber} and will confirm the pickup shortly. {link}',

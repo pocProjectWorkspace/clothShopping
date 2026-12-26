@@ -1,4 +1,4 @@
-import { discountPercent, markets } from '@kapda/catalog';
+import { cmToInches, demoCategories, discountPercent, markets } from '@kapda/catalog';
 import { expect, test } from '@playwright/test';
 
 import { coupon, expectedTotals, market, money, product, rules, variant } from './market';
@@ -22,6 +22,17 @@ test('product page prices in the market currency and adds to the bag', async ({ 
   await expect(page.getByRole('button', { name: 'Share' })).toBeVisible();
   // The marketplace-era button with a referral amount must not come back (T1.1).
   await expect(page.getByRole('button', { name: /&\s*earn/i })).toHaveCount(0);
+
+  // The size chart is stored in centimetres and can be read in inches (T6.2).
+  const chart = demoCategories.find((c) => c.id === kurta.categoryId)!.sizeChart!;
+  const first = chart.rows[0]!.values[0]!;
+  await page.getByRole('button', { name: 'Size chart' }).click();
+  const table = page.getByRole('table');
+  await expect(table.getByRole('cell', { name: String(first), exact: true }).first()).toBeVisible();
+  await page.getByRole('radio', { name: 'inches' }).click();
+  await expect(
+    table.getByRole('cell', { name: String(cmToInches(first)), exact: true }).first(),
+  ).toBeVisible();
 
   await page.getByRole('radio', { name: 'M', exact: true }).check();
   await page.getByRole('button', { name: 'Add to bag' }).click();
