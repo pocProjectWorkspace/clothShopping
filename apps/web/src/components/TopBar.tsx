@@ -3,6 +3,7 @@ import Link from 'next/link';
 
 import { BagLink } from './BagLink';
 import { HeartIcon } from './icons';
+import { MarketSwitch } from './MarketSwitch';
 import { SearchForm } from './SearchForm';
 
 /** Desktop header. Phones use the per-page headers and BottomNav. */
@@ -21,6 +22,7 @@ export function TopBar() {
         <div className="ms-auto w-80">
           <SearchForm />
         </div>
+        <MarketSwitch compact />
         <Link
           href="/wishlist"
           aria-label={t('nav.wishlist')}

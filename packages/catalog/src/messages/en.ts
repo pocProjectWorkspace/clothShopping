@@ -10,6 +10,8 @@ export const en = {
   'nav.search': 'Search',
 
   'home.deliverTo': 'Deliver to {place}',
+  'market.shoppingIn': 'Shopping in {market} ({currency})',
+  'market.switchTo': 'Switch to {market}',
   'home.setLocation': 'Set delivery location',
   'home.searchPlaceholder': 'Search kurtis, sarees, tees…',
   'home.deals': 'Deals for you',

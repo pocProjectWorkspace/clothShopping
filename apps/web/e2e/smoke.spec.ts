@@ -1,7 +1,7 @@
-import { discountPercent } from '@kapda/catalog';
+import { discountPercent, markets } from '@kapda/catalog';
 import { expect, test } from '@playwright/test';
 
-import { coupon, expectedTotals, money, product, variant } from './market';
+import { coupon, expectedTotals, market, money, product, rules, variant } from './market';
 
 const kurta = product('mustard-embroidered-cotton-kurta-set');
 const coord = product('lavender-linen-co-ord-set');
@@ -78,4 +78,14 @@ test('search finds kurtis for "kurta" through the search index', async ({ page }
   await expect(
     page.getByRole('link', { name: /Indigo block print straight kurti/ }).first(),
   ).toBeVisible();
+});
+
+test('the account page names the market and links to the other market’s site', async ({ page }) => {
+  await page.goto('/account');
+  const main = page.getByRole('main');
+  await expect(main.getByText(`Shopping in ${rules.name} (${rules.currency})`)).toBeVisible();
+  const other = Object.values(markets).find((m) => m.code !== market)!;
+  const link = main.getByRole('link', { name: `Switch to ${other.name}` });
+  await expect(link).toBeVisible();
+  expect(await link.getAttribute('href')).toMatch(/^https?:\/\//);
 });
