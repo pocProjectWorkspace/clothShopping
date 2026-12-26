@@ -1,0 +1,114 @@
+variable "environment" {
+  description = "staging or production"
+  type        = string
+  validation {
+    condition     = contains(["staging", "production"], var.environment)
+    error_message = "environment must be staging or production."
+  }
+}
+
+variable "market" {
+  description = "Market served by this stack: IN or AE. One stack per market, in that market's region."
+  type        = string
+  validation {
+    condition     = contains(["IN", "AE"], var.market)
+    error_message = "market must be IN or AE."
+  }
+}
+
+variable "aws_region" {
+  description = "ap-south-1 for IN, me-central-1 for AE (docs/01: personal data stays in its market's region)."
+  type        = string
+}
+
+variable "vpc_cidr" {
+  type    = string
+  default = "10.40.0.0/16"
+}
+
+variable "az_count" {
+  description = "Availability zones to spread subnets over."
+  type        = number
+  default     = 2
+}
+
+variable "nat_gateway_count" {
+  description = "1 shares a NAT gateway across zones (staging); az_count gives each zone its own (production)."
+  type        = number
+  default     = 1
+}
+
+variable "db_instance_class" {
+  type    = string
+  default = "db.t4g.medium"
+}
+
+variable "db_multi_az" {
+  type    = bool
+  default = false
+}
+
+variable "db_allocated_storage" {
+  description = "Initial storage in GiB; storage autoscaling grows it to four times this."
+  type        = number
+  default     = 50
+}
+
+variable "redis_node_type" {
+  type    = string
+  default = "cache.t4g.small"
+}
+
+variable "redis_replicas" {
+  description = "Read replicas. 0 is a single node (staging); 1 or more enables automatic failover across zones."
+  type        = number
+  default     = 0
+}
+
+variable "search_instance_type" {
+  type    = string
+  default = "t3.small.search"
+}
+
+variable "search_instance_count" {
+  description = "1 for staging; 2 or more spreads the domain over zones."
+  type        = number
+  default     = 1
+}
+
+variable "search_volume_size" {
+  description = "EBS volume per search node in GiB."
+  type        = number
+  default     = 20
+}
+
+variable "deletion_protection" {
+  description = "Protects the database and keeps final snapshots and secret recovery windows (production)."
+  type        = bool
+  default     = false
+}
+
+variable "create_opensearch_service_linked_role" {
+  description = "OpenSearch needs one service-linked role per AWS account for VPC domains. Set true on the first stack applied in an account, false on the others."
+  type        = bool
+  default     = false
+}
+
+variable "partner_secret_names" {
+  description = "Partner credentials the API reads (docs/07 7.2). Created empty here; operators fill them with the AWS CLI, never through Terraform."
+  type        = list(string)
+  default = [
+    "payment",      # RAZORPAY_* (IN) or UAE_GATEWAY_* (AE)
+    "courier",      # SHIPROCKET_* (IN) or UAE_COURIER_* (AE)
+    "sms",          # MSG91_AUTH_KEY (IN) or UAE_SMS_* (AE)
+    "whatsapp",     # MSG91_WHATSAPP_* (IN) or UAE_WHATSAPP_* (AE)
+    "email",        # EMAIL_API_URL, EMAIL_API_KEY, EMAIL_FROM
+    "push",         # FCM_*, APNS_*
+    "observability" # SENTRY_DSN, OTEL_EXPORTER_OTLP_ENDPOINT
+  ]
+}
+
+variable "extra_tags" {
+  type    = map(string)
+  default = {}
+}

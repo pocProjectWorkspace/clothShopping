@@ -18,3 +18,8 @@ next-env.d.ts
 # Local media storage used when MEDIA_STORAGE=local
 .media/
 .media-test/
+
+# Terraform provider caches (infra/); lock files are committed
+**/.terraform/
+*.tfstate
+*.tfstate.*

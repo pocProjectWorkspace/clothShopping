@@ -12,6 +12,8 @@ What "production standard" means for this project, and the checklist that must b
 | Production (per market) | Live store: `IN` in ap-south-1, `AE` in me-central-1 | Real data, never copied to other environments | Tagged release with manual approval |
 | Mobile (per market) | Internal-track builds point at staging; store builds point at production | Same as the API they call | EAS Build on a tag; EAS Update to staging on merge to `main` |
 
+The AWS stacks are described in Terraform under `infra/` (one root module per market and environment, see `infra/README.md`).
+
 ## 7.2 Configuration
 
 All configuration comes from environment variables, validated at start-up (task T1.3). Secrets live in AWS Secrets Manager and never in the repository. Each app keeps a `.env.example`.

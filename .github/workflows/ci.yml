@@ -25,6 +25,21 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
+  infra:
+    name: Terraform fmt and validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: '1.9.8'
+      - run: terraform fmt -check -recursive
+        working-directory: infra
+      - run: terraform init -backend=false -input=false && terraform validate
+        working-directory: infra/stack
+      - run: terraform init -backend=false -input=false && terraform validate
+        working-directory: infra/bootstrap
+
   api-e2e:
     name: API e2e (Postgres + Redis + OpenSearch)
     runs-on: ubuntu-latest
