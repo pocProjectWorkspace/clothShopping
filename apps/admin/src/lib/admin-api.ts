@@ -6,6 +6,8 @@ import type {
   AdminOrderView,
   AdminRefundView,
   CmsBlockView,
+  CouponView,
+  MarketSettingsView,
   CmsPlacement,
   AdminReturnView,
   CategoryView,
@@ -98,6 +100,36 @@ export const reorderCmsBlocks = (placement: CmsPlacement, ids: string[]) =>
     method: 'PUT',
     body: { placement, ids },
   });
+
+// Coupons and fees (T5.9b)
+
+export const fetchMarketSettings = () => authedFetch<MarketSettingsView>('/v1/admin/market');
+
+export const updateMarketSettings = (
+  body: Partial<Omit<MarketSettingsView, 'code' | 'currency'>>,
+) => authedFetch<MarketSettingsView>('/v1/admin/market', { method: 'PATCH', body });
+
+export const fetchCoupons = async () =>
+  (await authedFetch<{ items: CouponView[] }>('/v1/admin/coupons')).items;
+
+export interface CouponBody {
+  code: string;
+  kind: 'flat' | 'percent';
+  value: number;
+  maxDiscount: number | null;
+  minOrder: number;
+  startsAt: string | null;
+  endsAt: string | null;
+  usageLimit: number | null;
+  perUserLimit: number | null;
+  active: boolean;
+}
+
+export const createCoupon = (body: CouponBody) =>
+  authedFetch<CouponView>('/v1/admin/coupons', { method: 'POST', body });
+
+export const updateCoupon = (id: string, body: Partial<Omit<CouponBody, 'code' | 'kind'>>) =>
+  authedFetch<CouponView>(`/v1/admin/coupons/${id}`, { method: 'PATCH', body });
 
 // Support console: orders (T5.8)
 

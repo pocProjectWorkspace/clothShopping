@@ -23,13 +23,9 @@ declare global {
   }
 }
 
-const CACHE_TTL_MS = 60_000;
-
 /** Resolves the request market (host, then X-Market, then MARKET_DEFAULT) and loads its record. */
 @Injectable()
 export class MarketMiddleware implements NestMiddleware {
-  private cache: { at: number; byCode: Map<string, MarketRecord> } | null = null;
-
   constructor(
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly markets: MarketsRepository,
@@ -51,19 +47,11 @@ export class MarketMiddleware implements NestMiddleware {
         issues: [{ path: ['X-Market'], message: `Unknown market "${resolved.raw}"` }],
       });
     }
-    const market = (await this.load()).get(resolved.code);
+    const market = (await this.markets.findAllCached()).get(resolved.code);
     if (!market || !market.active) {
       throw new ServiceUnavailableException(`Market ${resolved.code} is not open`);
     }
     req.market = market;
     this.context.run(market, () => next());
-  }
-
-  private async load(): Promise<Map<string, MarketRecord>> {
-    if (this.cache && Date.now() - this.cache.at < CACHE_TTL_MS) return this.cache.byCode;
-    const rows = await this.markets.findAll();
-    const byCode = new Map(rows.map((m) => [m.code, m] as const));
-    this.cache = { at: Date.now(), byCode };
-    return byCode;
   }
 }

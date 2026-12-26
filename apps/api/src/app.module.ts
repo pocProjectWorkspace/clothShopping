@@ -24,6 +24,8 @@ import { CheckoutModule } from './checkout/checkout.module';
 import { InventoryModule } from './inventory/inventory.module';
 import { StockAlertsModule } from './inventory/stock-alerts.module';
 import { CmsModule } from './cms/cms.module';
+import { AdminCouponsModule } from './coupons/admin-coupons.module';
+import { AdminMarketModule } from './market/admin-market.module';
 import { SupportModule } from './support/support.module';
 import { QueueModule } from './jobs/queue.module';
 import { OrdersModule } from './orders/orders.module';
@@ -69,6 +71,8 @@ import { UsersModule } from './users/users.module';
     StockAlertsModule,
     SupportModule,
     CmsModule,
+    AdminCouponsModule,
+    AdminMarketModule,
     DevModule,
     MeModule,
     AdminModule,

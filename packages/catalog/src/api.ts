@@ -244,6 +244,40 @@ export interface AdminOrderView extends OrderView {
   events: OrderEventView[];
 }
 
+/** A coupon as the console edits it (T5.9b). Money in minor units; `value` is whole percent for percent coupons. */
+export interface CouponView {
+  id: string;
+  market: MarketCode;
+  code: string;
+  kind: 'flat' | 'percent';
+  value: number;
+  maxDiscount: number | null;
+  minOrder: number;
+  startsAt: string | null;
+  endsAt: string | null;
+  usageLimit: number | null;
+  perUserLimit: number | null;
+  active: boolean;
+  /** Redemptions so far. */
+  uses: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** The market's fees and switches that admins may change (T5.9b). Money in minor units. */
+export interface MarketSettingsView {
+  code: MarketCode;
+  currency: Currency;
+  deliveryFee: number;
+  freeDeliveryThreshold: number;
+  returnWindowDays: number;
+  codAvailable: boolean;
+  codMaxOrderValue: number | null;
+  codExcludedLocations: string[];
+  deliveryDaysMin: number;
+  deliveryDaysMax: number;
+}
+
 /** Home page content (T5.9a). A block is a hero banner or a curated collection, per market. */
 export type CmsPlacement = 'hero' | 'collection';
 
