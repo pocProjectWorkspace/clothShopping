@@ -105,8 +105,11 @@ describe('order notifications (T4.5)', () => {
       title: `Order ${order.number} confirmed`,
       data: { orderId: order.id },
     });
-    // No email on file, so no email row at all.
-    expect(app.get(FakeEmailProvider).sent).toHaveLength(0);
+    // No email on file, so nothing about this order goes out by email. (Other emails, such as
+    // the stock-alert digest to the warehouse, may be sent by the same app in a parallel run.)
+    expect(
+      app.get(FakeEmailProvider).sent.filter((m) => m.text.includes(order.number)),
+    ).toHaveLength(0);
   });
 
   it('emails too once the shopper has an email, and follows the parcel through packed, shipped and delivered', async () => {

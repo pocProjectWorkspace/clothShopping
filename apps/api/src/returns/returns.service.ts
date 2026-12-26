@@ -8,6 +8,7 @@ import {
 import type { ReturnView } from '@kapda/catalog';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 
+import { AuditService } from '../audit/audit.service';
 import { DRIZZLE } from '../db/db.module';
 import type { Db } from '../db/db.module';
 import { returnItems, returns, shipments, variants } from '../db/schema';
@@ -44,6 +45,7 @@ export class ReturnsService {
     @Inject(DOCUMENT_STORAGE) private readonly storage: DocumentStorage,
     private readonly orders: OrdersService,
     private readonly inventory: InventoryService,
+    private readonly audit: AuditService,
   ) {}
 
   /** Keeps a shopper's photo in private storage under a key that names them, for the request. */
@@ -78,6 +80,47 @@ export class ReturnsService {
     // The window, photo keys and stock checks all come from the order's own market, never the
     // caller's header; an order from another market is not visible here at all.
     if (!order || order.market !== market.code) throw new NotFoundException('Order not found');
+    return this.create(order, market, body, { actorId: userId, photoOwner: userId });
+  }
+
+  /**
+   * Support raises a return for a shopper who called (ADM-2): the same window, quantity and
+   * replacement checks, no photos, the staff member as the actor, and an audit row.
+   */
+  async requestForStaff(
+    market: MarketRecord,
+    orderId: string,
+    body: RequestReturnBody,
+    actor: { id: string; ip?: string | undefined },
+  ): Promise<ReturnView> {
+    if (!/^[0-9a-f-]{36}$/.test(orderId)) throw new NotFoundException('Order not found');
+    const order = await this.orders.findWithItems(orderId);
+    if (!order || order.market.trim() !== market.code) {
+      throw new NotFoundException('Order not found');
+    }
+    if (body.photos.length > 0) throw problem('photo_invalid', 'Staff requests carry no photos');
+    const view = await this.create(order, market, body, {
+      actorId: actor.id,
+      photoOwner: null,
+      reasonSuffix: ' by support',
+    });
+    await this.audit.record({
+      actorId: actor.id,
+      action: 'return.request',
+      entity: 'return',
+      entityId: view.id,
+      after: { orderId: order.id, kind: body.kind, reason: body.reason, items: body.items },
+      ip: actor.ip,
+    });
+    return view;
+  }
+
+  private async create(
+    order: OrderWithItems,
+    market: MarketRecord,
+    body: RequestReturnBody,
+    who: { actorId: string; photoOwner: string | null; reasonSuffix?: string },
+  ): Promise<ReturnView> {
     if (order.status !== 'delivered' && order.status !== 'return_requested') {
       throw new ConflictException('Only a delivered order can be returned');
     }
@@ -87,8 +130,8 @@ export class ReturnsService {
     if (new Date() > returnableUntil(deliveredAt, market.returnWindowDays)) {
       throw problem('return_window_closed', 'The return window for this order has closed');
     }
-    const prefix = photoPrefix(market.code, userId);
-    if (body.photos.some((k) => !k.startsWith(prefix))) {
+    const prefix = who.photoOwner ? photoPrefix(market.code, who.photoOwner) : null;
+    if (body.photos.some((k) => prefix === null || !k.startsWith(prefix))) {
       throw problem('photo_invalid', 'One of the photos was not uploaded for this order');
     }
 
@@ -135,7 +178,11 @@ export class ReturnsService {
       if (order.status === 'delivered') {
         await this.orders.transition(
           order.id,
-          { to: 'return_requested', actorId: userId, reason: `${body.kind} requested` },
+          {
+            to: 'return_requested',
+            actorId: who.actorId,
+            reason: `${body.kind} requested${who.reasonSuffix ?? ''}`,
+          },
           tx,
         );
       }

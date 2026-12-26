@@ -2,6 +2,8 @@
 
 import type {
   AdminProductView,
+  AdminOrderSummaryView,
+  AdminOrderView,
   AdminRefundView,
   AdminReturnView,
   CategoryView,
@@ -13,6 +15,8 @@ import type {
   HandoverParcelView,
   PickListView,
   RefundReportView,
+  RefundView,
+  ReturnView,
   SalesReportView,
   SellThroughReportView,
   SlowMoversReportView,
@@ -61,6 +65,38 @@ export const handOverParcels = (shipmentIds: string[]) =>
 
 export const fetchHandover = (id: string) =>
   authedFetch<CourierHandoverView>(`/v1/admin/warehouse/handovers/${id}`);
+
+// Support console: orders (T5.8)
+
+export const fetchAdminOrders = (query: { q?: string; status?: string; pageSize?: number }) =>
+  authedFetch<Page<AdminOrderSummaryView>>('/v1/admin/orders', {
+    query: { q: query.q || undefined, status: query.status || undefined, pageSize: query.pageSize },
+  });
+
+export const fetchAdminOrder = (id: string) =>
+  authedFetch<AdminOrderView>(`/v1/admin/orders/${id}`);
+
+export const cancelOrderForShopper = (id: string, reason: string) =>
+  authedFetch<{ id: string; number: string; status: string }>(`/v1/admin/orders/${id}/cancel`, {
+    method: 'POST',
+    body: { reason },
+  });
+
+export const refundOrder = (id: string, amount: number, reason: string) =>
+  authedFetch<RefundView>(`/v1/admin/orders/${id}/refunds`, {
+    method: 'POST',
+    body: { amount, reason },
+  });
+
+export const raiseReturnForShopper = (
+  id: string,
+  body: {
+    kind: 'return' | 'exchange';
+    reason: string;
+    note?: string;
+    items: { orderItemId: string; quantity: number; replacementVariantId?: string }[];
+  },
+) => authedFetch<ReturnView>(`/v1/admin/orders/${id}/returns`, { method: 'POST', body });
 
 /** Fetches a staff-only PDF with the session token and opens it in a new tab for printing. */
 export async function openPdf(path: string): Promise<void> {

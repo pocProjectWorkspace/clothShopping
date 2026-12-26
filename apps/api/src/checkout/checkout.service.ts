@@ -99,6 +99,11 @@ export class CheckoutService {
     return this.view(order, market);
   }
 
+  /** The same view staff see in the support console; the caller has checked the market. */
+  viewForStaff(order: OrderWithItems, market: MarketRecord): Promise<OrderView> {
+    return this.view(order, market);
+  }
+
   async list(userId: string, market: MarketRecord): Promise<OrderView[]> {
     const list = await this.orders.listForUser(userId);
     const ids = list.map((o) => o.id);

@@ -207,6 +207,43 @@ export interface OrderView {
   returnableUntil: string | null;
 }
 
+/** Who placed the order, as support sees it (ADM-2). */
+export interface AdminOrderCustomerView {
+  id: string;
+  phone: string | null;
+  name: string | null;
+  email: string | null;
+}
+
+/** One row of the support console's order search. */
+export interface AdminOrderSummaryView {
+  id: string;
+  number: string;
+  status: OrderStatusView;
+  paymentMethod: 'cod' | 'online';
+  total: number;
+  currency: Currency;
+  itemCount: number;
+  placedAt: string | null;
+  createdAt: string;
+  customer: AdminOrderCustomerView;
+}
+
+/** One status change from `order_events`. */
+export interface OrderEventView {
+  fromStatus: OrderStatusView | null;
+  toStatus: OrderStatusView;
+  actorId: string | null;
+  reason: string | null;
+  at: string;
+}
+
+/** The shopper's order view plus what support needs: the customer and the full timeline. */
+export interface AdminOrderView extends OrderView {
+  customer: AdminOrderCustomerView;
+  events: OrderEventView[];
+}
+
 export type ReturnReasonView =
   'size_fit' | 'damaged' | 'defective' | 'not_as_described' | 'wrong_item' | 'changed_mind';
 
