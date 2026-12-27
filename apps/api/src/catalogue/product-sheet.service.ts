@@ -4,6 +4,9 @@ import type { MarketCode } from '@kapda/catalog';
 import { and, eq, inArray } from 'drizzle-orm';
 
 import { AuditService } from '../audit/audit.service';
+import { APP_CONFIG } from '../config/config';
+import type { AppConfig } from '../config/config';
+import { assertCatalogueEditable } from '../sync/catalogue-managed';
 import { DRIZZLE } from '../db/db.module';
 import type { Db } from '../db/db.module';
 import { products, stockLevels, variantPrices, variants } from '../db/schema';
@@ -76,6 +79,7 @@ export class ProductSheetService {
     private readonly inventory: InventoryService,
     private readonly audit: AuditService,
     private readonly events: CatalogueEvents,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
   async exportCsv(market: MarketCode): Promise<string> {
@@ -125,6 +129,7 @@ export class ProductSheetService {
     actor: StaffActor,
     dryRun = false,
   ): Promise<ImportReport> {
+    assertCatalogueEditable(this.config);
     const table = parseCsv(text).filter((r) => r.some((c) => c.trim() !== ''));
     const header = table[0]?.map((h) => h.trim());
     if (!header) throw sheetError([{ row: 1, column: 'sku', message: 'The sheet is empty' }]);

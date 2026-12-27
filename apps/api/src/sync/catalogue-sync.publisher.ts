@@ -19,7 +19,9 @@ import { CatalogueSyncService } from './catalogue-sync.service';
 /**
  * On the source stack, every catalogue event becomes a `publish` job that posts the product's
  * envelope to the target. A target that is down or answers an error makes the job retry with
- * backoff; a later event for the same product supersedes it on arrival (T6.4a).
+ * backoff; a later event for the same product supersedes it on arrival (T6.4a). On the target,
+ * the same worker runs the `copy-media` jobs that fetch image objects into the local bucket
+ * (T6.4b). A stack with the role `off` runs neither.
  */
 @Injectable()
 export class CatalogueSyncPublisher implements OnApplicationBootstrap, OnApplicationShutdown {
@@ -42,10 +44,17 @@ export class CatalogueSyncPublisher implements OnApplicationBootstrap, OnApplica
   }
 
   onApplicationBootstrap(): void {
-    if (this.config.catalogueSync.role !== 'source') return;
+    const role = this.config.catalogueSync.role;
+    if (role === 'off') return;
     this.worker = new Worker<CatalogueSyncJob>(
       CATALOGUE_SYNC_QUEUE_NAME,
-      (job: Job<CatalogueSyncJob>) => this.publish(job.data.productId),
+      async (job: Job<CatalogueSyncJob>) => {
+        if (job.name === 'publish' && role === 'source') {
+          await this.publish(job.data.productId);
+        } else if (job.name === 'copy-media' && role === 'target') {
+          await this.sync.copyMedia(job.data.files ?? []);
+        }
+      },
       { connection: this.connection, prefix: this.prefix, concurrency: 2 },
     );
     this.worker.on('error', (err) => this.log.error({ err }, 'catalogue sync worker error'));

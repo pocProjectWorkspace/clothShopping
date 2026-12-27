@@ -39,6 +39,7 @@ export class AdminMarketController {
   constructor(private readonly settings: MarketSettingsService) {}
 
   @Get()
+  @Roles('admin', 'catalogue')
   get(@Market() market: MarketRecord) {
     return this.settings.get(market);
   }

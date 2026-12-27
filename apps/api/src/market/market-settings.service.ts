@@ -3,6 +3,8 @@ import type { MarketSettingsView } from '@kapda/catalog';
 import { eq } from 'drizzle-orm';
 
 import { AuditService } from '../audit/audit.service';
+import { APP_CONFIG } from '../config/config';
+import type { AppConfig } from '../config/config';
 import { DRIZZLE } from '../db/db.module';
 import type { Db } from '../db/db.module';
 import { markets } from '../db/schema';
@@ -32,12 +34,13 @@ export class MarketSettingsService {
     @Inject(DRIZZLE) private readonly db: Db,
     private readonly repo: MarketsRepository,
     private readonly audit: AuditService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
   async get(market: MarketRecord): Promise<MarketSettingsView> {
     const row = await this.repo.findByCode(market.code);
     if (!row) throw new NotFoundException('Market not found');
-    return toView(row);
+    return toView(row, this.config.catalogueSync.role);
   }
 
   async update(
@@ -67,7 +70,7 @@ export class MarketSettingsService {
       return updated;
     });
     this.repo.invalidate();
-    return toView(row!);
+    return toView(row!, this.config.catalogueSync.role);
   }
 }
 
@@ -77,7 +80,10 @@ function pick(view: MarketSettingsView, patch: MarketSettingsPatch): Partial<Mar
   return out as Partial<MarketSettingsView>;
 }
 
-function toView(row: MarketRow | MarketRecord): MarketSettingsView {
+function toView(
+  row: MarketRow | MarketRecord,
+  catalogueSync: MarketSettingsView['catalogueSync'],
+): MarketSettingsView {
   return {
     code: row.code.trim() as MarketSettingsView['code'],
     currency: row.currency.trim() as MarketSettingsView['currency'],
@@ -89,5 +95,6 @@ function toView(row: MarketRow | MarketRecord): MarketSettingsView {
     codExcludedLocations: row.codExcludedLocations,
     deliveryDaysMin: row.deliveryDaysMin,
     deliveryDaysMax: row.deliveryDaysMax,
+    catalogueSync,
   };
 }

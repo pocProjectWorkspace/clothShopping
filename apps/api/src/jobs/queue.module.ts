@@ -42,8 +42,10 @@ export const INVENTORY_QUEUE_NAME = 'inventory';
 
 export interface CatalogueSyncJob {
   productId: string;
+  /** Objects to copy into this stack's bucket (`copy-media`, target stacks). */
+  files?: { key: string; url: string }[];
 }
-export type CatalogueSyncQueue = Queue<CatalogueSyncJob, unknown, 'publish'>;
+export type CatalogueSyncQueue = Queue<CatalogueSyncJob, unknown, 'publish' | 'copy-media'>;
 export const CATALOGUE_SYNC_QUEUE = Symbol('CatalogueSyncQueue');
 export const CATALOGUE_SYNC_QUEUE_NAME = 'catalogue-sync';
 

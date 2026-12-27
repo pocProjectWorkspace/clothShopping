@@ -9,6 +9,8 @@ import type { AdminProductView, AdminVariantView, MarketCode, Page } from '@kapd
 import { and, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
 
 import { AuditService } from '../audit/audit.service';
+import { APP_CONFIG } from '../config/config';
+import type { AppConfig } from '../config/config';
 import { DRIZZLE } from '../db/db.module';
 import type { Db } from '../db/db.module';
 import {
@@ -22,6 +24,7 @@ import {
 import { uuidv7 } from '../db/uuid';
 import { MediaService } from '../media/media.service';
 import type { Tx } from '../orders/orders.service';
+import { assertCatalogueEditable } from '../sync/catalogue-managed';
 import { CatalogueEvents } from './catalogue.events';
 import type {
   AdminListProductsQuery,
@@ -53,6 +56,7 @@ export class AdminProductsService {
     private readonly audit: AuditService,
     private readonly events: CatalogueEvents,
     private readonly media: MediaService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
   async list(query: AdminListProductsQuery): Promise<Page<AdminProductView>> {
@@ -97,6 +101,7 @@ export class AdminProductsService {
   }
 
   async create(body: CreateProductBody, actor: StaffActor): Promise<AdminProductView> {
+    assertCatalogueEditable(this.config);
     const id = uuidv7();
     await this.write(id, actor, 'product.create', async (tx) => {
       await tx.insert(products).values({ id, ...body });
@@ -106,6 +111,7 @@ export class AdminProductsService {
   }
 
   async patch(id: string, body: PatchProductBody, actor: StaffActor): Promise<AdminProductView> {
+    assertCatalogueEditable(this.config);
     const before = await this.get(id);
     if (body.status === 'live' && before.status !== 'live') {
       for (const market of Object.keys(before.markets) as MarketCode[]) {
@@ -148,6 +154,7 @@ export class AdminProductsService {
     body: CreateVariantBody,
     actor: StaffActor,
   ): Promise<AdminProductView> {
+    assertCatalogueEditable(this.config);
     await this.get(productId);
     const id = uuidv7();
     await this.write(productId, actor, 'variant.create', async (tx) => {
@@ -163,6 +170,7 @@ export class AdminProductsService {
     body: PatchVariantBody,
     actor: StaffActor,
   ): Promise<AdminProductView> {
+    assertCatalogueEditable(this.config);
     const before = await this.variantOf(productId, variantId);
     await this.write(productId, actor, 'variant.update', async (tx) => {
       await tx
@@ -179,6 +187,7 @@ export class AdminProductsService {
 
   /** Removes a variant nobody has ordered; one that has been sold can only be switched off. */
   async deleteVariant(productId: string, variantId: string, actor: StaffActor): Promise<void> {
+    assertCatalogueEditable(this.config);
     const before = await this.variantOf(productId, variantId);
     await this.write(productId, actor, 'variant.delete', async (tx) => {
       await tx.delete(variants).where(eq(variants.id, variantId));
@@ -213,6 +222,7 @@ export class AdminProductsService {
     body: MediaOrderBody,
     actor: StaffActor,
   ): Promise<AdminProductView> {
+    assertCatalogueEditable(this.config);
     const before = await this.get(productId);
     const current = before.media.map((m) => m.id).sort();
     const given = [...body.ids].sort();

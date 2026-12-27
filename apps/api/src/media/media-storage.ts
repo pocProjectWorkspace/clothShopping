@@ -23,6 +23,8 @@ export interface MediaStorage {
   ): Promise<PresignedUpload>;
   put(key: string, body: Buffer, contentType: string): Promise<void>;
   get(key: string): Promise<StoredObject | null>;
+  /** Whether an object is stored under the key, without reading it. */
+  exists(key: string): Promise<boolean>;
   /** The URL shoppers load the object from (CDN in production). */
   publicUrl(key: string): string;
 }

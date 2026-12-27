@@ -1,4 +1,5 @@
 import type { AddressInfo } from 'node:net';
+import sharp from 'sharp';
 import type { INestApplication } from '@nestjs/common';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import request from 'supertest';
@@ -17,6 +18,8 @@ import {
   webhookEvents,
 } from '../src/db/schema';
 import { uuidv7 } from '../src/db/uuid';
+import { MEDIA_STORAGE } from '../src/media/media-storage';
+import type { MediaStorage } from '../src/media/media-storage';
 import { signCatalogueSync } from '../src/sync/catalogue-sync.protocol';
 import type { CatalogueSyncEnvelope } from '../src/sync/catalogue-sync.protocol';
 import { CatalogueSyncService } from '../src/sync/catalogue-sync.service';
@@ -26,7 +29,7 @@ import { staffSession } from './helpers';
 const secret = 'catalogue-sync-e2e-secret-0123456789abcdef';
 
 /**
- * The India stack publishes catalogue changes to the UAE stack (T6.4a). Two apps share the test
+ * The India stack publishes catalogue changes to the UAE stack (T6.4a, T6.4b). Two apps share the test
  * database here: `target` receives envelopes, `source` publishes them. Phone series 99870.
  */
 describe('catalogue sync (T6.4a)', () => {
@@ -38,13 +41,14 @@ describe('catalogue sync (T6.4a)', () => {
   const eventIds: string[] = [];
   let categoryId: string;
   let category: typeof categories.$inferSelect;
+  let port: number;
 
   beforeAll(async () => {
     target = await createTestApp({
       config: (c) => ({ ...c, catalogueSync: { role: 'target', secret, targetUrl: null } }),
     });
     await target.listen(0);
-    const port = (target.getHttpServer().address() as AddressInfo).port;
+    port = (target.getHttpServer().address() as AddressInfo).port;
     source = await createTestApp({
       config: (c) => ({
         ...c,
@@ -254,6 +258,126 @@ describe('catalogue sync (T6.4a)', () => {
     expect(built!.variants[0]).not.toHaveProperty('prices');
     expect(built!.media[0]!.files.map((f) => f.key)).toContain(`uploads/sync-${stamp}.jpg`);
     expect(await service.envelope(uuidv7())).toBeNull();
+  });
+
+  it('copies the image objects an envelope names into its own storage (T6.4b)', async () => {
+    const staff = await staffSession(target, '+919987000002', 'catalogue');
+    const png = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#d9381e' } })
+      .png()
+      .toBuffer();
+    const presign = await request(target.getHttpServer())
+      .post('/v1/admin/media/uploads')
+      .set(staff)
+      .send({ filename: 'photo.png', contentType: 'image/png', sizeBytes: png.length })
+      .expect(201);
+    const sourceKey = presign.body.key as string;
+    const url = new URL(presign.body.url);
+    await request(target.getHttpServer())
+      .put(url.pathname + url.search)
+      .set('Content-Type', 'image/png')
+      .send(png)
+      .expect(204);
+
+    // The envelope names a key this stack does not have, served from the "source" CDN.
+    const copiedKey = `products/${productId}/copied-${stamp}.png`;
+    const body = envelope(productId, [variantA], {
+      emittedAt: new Date(Date.now() + 2000).toISOString(),
+    });
+    body.media[0]!.files = [
+      { key: copiedKey, url: `http://127.0.0.1:${port}/v1/media/local/${sourceKey}` },
+    ];
+    expect((await post(target, body).expect(200)).body.applied).toBe(true);
+
+    const storage = target.get<MediaStorage>(MEDIA_STORAGE);
+    const deadline = Date.now() + 15_000;
+    let copied = await storage.get(copiedKey);
+    while (!copied && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 250));
+      copied = await storage.get(copiedKey);
+    }
+    expect(copied).not.toBeNull();
+    expect(copied!.contentType).toBe('image/png');
+    expect(copied!.body.equals(png)).toBe(true);
+  });
+
+  it('refuses shared-field edits on a target stack while market switches and prices stay open (T6.4b)', async () => {
+    const staff = await staffSession(target, '+919987000005', 'catalogue');
+    const api = () => request(target.getHttpServer());
+    const managed = { reason: 'catalogue_managed_elsewhere' };
+    expect(
+      (
+        await api()
+          .post('/v1/admin/products')
+          .set(staff)
+          .send({ slug: `local-${stamp}`, title: 'Local', categoryId, attributes: {} })
+          .expect(409)
+      ).body,
+    ).toMatchObject(managed);
+    await api()
+      .patch(`/v1/admin/products/${productId}`)
+      .set(staff)
+      .send({ title: 'Renamed locally' })
+      .expect(409);
+    await api()
+      .post(`/v1/admin/products/${productId}/variants`)
+      .set(staff)
+      .send({ sku: `LOCAL-${stamp}`, size: 'L', colour: 'Indigo', weightG: 300 })
+      .expect(409);
+    await api()
+      .patch(`/v1/admin/products/${productId}/variants/${variantA}`)
+      .set(staff)
+      .send({ active: false })
+      .expect(409);
+    await api()
+      .delete(`/v1/admin/products/${productId}/variants/${variantA}`)
+      .set(staff)
+      .expect(409);
+    const mediaIds = (
+      await db
+        .select({ id: productMedia.id })
+        .from(productMedia)
+        .where(eq(productMedia.productId, productId))
+    ).map((m) => m.id);
+    await api()
+      .put(`/v1/admin/products/${productId}/media/order`)
+      .set(staff)
+      .send({ ids: mediaIds })
+      .expect(409);
+    await api()
+      .post(`/v1/admin/products/${productId}/media`)
+      .set(staff)
+      .send({ key: 'uploads/00000000-0000-4000-8000-000000000000.png', alt: 'x' })
+      .expect(409);
+    await api()
+      .post('/v1/admin/products/import')
+      .set(staff)
+      .set('Content-Type', 'text/csv')
+      .send('sku\nSYNC-x')
+      .expect(409);
+
+    // Market-local decisions are made here.
+    await api()
+      .put(`/v1/admin/products/${productId}/markets/IN`)
+      .set(staff)
+      .send({ active: false, freeDelivery: false, codAvailable: true })
+      .expect(200);
+    const priced = await api()
+      .put(`/v1/admin/products/${productId}/variants/${variantA}/prices/IN`)
+      .set(staff)
+      .send({ price: 219900, mrp: 249900 })
+      .expect(200);
+    expect(priced.body.variants[0].prices.IN).toEqual({ price: 219900, mrp: 249900 });
+
+    // The console learns the role from the market settings.
+    const admin = await staffSession(target, '+919987000003', 'admin');
+    expect((await api().get('/v1/admin/market').set(admin).expect(200)).body.catalogueSync).toBe(
+      'target',
+    );
+    const sourceAdmin = await staffSession(source, '+919987000004', 'admin');
+    expect(
+      (await request(source.getHttpServer()).get('/v1/admin/market').set(sourceAdmin).expect(200))
+        .body.catalogueSync,
+    ).toBe('source');
   });
 
   it('publishes a product change from the source stack to the target', async () => {

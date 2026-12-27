@@ -1,7 +1,13 @@
 'use client';
 
 import { formatMoney, marketCodes, markets, t } from '@kapda/catalog';
-import type { AdminProductView, AdminVariantView, CategoryView, MarketCode } from '@kapda/catalog';
+import type {
+  AdminProductView,
+  AdminVariantView,
+  CategoryView,
+  MarketCode,
+  MarketSettingsView,
+} from '@kapda/catalog';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
@@ -19,6 +25,7 @@ import {
   setProductMarket,
   setVariantPrice,
   uploadProductImage,
+  fetchMarketSettings,
 } from '@/lib/admin-api';
 import type { ProductDetailsBody, VariantBody } from '@/lib/admin-api';
 import { ApiError } from '@/lib/api';
@@ -335,11 +342,13 @@ function VariantRow({
   variant,
   onSaved,
   onError,
+  locked,
 }: {
   product: AdminProductView;
   variant: AdminVariantView;
   onSaved: (p: AdminProductView) => void;
   onError: (reason: string) => void;
+  locked: boolean;
 }) {
   const [draft, setDraft] = useState<VariantBody>({
     sku: variant.sku,
@@ -371,7 +380,7 @@ function VariantRow({
   };
   return (
     <div className="rounded-card border border-line bg-white p-4" data-testid="variant-row">
-      <div className="grid gap-2 md:grid-cols-6">
+      <fieldset disabled={locked} className="grid gap-2 md:grid-cols-6">
         <Field label={t('admin.products.sku')}>
           <input
             value={draft.sku}
@@ -418,7 +427,7 @@ function VariantRow({
           />
           {t('admin.products.variantActive')}
         </label>
-      </div>
+      </fieldset>
       <div className="mt-3 flex flex-wrap items-end gap-3">
         {marketCodes.map((market) => (
           <div key={market} className="flex items-end gap-2 rounded-card bg-cream p-2">
@@ -470,7 +479,7 @@ function VariantRow({
           </div>
         ))}
       </div>
-      <div className="mt-3 flex gap-2">
+      <div className="mt-3 flex gap-2" hidden={locked}>
         <button
           type="button"
           onClick={() => void run(() => patchVariant(product.id, variant.id, draft))}
@@ -499,9 +508,12 @@ function VariantRow({
 function VariantsPanel({
   product,
   onSaved,
+  locked,
 }: {
   product: AdminProductView;
   onSaved: (p: AdminProductView) => void;
+  /** Variants arrive from the source market: prices stay editable, the rest is read-only. */
+  locked: boolean;
 }) {
   const [notice, setNotice] = useState<Notice>(null);
   const [draft, setDraft] = useState<VariantBody>(emptyVariant);
@@ -525,6 +537,7 @@ function VariantsPanel({
             key={`${v.id}-${product.updatedAt}`}
             product={product}
             variant={v}
+            locked={locked}
             onSaved={(p) => {
               onSaved(p);
               setNotice({ kind: 'ok', text: t('admin.products.saved') });
@@ -539,6 +552,7 @@ function VariantsPanel({
         onSubmit={(e) => void add(e)}
         className="mt-4 rounded-card border border-dashed border-line p-4"
         aria-label={t('admin.products.addVariant')}
+        hidden={locked}
       >
         <div className="grid gap-2 md:grid-cols-5">
           <Field label={t('admin.products.sku')}>
@@ -717,7 +731,27 @@ function ImagesPanel({
 }
 
 /** The whole edit screen: details, markets, variants with prices, and images. */
+/** `target`: this stack receives the catalogue from the source market (T6.4b). */
+export function useCatalogueSyncRole(): MarketSettingsView['catalogueSync'] {
+  const [role, setRole] = useState<MarketSettingsView['catalogueSync']>('off');
+  useEffect(() => {
+    fetchMarketSettings()
+      .then((s) => setRole(s.catalogueSync))
+      .catch(() => setRole('off'));
+  }, []);
+  return role;
+}
+
+export function ManagedElsewhereNotice() {
+  return (
+    <p role="status" className="mt-4 rounded-card bg-cream p-3 text-sm">
+      {t('admin.products.managedElsewhere')}
+    </p>
+  );
+}
+
 export function ProductEditor({ id }: { id: string }) {
+  const locked = useCatalogueSyncRole() === 'target';
   const [product, setProduct] = useState<AdminProductView | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'missing' | 'error'>('loading');
   const load = useCallback(() => {
@@ -761,11 +795,12 @@ export function ProductEditor({ id }: { id: string }) {
           </a>
         )}
       </p>
+      {locked && <ManagedElsewhereNotice />}
       {/* Not keyed on updatedAt: a remount after saving would lose the form's own confirmation. */}
-      <ProductDetailsForm product={product} onSaved={setProduct} />
+      {!locked && <ProductDetailsForm product={product} onSaved={setProduct} />}
       <MarketsPanel key={`m-${product.updatedAt}`} product={product} onSaved={setProduct} />
-      <VariantsPanel product={product} onSaved={setProduct} />
-      <ImagesPanel product={product} onSaved={setProduct} />
+      <VariantsPanel product={product} onSaved={setProduct} locked={locked} />
+      {!locked && <ImagesPanel product={product} onSaved={setProduct} />}
     </>
   );
 }

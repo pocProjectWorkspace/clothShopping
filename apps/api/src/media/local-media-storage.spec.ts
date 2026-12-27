@@ -20,6 +20,9 @@ describe('LocalMediaStorage', () => {
     const got = await storage.get('uploads/a.png');
     expect(got).toEqual({ body: Buffer.from('png-bytes'), contentType: 'image/png' });
     expect(await storage.get('uploads/missing.png')).toBeNull();
+    expect(await storage.exists('uploads/a.png')).toBe(true);
+    expect(await storage.exists('uploads/missing.png')).toBe(false);
+    expect(await storage.exists('../escape.png')).toBe(false);
     await expect(storage.put('../escape.png', Buffer.from('x'), 'image/png')).rejects.toThrow();
   });
 

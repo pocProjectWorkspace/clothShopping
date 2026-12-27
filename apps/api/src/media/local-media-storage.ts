@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve, sep } from 'node:path';
 
 import { isSafeKey } from './media-keys';
@@ -67,6 +67,16 @@ export class LocalMediaStorage implements MediaStorage {
       return { body, contentType };
     } catch {
       return null;
+    }
+  }
+
+  async exists(key: string): Promise<boolean> {
+    if (!isSafeKey(key)) return false;
+    try {
+      await access(this.pathFor(key));
+      return true;
+    } catch {
+      return false;
     }
   }
 

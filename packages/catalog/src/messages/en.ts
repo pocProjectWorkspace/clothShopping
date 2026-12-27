@@ -829,6 +829,8 @@ export const en = {
   'admin.products.notFound': 'This product does not exist.',
   'admin.products.failed': 'That did not work. {reason}',
   'admin.products.viewInStore': 'View in store',
+  'admin.products.managedElsewhere':
+    'Products, variants and images are managed in the source market and arrive here automatically. Switch products on for this market and set their prices here.',
   'admin.reports.title': 'Reports',
   'admin.reports.refunds': 'Refund reconciliation',
   'admin.reports.from': 'From',

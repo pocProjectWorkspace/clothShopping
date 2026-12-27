@@ -2,6 +2,7 @@ import {
   BadRequestException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -24,6 +25,8 @@ import {
   webhookEvents,
 } from '../db/schema';
 import { uuidv7 } from '../db/uuid';
+import { CATALOGUE_SYNC_QUEUE } from '../jobs/queue.module';
+import type { CatalogueSyncQueue } from '../jobs/queue.module';
 import { MEDIA_STORAGE } from '../media/media-storage';
 import type { MediaStorage } from '../media/media-storage';
 import {
@@ -52,8 +55,11 @@ export class CatalogueSyncService {
     @Inject(DRIZZLE) private readonly db: Db,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     @Inject(MEDIA_STORAGE) private readonly storage: MediaStorage,
+    @Inject(CATALOGUE_SYNC_QUEUE) private readonly queue: CatalogueSyncQueue,
     private readonly events: CatalogueEvents,
   ) {}
+
+  private readonly log = new Logger(CatalogueSyncService.name);
 
   /** The shared catalogue for one product, or null when it no longer exists. */
   async envelope(productId: string): Promise<CatalogueSyncEnvelope | null> {
@@ -263,7 +269,31 @@ export class CatalogueSyncService {
         });
       return true;
     });
-    if (applied) await this.events.productChanged(productId);
+    if (applied) {
+      await this.events.productChanged(productId);
+      // Image objects live in the source bucket; copy the ones this stack lacks (T6.4b).
+      const files = envelope.media.flatMap((m) => m.files);
+      if (files.length) await this.queue.add('copy-media', { productId, files });
+    }
     return applied;
+  }
+
+  /** Fetches each object this stack does not have yet from the source CDN and stores it. */
+  async copyMedia(files: { key: string; url: string }[]): Promise<number> {
+    let copied = 0;
+    for (const { key, url } of files) {
+      if (!key || key.startsWith('/') || key.includes('..')) continue;
+      if (await this.storage.exists(key)) continue;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`media source answered ${res.status} for ${key}`);
+      const contentType = res.headers.get('content-type')?.split(';')[0]?.trim() ?? '';
+      if (!contentType.startsWith('image/')) {
+        this.log.warn(`Skipped ${key}: not an image (${contentType || 'no content type'})`);
+        continue;
+      }
+      await this.storage.put(key, Buffer.from(await res.arrayBuffer()), contentType);
+      copied++;
+    }
+    return copied;
   }
 }

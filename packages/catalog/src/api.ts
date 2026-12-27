@@ -325,6 +325,8 @@ export interface MarketSettingsView {
   codExcludedLocations: string[];
   deliveryDaysMin: number;
   deliveryDaysMax: number;
+  /** `target`: products, variants and images arrive from the source market and are read-only here (T6.4b). */
+  catalogueSync: 'off' | 'source' | 'target';
 }
 
 /** Home page content (T5.9a). A block is a hero banner or a curated collection, per market. */

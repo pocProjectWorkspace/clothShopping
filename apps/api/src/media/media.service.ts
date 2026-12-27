@@ -4,6 +4,9 @@ import { and, eq, sql } from 'drizzle-orm';
 import sharp from 'sharp';
 
 import { CatalogueEvents } from '../catalogue/catalogue.events';
+import { APP_CONFIG } from '../config/config';
+import type { AppConfig } from '../config/config';
+import { assertCatalogueEditable } from '../sync/catalogue-managed';
 import { DRIZZLE } from '../db/db.module';
 import type { Db } from '../db/db.module';
 import { productMedia, products } from '../db/schema';
@@ -42,6 +45,7 @@ export class MediaService {
     @Inject(DRIZZLE) private readonly db: Db,
     @Inject(MEDIA_STORAGE) private readonly storage: MediaStorage,
     private readonly events: CatalogueEvents,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
   async presignUpload(input: {
@@ -61,6 +65,7 @@ export class MediaService {
 
   /** Reads the uploaded original, writes six derivatives and records the media row. */
   async attachToProduct(productId: string, key: string, alt: string): Promise<AttachedMedia> {
+    assertCatalogueEditable(this.config);
     if (!isSafeKey(key) || !key.startsWith('uploads/'))
       throw validation('key', 'Not an upload key');
     const [product] = await this.db
@@ -120,6 +125,7 @@ export class MediaService {
   }
 
   async removeFromProduct(productId: string, mediaId: string): Promise<void> {
+    assertCatalogueEditable(this.config);
     const deleted = await this.db
       .delete(productMedia)
       .where(and(eq(productMedia.id, mediaId), eq(productMedia.productId, productId)))
