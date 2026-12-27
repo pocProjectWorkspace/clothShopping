@@ -38,6 +38,9 @@ RUN pnpm --filter @kapda/catalog build && pnpm --filter @kapda/ui build && pnpm 
 
 # The standalone output carries only the files the server traces, plus the static assets.
 FROM ${NODE_IMAGE} AS runtime
+# The runtime never runs npm; dropping the bundled CLI removes its dependency tree from the image
+# (and from the Trivy scan). node, corepack and the app's own node_modules stay.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000 NEXT_TELEMETRY_DISABLED=1
 WORKDIR /app
 COPY --from=build /repo/apps/web/.next/standalone ./

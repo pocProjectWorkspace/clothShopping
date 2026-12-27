@@ -27,6 +27,9 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile --prod --filter api...
 
 FROM ${NODE_IMAGE} AS runtime
+# The runtime never runs npm; dropping the bundled CLI removes its dependency tree from the image
+# (and from the Trivy scan). node, corepack and the app's own node_modules stay.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 ENV NODE_ENV=production
 WORKDIR /repo
 COPY --from=prod-deps /repo/node_modules node_modules

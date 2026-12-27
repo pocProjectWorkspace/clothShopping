@@ -103,7 +103,6 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version-file: .nvmrc
-          cache: pnpm
       # Dependency scanning (T6.8b): production dependencies with a high or critical advisory fail the run.
       - run: pnpm audit --prod --audit-level high
       # Secret scanning: every commit, with matches redacted from the log.
