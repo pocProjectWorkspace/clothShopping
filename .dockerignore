@@ -18,3 +18,6 @@ infra
 **/.env.*
 !**/.env.example
 **/*.tsbuildinfo
+# Browser tests import from other apps and are not part of any image.
+**/e2e
+**/playwright.config.ts

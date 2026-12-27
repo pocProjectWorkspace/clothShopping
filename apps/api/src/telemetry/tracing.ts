@@ -5,7 +5,7 @@ import type * as OtelSdk from '@opentelemetry/sdk-node';
 import type * as SemConv from '@opentelemetry/semantic-conventions';
 import type * as SentryNode from '@sentry/node';
 
-import { redactPii } from '../logging/redact';
+import { scrubErrorEvent } from '@kapda/catalog';
 
 export type TelemetrySettings =
   | { enabled: false }
@@ -57,7 +57,7 @@ export function startTelemetry(env: Record<string, string | undefined> = process
       tracesSampleRate: 0,
       // Nothing personal leaves the process: bodies, headers and extras pass the same redaction
       // as the logs.
-      beforeSend: (event) => redactPii(event),
+      beforeSend: (event) => scrubErrorEvent(event),
     });
   }
 

@@ -8,3 +8,4 @@ export * from './query.js';
 export * from './api.js';
 export * from './messages/index.js';
 export * from './demo/index.js';
+export * from './redact.js';
