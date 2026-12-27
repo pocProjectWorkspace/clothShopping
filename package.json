@@ -13,7 +13,8 @@
     "format": "prettier --write .",
     "test": "node scripts/eslint/no-hardcoded-copy.test.mjs && pnpm -r --if-present test",
     "build": "pnpm -r --if-present build",
-    "check:marketplace": "node scripts/check-no-marketplace.mjs"
+    "check:marketplace": "node scripts/check-no-marketplace.mjs",
+    "dev:mobile": "pnpm --filter @kapda/catalog build && pnpm --filter @kapda/ui build && pnpm --filter mobile start"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

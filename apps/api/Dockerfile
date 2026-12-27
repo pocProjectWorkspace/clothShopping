@@ -10,6 +10,8 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc tsconfig.base.json .
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 COPY apps/admin/package.json apps/admin/
+# Not built here, but a frozen lockfile needs every workspace manifest present.
+COPY apps/mobile/package.json apps/mobile/
 COPY packages/catalog/package.json packages/catalog/
 COPY packages/ui/package.json packages/ui/
 

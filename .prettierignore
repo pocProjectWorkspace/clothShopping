@@ -8,3 +8,5 @@ test-results
 docs/images
 docs
 *.md
+.expo
+expo-env.d.ts

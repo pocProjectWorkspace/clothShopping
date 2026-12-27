@@ -8,6 +8,7 @@ export const en = {
   'nav.bag': 'Bag',
   'nav.back': 'Back',
   'nav.search': 'Search',
+  'mobile.comingSoon': 'This screen is on its way. Until then, the web store has everything.',
 
   'home.deliverTo': 'Deliver to {place}',
   'market.shoppingIn': 'Shopping in {market} ({currency})',
