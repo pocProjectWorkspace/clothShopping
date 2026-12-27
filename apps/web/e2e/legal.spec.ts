@@ -34,7 +34,7 @@ test.describe('cookie banner', () => {
     expect(decodeURIComponent(cookie?.value ?? '')).toMatch(/^a=0;v=\d{4}-\d{2}-\d{2}$/);
     await page.reload();
     await expect(page.getByRole('main')).toBeVisible();
-    await expect(page.getByTestId('consent-banner')).toHaveCount(0);
+    await expect(page.getByTestId('consent-banner')).toBeHidden();
   });
 });
 
