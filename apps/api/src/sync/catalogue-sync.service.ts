@@ -278,13 +278,29 @@ export class CatalogueSyncService {
     return applied;
   }
 
-  /** Fetches each object this stack does not have yet from the source CDN and stores it. */
+  /**
+   * Fetches each object this stack does not have yet from the source CDN and stores it. Only the
+   * configured origin is ever fetched, without following redirects: a leaked sync secret must
+   * not turn this stack into a proxy for addresses inside its network.
+   */
   async copyMedia(files: { key: string; url: string }[]): Promise<number> {
+    const origin = this.config.catalogueSync.mediaOrigin;
+    if (!origin) return 0;
     let copied = 0;
     for (const { key, url } of files) {
       if (!key || key.startsWith('/') || key.includes('..')) continue;
+      let target: URL;
+      try {
+        target = new URL(url);
+      } catch {
+        continue;
+      }
+      if (target.origin !== origin) {
+        this.log.warn(`Skipped ${key}: not on the source media origin`);
+        continue;
+      }
       if (await this.storage.exists(key)) continue;
-      const res = await fetch(url);
+      const res = await fetch(target, { redirect: 'error' });
       if (!res.ok) throw new Error(`media source answered ${res.status} for ${key}`);
       const contentType = res.headers.get('content-type')?.split(';')[0]?.trim() ?? '';
       if (!contentType.startsWith('image/')) {

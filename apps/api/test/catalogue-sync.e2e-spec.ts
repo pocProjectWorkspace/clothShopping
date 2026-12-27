@@ -44,15 +44,37 @@ describe('catalogue sync (T6.4a)', () => {
   let port: number;
 
   beforeAll(async () => {
-    target = await createTestApp({
-      config: (c) => ({ ...c, catalogueSync: { role: 'target', secret, targetUrl: null } }),
+    // The media origin is the target itself: it serves the "source" objects in this test.
+    const reserved = await createTestApp({
+      config: (c) => ({
+        ...c,
+        catalogueSync: { role: 'target', secret, targetUrl: null, mediaOrigin: null },
+      }),
     });
-    await target.listen(0);
-    port = (target.getHttpServer().address() as AddressInfo).port;
+    await reserved.listen(0);
+    port = (reserved.getHttpServer().address() as AddressInfo).port;
+    await reserved.close();
+    target = await createTestApp({
+      config: (c) => ({
+        ...c,
+        catalogueSync: {
+          role: 'target',
+          secret,
+          targetUrl: null,
+          mediaOrigin: `http://127.0.0.1:${port}`,
+        },
+      }),
+    });
+    await target.listen(port);
     source = await createTestApp({
       config: (c) => ({
         ...c,
-        catalogueSync: { role: 'source', secret, targetUrl: `http://127.0.0.1:${port}` },
+        catalogueSync: {
+          role: 'source',
+          secret,
+          targetUrl: `http://127.0.0.1:${port}`,
+          mediaOrigin: null,
+        },
       }),
     });
     db = target.get(DRIZZLE);
@@ -283,8 +305,11 @@ describe('catalogue sync (T6.4a)', () => {
     const body = envelope(productId, [variantA], {
       emittedAt: new Date(Date.now() + 2000).toISOString(),
     });
+    const elsewhereKey = `products/${productId}/elsewhere-${stamp}.png`;
     body.media[0]!.files = [
       { key: copiedKey, url: `http://127.0.0.1:${port}/v1/media/local/${sourceKey}` },
+      // Not the source CDN: never fetched, whatever it points at.
+      { key: elsewhereKey, url: `http://127.0.0.1:${port + 1}/v1/media/local/${sourceKey}` },
     ];
     expect((await post(target, body).expect(200)).body.applied).toBe(true);
 
@@ -298,6 +323,7 @@ describe('catalogue sync (T6.4a)', () => {
     expect(copied).not.toBeNull();
     expect(copied!.contentType).toBe('image/png');
     expect(copied!.body.equals(png)).toBe(true);
+    expect(await storage.exists(elsewhereKey)).toBe(false);
   });
 
   it('refuses shared-field edits on a target stack while market switches and prices stay open (T6.4b)', async () => {

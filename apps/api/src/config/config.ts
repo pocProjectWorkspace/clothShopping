@@ -56,6 +56,7 @@ const EnvSchema = z
     CATALOGUE_SYNC_ROLE: z.enum(['off', 'source', 'target']).default('off'),
     CATALOGUE_SYNC_SECRET: z.string().min(32).optional(),
     CATALOGUE_SYNC_TARGET_URL: url(['http', 'https']).optional(),
+    CATALOGUE_SYNC_MEDIA_ORIGIN: url(['http', 'https']).optional(),
     /** host=MARKET pairs. A request from a listed host (or its subdomains) is pinned to that market. */
     MARKET_HOSTS: csv('kapda.in=IN,kapda.ae=AE').transform((pairs, ctx) => {
       const hosts: Record<string, 'IN' | 'AE'> = {};
@@ -260,6 +261,13 @@ const EnvSchema = z
         message: 'is required when CATALOGUE_SYNC_ROLE is source or target',
       });
     }
+    if (e.CATALOGUE_SYNC_ROLE === 'target' && !e.CATALOGUE_SYNC_MEDIA_ORIGIN) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['CATALOGUE_SYNC_MEDIA_ORIGIN'],
+        message: 'is required when CATALOGUE_SYNC_ROLE=target',
+      });
+    }
     if (e.CATALOGUE_SYNC_ROLE === 'source' && !e.CATALOGUE_SYNC_TARGET_URL) {
       ctx.addIssue({
         code: 'custom',
@@ -311,6 +319,8 @@ export interface AppConfig {
     role: 'off' | 'source' | 'target';
     secret: string | null;
     targetUrl: string | null;
+    /** The only origin a target copies media objects from (the source market's CDN). */
+    mediaOrigin: string | null;
   };
   trustProxy: number;
   otp: { secret: string; requestsPerHour: number };
@@ -395,6 +405,9 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
       role: e.CATALOGUE_SYNC_ROLE,
       secret: e.CATALOGUE_SYNC_SECRET ?? null,
       targetUrl: e.CATALOGUE_SYNC_TARGET_URL?.replace(/\/$/, '') ?? null,
+      mediaOrigin: e.CATALOGUE_SYNC_MEDIA_ORIGIN
+        ? new URL(e.CATALOGUE_SYNC_MEDIA_ORIGIN).origin
+        : null,
     },
     trustProxy: e.TRUST_PROXY,
     otp: { secret: e.OTP_SECRET, requestsPerHour: e.OTP_REQUESTS_PER_HOUR },
