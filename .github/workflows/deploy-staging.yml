@@ -14,7 +14,12 @@ permissions:
 
 jobs:
   staging-in:
-    if: github.event.workflow_run.conclusion == 'success'
+    # Only a push to main of this repository: never a pull request's code, never a fork's.
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
     uses: ./.github/workflows/deploy.yml
     with:
       environment: staging-in
@@ -32,7 +37,12 @@ jobs:
       AWS_DEPLOY_ROLE_ARN: ${{ secrets.AWS_DEPLOY_ROLE_ARN_STAGING_IN }}
 
   staging-ae:
-    if: github.event.workflow_run.conclusion == 'success'
+    # Only a push to main of this repository: never a pull request's code, never a fork's.
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
     uses: ./.github/workflows/deploy.yml
     with:
       environment: staging-ae
