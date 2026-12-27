@@ -1,0 +1,64 @@
+# Runs the k6 load test (scripts/load/k6-launch.js) against a chosen stack. Start it by hand
+# from the Actions tab: pick the API origin and the profile. The checkout flow needs that stack's
+# SMS and payment providers in fake mode, so it is for staging only; production gets the browse
+# flow alone. Results land in the run's summary and as an artifact.
+name: Load test
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: API origin, e.g. https://api.staging.kapda.in
+        required: true
+        type: string
+      market:
+        description: Market the requests carry in X-Market
+        required: true
+        type: choice
+        options: [IN, AE]
+      profile:
+        description: smoke proves the script; launch is 2 times launch traffic for ten minutes
+        required: true
+        type: choice
+        options: [smoke, launch]
+      checkout:
+        description: Also run the checkout flow (fake providers only, never production)
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  k6:
+    name: k6 ${{ inputs.profile }} against ${{ inputs.base_url }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Run k6
+        env:
+          BASE_URL: ${{ inputs.base_url }}
+          MARKET: ${{ inputs.market }}
+          PROFILE: ${{ inputs.profile }}
+          CHECKOUT: ${{ inputs.checkout && '1' || '0' }}
+        run: |
+          docker run --rm -i --network host \
+            -e BASE_URL -e MARKET -e PROFILE -e CHECKOUT \
+            grafana/k6:1.5.0 run --summary-export=/dev/stdout - < scripts/load/k6-launch.js \
+            | tee k6-summary.txt
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo '## k6 ${{ inputs.profile }} (${{ inputs.market }}) against ${{ inputs.base_url }}'
+            echo '```'
+            grep -E "✓|✗|http_req_duration|http_req_failed|http_reqs|iterations" k6-summary.txt || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: k6-${{ inputs.profile }}-${{ inputs.market }}
+          path: k6-summary.txt

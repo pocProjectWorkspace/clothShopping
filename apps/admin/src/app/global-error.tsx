@@ -1,7 +1,6 @@
 'use client';
 
 import { t } from '@kapda/catalog';
-import * as Sentry from '@sentry/nextjs';
 import { useEffect } from 'react';
 
 /** Replaces the root layout when it throws; reports the error and offers a retry (T6.6a). */
@@ -13,7 +12,10 @@ export default function GlobalError({
   reset: () => void;
 }) {
   useEffect(() => {
-    Sentry.captureException(error);
+    // Loaded on demand so the error reporter never rides along with the page bundle.
+    if (process.env['NEXT_PUBLIC_SENTRY_DSN']) {
+      void import('@sentry/nextjs').then((Sentry) => Sentry.captureException(error));
+    }
   }, [error]);
   return (
     <html lang="en">

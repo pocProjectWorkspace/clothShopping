@@ -67,13 +67,19 @@ All configuration comes from environment variables, validated at start-up (task 
 - Uptime checks on home, product, checkout and `/health` from both regions: Route53 health checks from three checker regions (Singapore, Tokyo, Ireland), alarmed in us-east-1 where their metrics live.
 - Traces: the API's OpenTelemetry spans go to the ADOT collector sidecar on each task and on to X-Ray; the service map and traces are in the X-Ray console per region.
 
+### Performance
+
+- Budgets run on every push (`apps/web/lighthouserc.cjs`, Lighthouse's mobile profile: a mid-range Android on slow 4G): LCP under 2.5 s and CLS under 0.1 as the median of three runs on home, a category and a product page; per page at most 350 KB of script, 500 KB of images, 1.2 MB in total and no third-party requests. Run them locally against a built web app and API with `pnpm --filter web perf`.
+- The error reporter is loaded lazily in the browser and only when a DSN is set, so it never counts against the script budget.
+- Load tests: `scripts/load/k6-launch.js` models browse and checkout sessions; the `Load test` workflow runs it against a stack by hand (`launch` profile is 2 times launch traffic for ten minutes with the NFR latency thresholds), and CI runs the `smoke` profile against the local API so the script keeps matching the routes.
+
 ## 7.6 Launch checklist
 
 - [ ] All tasks in `06-tasks.md` phases 1 to 6 ticked, and every gate passed
 - [ ] Production payment, courier and SMS accounts live in both markets, with webhooks verified
 - [ ] GST registration (India) and TRN (UAE) on invoices checked by the client's accountants
 - [ ] Privacy policy, terms and return policy approved by the client's lawyers in each country
-- [ ] Load test passed at 2 times expected launch traffic
+- [ ] Load test passed at 2 times expected launch traffic (the `Load test` workflow with the `launch` profile against the staging stack of each market; `scripts/load/k6-launch.js` holds the traffic model and the NFR thresholds)
 - [ ] Penetration test done and high or critical findings fixed
 - [ ] Backup restore tested; runbook for incidents and rollback written
 - [ ] Staff accounts created with the right roles; warehouse team trained on receiving, packing and returns

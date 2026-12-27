@@ -199,13 +199,28 @@ jobs:
       - run: pnpm --filter web build
       - run: pnpm --filter web exec playwright install --with-deps chromium
       - run: pnpm --filter web test:e2e
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: failure()
         with:
           name: playwright-report-${{ matrix.market }}
           path: |
             apps/web/playwright-report
             apps/web/test-results
+          retention-days: 7
+      # Performance budgets (T6.7b): Lighthouse's mobile profile against the same built web app
+      # and API, which Playwright stopped, so both start again here.
+      - name: Start the API and web app for Lighthouse
+        run: |
+          (cd apps/api && node dist/main.js > /tmp/api-lh.log 2>&1 &)
+          (cd apps/web && npx next start --port 3000 > /tmp/web-lh.log 2>&1 &)
+          for _ in $(seq 1 30); do curl -sf http://localhost:4000/v1/health && break; sleep 2; done
+          for _ in $(seq 1 30); do curl -sf -o /dev/null http://localhost:3000/ && break; sleep 2; done
+      - run: pnpm --filter web perf
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: lighthouse-${{ matrix.market }}
+          path: apps/web/.lighthouseci
           retention-days: 7
 
   admin-smoke:
@@ -273,7 +288,21 @@ jobs:
       - run: pnpm --filter web build
       - run: pnpm --filter admin exec playwright install --with-deps chromium
       - run: pnpm --filter admin test:e2e
-      - uses: actions/upload-artifact@v4
+      # The k6 smoke profile walks both load-test flows against the same built API (fake SMS and
+      # gateway, OTP limit raised) so scripts/load/k6-launch.js cannot drift from the routes.
+      - name: Start the API for k6
+        working-directory: apps/api
+        env:
+          OTP_REQUESTS_PER_HOUR: '1000'
+        run: |
+          node dist/main.js > /tmp/api-k6.log 2>&1 &
+          for _ in $(seq 1 30); do curl -sf http://localhost:4000/v1/health && break; sleep 2; done
+      - name: k6 smoke
+        run: |
+          docker run --rm -i --network host \
+            -e BASE_URL=http://localhost:4000 -e MARKET=IN -e PROFILE=smoke -e CHECKOUT=1 \
+            grafana/k6:1.5.0 run - < scripts/load/k6-launch.js
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: failure()
         with:
           name: playwright-report-admin
