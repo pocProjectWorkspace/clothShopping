@@ -80,6 +80,7 @@ All configuration comes from environment variables, validated at start-up (task 
 - [ ] GST registration (India) and TRN (UAE) on invoices checked by the client's accountants
 - [ ] Privacy policy, terms and return policy approved by the client's lawyers in each country
 - [ ] Load test passed at 2 times expected launch traffic (the `Load test` workflow with the `launch` profile against the staging stack of each market; `scripts/load/k6-launch.js` holds the traffic model and the NFR thresholds)
+- [ ] Legal documents (`packages/catalog/src/legal`) reviewed by each market's advisors and the version date bumped
 - [ ] Penetration test done and high or critical findings fixed
 - [ ] Backup restore tested; runbook for incidents and rollback written
 - [ ] Staff accounts created with the right roles; warehouse team trained on receiving, packing and returns

@@ -1,0 +1,15 @@
+{
+  "cookies": [
+    {
+      "name": "kapda_consent",
+      "value": "a%3D0%3Bv%3Dtest",
+      "domain": "localhost",
+      "path": "/",
+      "expires": -1,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    }
+  ],
+  "origins": []
+}

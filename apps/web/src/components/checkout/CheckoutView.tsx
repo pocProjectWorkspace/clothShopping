@@ -2,6 +2,7 @@
 
 import { formatMoney, t } from '@kapda/catalog';
 import type { ServiceabilityView } from '@kapda/catalog';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
@@ -371,6 +372,18 @@ export function CheckoutView() {
             )}
           </p>
         )}
+
+        <p className="mt-3 text-xs text-muted">
+          {t('checkout.agree')}{' '}
+          <Link href="/legal/terms" className="font-bold text-ink">
+            {t('legal.terms')}
+          </Link>{' '}
+          {t('checkout.agreeAnd')}{' '}
+          <Link href="/legal/returns" className="font-bold text-ink">
+            {t('legal.returns')}
+          </Link>
+          .
+        </p>
 
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white p-3 shadow-sticky md:static md:mt-4 md:border-0 md:bg-transparent md:p-0 md:shadow-none">
           <div className="mx-auto flex max-w-md items-center justify-between gap-3 md:max-w-none">

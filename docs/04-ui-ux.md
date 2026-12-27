@@ -23,6 +23,7 @@ They live in `packages/ui` (`src/tokens.css` as a Tailwind `@theme`, `src/tokens
 
 | Screen | Route (web) | Key parts | Status |
 | --- | --- | --- | --- |
+| Legal pages | `/legal/privacy`, `/legal/terms`, `/legal/returns` | The market's versioned privacy policy, terms of sale and returns policy from `packages/catalog`; linked from the account page, the cookie banner and the checkout button. The cookie banner asks once per device (analytics only; essential cookies need no consent) and the account page holds the marketing switch, "Download my data" and "Delete my account" | Phase 6 (T6.9b) |
 | Home | `/` | Header with delivery PIN, search, category rings, hero banner, trust chips, deals grid | Phase 0 |
 | Category | `/c/[category]` | Results grid, filter and sort bottom sheets | Phase 0 (filters in phase 2) |
 | Search | `/search` | Autocomplete, recent searches, results | Phase 0 (autocomplete in phase 2) |

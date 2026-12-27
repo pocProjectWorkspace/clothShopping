@@ -13,6 +13,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Response } from 'express';
+import { CONSENT_PURPOSES } from '@kapda/catalog';
 import { z } from 'zod';
 
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
@@ -26,12 +27,19 @@ import { UsersRepository } from '../users/users.repository';
 import type { User } from '../users/users.repository';
 import { AccountService } from './account.service';
 import { AddressesService } from './addresses.service';
+import { ConsentsService } from './consents.service';
 import { WishlistService } from './wishlist.service';
 
 const WishlistBodySchema = z.object({ productIds: z.array(z.string().uuid()).max(200) });
 type WishlistBody = z.infer<typeof WishlistBodySchema>;
 
 /** The signed-in shopper's account: profile, addresses, data export and deletion. */
+const ConsentBodySchema = z.object({
+  purpose: z.enum(CONSENT_PURPOSES),
+  granted: z.boolean(),
+});
+type ConsentBody = z.infer<typeof ConsentBodySchema>;
+
 @Controller('me')
 @UseGuards(AuthGuard)
 export class MeController {
@@ -40,6 +48,7 @@ export class MeController {
     private readonly addresses: AddressesService,
     private readonly account: AccountService,
     private readonly wishlist: WishlistService,
+    private readonly consents: ConsentsService,
   ) {}
 
   @Get()
@@ -99,6 +108,26 @@ export class MeController {
   ) {
     const user = await this.activeUser(current);
     return { items: await this.wishlist.replace(user.id, market, body.productIds) };
+  }
+
+  /** The shopper's current choice per consent purpose (T6.9a). */
+  @Get('consents')
+  async listConsents(@CurrentUser() current: AuthenticatedUser) {
+    const user = await this.activeUser(current);
+    return { items: await this.consents.list(user.id) };
+  }
+
+  /** Grants or withdraws one purpose; grants carry the market's privacy policy version. */
+  @Put('consents')
+  async setConsent(
+    @CurrentUser() current: AuthenticatedUser,
+    @Market() market: MarketRecord,
+    @Body(new ZodValidationPipe(ConsentBodySchema)) body: ConsentBody,
+  ) {
+    const user = await this.activeUser(current);
+    return {
+      items: await this.consents.set(user.id, market.code, body.purpose, body.granted),
+    };
   }
 
   @Post('data-export')

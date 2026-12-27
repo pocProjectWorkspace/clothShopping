@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 
 import { ApiError } from '@/lib/api';
 import { requestOtp, verifyOtp } from '@/lib/auth';
+import { setConsent } from '@/lib/consent';
 import { syncAccountCart } from '@/lib/bag';
 import { market } from '@/lib/market';
 import { useSessionStore } from '@/store/session';
@@ -25,6 +26,7 @@ export function LoginForm({ next = '/account' }: { next?: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [resendIn, setResendIn] = useState(0);
+  const [marketingOptIn, setMarketingOptIn] = useState(false);
 
   useEffect(() => {
     if (resendIn <= 0) return;
@@ -53,6 +55,8 @@ export function LoginForm({ next = '/account' }: { next?: string }) {
     try {
       const session = await verifyOtp(to, code);
       signIn(session);
+      // Recorded against the account with the policy version; a failure here must not block sign-in.
+      if (marketingOptIn) await setConsent('marketing', true).catch(() => undefined);
       // Merge the device bag into the account before leaving, so navigation cannot cut it short.
       await syncAccountCart();
       router.replace(next);
@@ -96,6 +100,16 @@ export function LoginForm({ next = '/account' }: { next?: string }) {
               className="tap w-full bg-transparent text-base font-semibold text-ink focus:outline-none"
             />
           </span>
+        </label>
+        <label className="flex items-start gap-3 text-sm text-ink">
+          <input
+            type="checkbox"
+            name="marketing"
+            checked={marketingOptIn}
+            onChange={(e) => setMarketingOptIn(e.target.checked)}
+            className="mt-0.5 size-5 accent-coral"
+          />
+          {t('login.marketingOptIn')}
         </label>
         {error && (
           <p role="alert" className="text-sm font-semibold text-coral">

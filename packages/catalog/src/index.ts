@@ -9,3 +9,4 @@ export * from './api.js';
 export * from './messages/index.js';
 export * from './demo/index.js';
 export * from './redact.js';
+export * from './legal/index.js';

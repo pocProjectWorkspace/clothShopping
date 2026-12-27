@@ -5,6 +5,7 @@ import { maskPhone } from '@kapda/ui';
 import Link from 'next/link';
 import { useState } from 'react';
 
+import { PrivacyControls } from '@/components/account/PrivacyControls';
 import { EmptyState } from '@/components/EmptyState';
 import { BagIcon, UserIcon } from '@/components/icons';
 import { logout, useSession } from '@/lib/auth';
@@ -23,12 +24,28 @@ export function AccountView() {
 
   if (session.status === 'guest' || !session.user) {
     return (
-      <EmptyState
-        icon={<UserIcon size={40} />}
-        title={t('account.title')}
-        hint={t('account.signInHint')}
-        action={{ href: '/login', label: t('account.signIn') }}
-      />
+      <>
+        <EmptyState
+          icon={<UserIcon size={40} />}
+          title={t('account.title')}
+          hint={t('account.signInHint')}
+          action={{ href: '/login', label: t('account.signIn') }}
+        />
+        <nav
+          aria-label={t('account.policies')}
+          className="flex flex-wrap justify-center gap-x-4 gap-y-1 px-4 text-sm"
+        >
+          <Link href="/legal/privacy" className="font-bold text-ink">
+            {t('legal.privacy')}
+          </Link>
+          <Link href="/legal/terms" className="font-bold text-ink">
+            {t('legal.terms')}
+          </Link>
+          <Link href="/legal/returns" className="font-bold text-ink">
+            {t('legal.returns')}
+          </Link>
+        </nav>
+      </>
     );
   }
 
@@ -58,6 +75,7 @@ export function AccountView() {
           <span className="block text-sm text-muted">{t('account.ordersHint')}</span>
         </span>
       </Link>
+      <PrivacyControls />
       <button
         type="button"
         disabled={busy}
