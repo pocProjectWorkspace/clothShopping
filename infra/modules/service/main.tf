@@ -75,27 +75,58 @@ resource "aws_ecs_task_definition" "this" {
     cpu_architecture        = "ARM64"
   }
 
-  container_definitions = jsonencode([
-    {
-      name      = var.service
-      image     = var.image
-      essential = true
-      portMappings = [{
-        containerPort = var.container_port
-        protocol      = "tcp"
-      }]
-      environment = [for k, v in var.environment : { name = k, value = v }]
-      secrets     = [for k, v in var.secrets : { name = k, valueFrom = v }]
-      logConfiguration = {
-        logDriver = "awslogs"
-        options = {
-          "awslogs-group"         = aws_cloudwatch_log_group.this.name
-          "awslogs-region"        = data.aws_region.current.name
-          "awslogs-stream-prefix" = var.service
+  container_definitions = jsonencode(concat(
+    [
+      {
+        name      = var.service
+        image     = var.image
+        essential = true
+        portMappings = [{
+          containerPort = var.container_port
+          protocol      = "tcp"
+        }]
+        environment = [for k, v in var.environment : { name = k, value = v }]
+        secrets     = [for k, v in var.secrets : { name = k, valueFrom = v }]
+        logConfiguration = {
+          logDriver = "awslogs"
+          options = {
+            "awslogs-group"         = aws_cloudwatch_log_group.this.name
+            "awslogs-region"        = data.aws_region.current.name
+            "awslogs-stream-prefix" = var.service
+          }
         }
       }
-    }
-  ])
+    ],
+    # The collector listens on localhost:4318 (OTLP over HTTP) inside the task and forwards the
+    # API's spans to X-Ray (T6.6b). Not essential: tracing being down never stops the service.
+    var.otel_collector ? [
+      {
+        name      = "otel-collector"
+        image     = var.otel_collector_image
+        essential = false
+        command   = ["--config=/etc/ecs/ecs-xray.yaml"]
+        portMappings = [{
+          containerPort = 4318
+          protocol      = "tcp"
+        }]
+        logConfiguration = {
+          logDriver = "awslogs"
+          options = {
+            "awslogs-group"         = aws_cloudwatch_log_group.this.name
+            "awslogs-region"        = data.aws_region.current.name
+            "awslogs-stream-prefix" = "otel"
+          }
+        }
+      }
+    ] : [],
+  ))
+}
+
+resource "aws_iam_role_policy_attachment" "xray" {
+  count = var.otel_collector ? 1 : 0
+
+  role       = aws_iam_role.task.name
+  policy_arn = "arn:aws:iam::aws:policy/AWSXrayWriteOnlyAccess"
 }
 
 data "aws_region" "current" {}
@@ -275,5 +306,24 @@ resource "aws_cloudwatch_metric_alarm" "latency" {
   dimensions = {
     LoadBalancer = var.alb_arn_suffix
     TargetGroup  = aws_lb_target_group.this.arn_suffix
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "cpu" {
+  alarm_name          = "${local.full_name}-cpu"
+  comparison_operator = "GreaterThanThreshold"
+  evaluation_periods  = 3
+  threshold           = var.cpu_alarm_threshold
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [var.alarm_topic_arn]
+  ok_actions          = [var.alarm_topic_arn]
+
+  namespace   = "AWS/ECS"
+  metric_name = "CPUUtilization"
+  period      = 300
+  statistic   = "Average"
+  dimensions = {
+    ClusterName = var.cluster_name
+    ServiceName = aws_ecs_service.this.name
   }
 }

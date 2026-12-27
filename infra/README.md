@@ -29,6 +29,7 @@ multi-AZ database, Redis failover and two search nodes with deletion protection 
 | `modules/secrets` | Generated API keys (JWT, OTP, TOTP) and empty partner secrets (payment, courier, SMS, WhatsApp, email, push, observability) for operators to fill |
 | `modules/cluster` | ECR repositories (immutable tags, scan on push), the ECS cluster (Fargate and Fargate Spot), the load balancer with a certificate for its origin hostname, reachable only from CloudFront's address ranges |
 | `modules/service` | One Fargate service: task definition (arm64), execution and task roles, target group and listener rule (host plus the `X-Origin-Verify` header), CPU autoscaling, CloudWatch logs, 5xx-rate and p95 alarms |
+| `stack/observability.tf` | Metric filters that turn the API's `metric` log lines into CloudWatch metrics; alarms for payment failure rate, orders below the learned weekly pattern, queue backlog, RDS CPU and storage, Redis CPU and memory; a dashboard per stack; Route53 uptime checks (home, product, checkout, `/v1/health`) with alarms in us-east-1. The service module adds the ADOT collector sidecar (traces to X-Ray) and a CPU alarm per service |
 | `modules/edge` | The CloudFront distribution for the site, console and API (one origin, host routing), the media distribution over the S3 bucket with origin access control, the WAF web ACL (AWS managed groups plus a per-IP rate limit), the us-east-1 certificate and the Route53 records |
 
 The root wires three services (`api`, `web`, `admin`) and the edge in `stack/compute.tf`. The deploy

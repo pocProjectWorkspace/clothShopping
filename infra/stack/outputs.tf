@@ -89,3 +89,7 @@ output "deploy_role_arn" {
   description = "Put this in the GitHub environment's AWS_DEPLOY_ROLE_ARN secret."
   value       = module.deploy_role.role_arn
 }
+
+output "dashboard_name" {
+  value = aws_cloudwatch_dashboard.this.dashboard_name
+}

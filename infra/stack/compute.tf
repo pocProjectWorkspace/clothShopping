@@ -27,6 +27,8 @@ locals {
     WHATSAPP_MODE     = "live"
     EMAIL_MODE        = "live"
     PUSH_MODE         = "off"
+    # The collector sidecar (modules/service) receives the API's traces here.
+    OTEL_EXPORTER_OTLP_ENDPOINT = "http://localhost:4318"
   }
   sync_environment = merge(
     { CATALOGUE_SYNC_ROLE = var.catalogue_sync_role },
@@ -72,6 +74,7 @@ locals {
       EMAIL_FROM    = "email"
     },
     var.catalogue_sync_role == "off" ? {} : { CATALOGUE_SYNC_SECRET = "sync" },
+    var.sentry_enabled ? { SENTRY_DSN = "observability" } : {},
   )
 
   # ECS reads one JSON key per variable: "<secret arn>:<key>::".
@@ -166,6 +169,7 @@ module "api" {
   secrets            = local.api_secrets
   secret_arns        = local.api_secret_arns
   task_policy_json   = data.aws_iam_policy_document.api_task.json
+  otel_collector     = true
   alb_arn_suffix     = module.cluster.alb_arn_suffix
   alarm_topic_arn    = aws_sns_topic.alarms.arn
   log_retention_days = var.log_retention_days

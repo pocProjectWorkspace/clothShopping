@@ -42,7 +42,7 @@ Migrations are not reversed. Every migration must keep the previous release work
 
 ## 8.3 Incidents
 
-- **Where to look.** CloudWatch log groups `/kapda/<stack>/<service>`; the alarms `<stack>-<service>-5xx-rate` and `-p95-latency` post to the stack's SNS topic; the ECS console shows deployment state and stopped-task reasons.
+- **Where to look.** The CloudWatch dashboard named after the stack (requests, 5xx, p95, orders, payments, queues, compute, data stores); log groups `/kapda/<stack>/<service>`; X-Ray for traces; Sentry for stack traces of unhandled errors. Alarms (`<stack>-*`) post to the stack's SNS topic, uptime alarms to `<stack>-alarms-global` in us-east-1; the ECS console shows deployment state and stopped-task reasons.
 - **Health.** `GET https://api.<domain>/v1/health` reports the database, Redis and search. `degraded` means search is down but orders still work.
 - **Payments or courier down.** The queues retry with backoff (`payments`, `refunds`, `notifications`, `catalogue-sync`); nothing is lost while a partner is unavailable. Check the partner status page before touching anything.
 - **Bad deploy.** Roll back (8.2) first, investigate after.

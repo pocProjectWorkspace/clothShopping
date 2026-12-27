@@ -34,7 +34,8 @@ All configuration comes from environment variables, validated at start-up (task 
 | `SHIPROCKET_EMAIL`, `SHIPROCKET_PASSWORD`, `SHIPROCKET_PICKUP_POSTCODE`, `SHIPROCKET_PICKUP_LOCATION`, `SHIPROCKET_WEBHOOK_TOKEN` | api (IN) | Courier; the pickup postcode and location nickname are the India warehouse as registered with Shiprocket; the webhook token is set on the tracking webhook in the Shiprocket panel and checked on every callback |
 | `UAE_COURIER_URL`, `UAE_COURIER_API_KEY`, `UAE_COURIER_WEBHOOK_SECRET` | api (AE) | Depends on the chosen courier; the secret signs its tracking callbacks |
 | `MSG91_AUTH_KEY`, `UAE_SMS_*`, `WHATSAPP_MODE`, `MSG91_WHATSAPP_NUMBER`, `MSG91_WHATSAPP_TEMPLATE`, `UAE_WHATSAPP_URL`, `UAE_WHATSAPP_API_KEY`, `EMAIL_MODE`, `EMAIL_API_URL`, `EMAIL_API_KEY`, `EMAIL_FROM`, `PUSH_MODE`, `WEB_URL`, `ADMIN_URL`, `FCM_*` | api | Notifications (ORD-3). `*_MODE` must be `live` in production (`PUSH_MODE=off` until T7.6); `WEB_URL` is the public origin used in message links and `ADMIN_URL` the console origin sent in staff invites |
-| `SENTRY_DSN`, `OTEL_EXPORTER_OTLP_ENDPOINT` | api, web, admin | Observability |
+| `SENTRY_DSN`, `OTEL_EXPORTER_OTLP_ENDPOINT` | api | Unhandled errors to Sentry (personal data redacted before sending); traces over OTLP to the collector sidecar, tagged with the environment and market. Both off when unset |
+| `NEXT_PUBLIC_SENTRY_DSN` | web, admin | Browser and server errors to Sentry; compiled into the image, off when unset |
 | `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_MARKET`, `NEXT_PUBLIC_SITE_URL_IN`, `NEXT_PUBLIC_SITE_URL_AE` | web, admin | Public values only. The site URLs feed the market switch (web). The console also needs its origin in the API's `CORS_ORIGINS` |
 | `EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_MARKET` | mobile | Public values only, set per EAS build profile |
 | `EXPO_TOKEN`, `APNS_*` | CI, api | EAS Build and Update; Apple push. Android push uses `FCM_*` above |
@@ -60,10 +61,11 @@ All configuration comes from environment variables, validated at start-up (task 
 
 ## 7.5 Observability
 
-- Structured logs with request id and PII redaction.
+- Structured logs with request id and PII redaction. Business figures are log lines too (`metric: order_placed`, `order_cancelled`, `payment_captured`, `payment_failed`, `queue_backlog`), turned into CloudWatch metrics by metric filters, so the API never depends on a metrics backend.
 - Traces across web, API, DB and partner calls.
-- Alerts: error rate above 1%, API p95 above 300 ms, orders per minute 50% below the same hour last week, payment failure rate above 10%, queue backlog, low disk or CPU.
-- Uptime checks on home, product, checkout and `/health` from both regions.
+- Alerts: error rate above 1%, API p95 above 300 ms, orders per minute 50% below the same hour last week, payment failure rate above 10%, queue backlog, low disk or CPU. Terraform creates them per stack (`infra/stack/observability.tf`, `infra/modules/service`): the orders alarm uses a CloudWatch anomaly band that learns the weekly pattern, which is how "the same hour last week" is expressed there. All of them notify the stack's SNS topic (`alarm_email`).
+- Uptime checks on home, product, checkout and `/health` from both regions: Route53 health checks from three checker regions (Singapore, Tokyo, Ireland), alarmed in us-east-1 where their metrics live.
+- Traces: the API's OpenTelemetry spans go to the ADOT collector sidecar on each task and on to X-Ray; the service map and traces are in the X-Ray console per region.
 
 ## 7.6 Launch checklist
 

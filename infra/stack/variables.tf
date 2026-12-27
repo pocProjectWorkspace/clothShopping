@@ -217,3 +217,21 @@ variable "catalogue_sync_media_origin" {
   type        = string
   default     = null
 }
+
+variable "sentry_enabled" {
+  description = "Read SENTRY_DSN from the observability secret (fill it first; ECS refuses a task whose secret key is missing)."
+  type        = bool
+  default     = false
+}
+
+variable "uptime_product_path" {
+  description = "A product page the uptime check loads, e.g. /p/<slug> of a product that is live in this market."
+  type        = string
+  default     = "/p/mustard-embroidered-cotton-kurta-set"
+}
+
+variable "queue_backlog_threshold" {
+  description = "Jobs waiting in one queue before the backlog alarm raises."
+  type        = number
+  default     = 100
+}

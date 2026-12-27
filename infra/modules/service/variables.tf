@@ -122,3 +122,20 @@ variable "log_retention_days" {
   type    = number
   default = 30
 }
+
+variable "otel_collector" {
+  description = "Run the AWS Distro for OpenTelemetry collector beside the container and forward its traces to X-Ray."
+  type        = bool
+  default     = false
+}
+
+variable "otel_collector_image" {
+  type    = string
+  default = "public.ecr.aws/aws-observability/aws-otel-collector:v0.43.1"
+}
+
+variable "cpu_alarm_threshold" {
+  description = "Average CPU percent over 15 minutes that raises the service's CPU alarm."
+  type        = number
+  default     = 80
+}
