@@ -1,0 +1,30 @@
+# Signs in with the fake SMS adapter (T7.2). Run against a development build with the API in
+# SMS_MODE=fake, then read the code back and pass it in:
+#   OTP=$(curl -s "http://localhost:4000/v1/dev/otp?phone=%2B919876500001" -H "X-Market: IN" | jq -r .code)
+#   maestro test -e MAESTRO_PHONE=9876500001 -e MAESTRO_OTP=$OTP maestro/sign-in.yaml
+# The request step happens in the flow, so fetch the code after "Send code" when running by hand,
+# or let the CI wrapper poll /v1/dev/otp between the two steps.
+appId: ${MAESTRO_APP_ID}
+---
+- launchApp:
+    clearState: true
+- tapOn: 'Account'
+- assertVisible:
+    id: 'sign-in'
+- tapOn:
+    id: 'sign-in'
+- tapOn:
+    id: 'phone'
+- inputText: ${MAESTRO_PHONE}
+- tapOn:
+    id: 'send-code'
+- assertVisible: 'Enter the 6-digit code.*'
+- tapOn:
+    id: 'otp'
+- inputText: ${MAESTRO_OTP}
+- assertVisible:
+    id: 'signed-in-as'
+- tapOn:
+    id: 'sign-out'
+- assertVisible:
+    id: 'sign-in'
