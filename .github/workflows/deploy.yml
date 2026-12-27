@@ -96,6 +96,7 @@ jobs:
           tags: ${{ steps.ecr.outputs.registry }}/${{ inputs.stack }}/web:${{ env.TAG }}
           build-args: |
             NEXT_PUBLIC_API_URL=${{ inputs.api_url }}
+            NEXT_PUBLIC_SENTRY_DSN=${{ vars.NEXT_PUBLIC_SENTRY_DSN }}
             NEXT_PUBLIC_MARKET=${{ inputs.market }}
             NEXT_PUBLIC_CDN_HOST=${{ inputs.cdn_host }}
             NEXT_PUBLIC_SITE_URL_IN=${{ inputs.site_url_in }}
@@ -112,6 +113,7 @@ jobs:
           tags: ${{ steps.ecr.outputs.registry }}/${{ inputs.stack }}/admin:${{ env.TAG }}
           build-args: |
             NEXT_PUBLIC_API_URL=${{ inputs.api_url }}
+            NEXT_PUBLIC_SENTRY_DSN=${{ vars.NEXT_PUBLIC_SENTRY_DSN }}
             NEXT_PUBLIC_MARKET=${{ inputs.market }}
             NEXT_PUBLIC_WEB_URL=${{ inputs.site_url }}
           cache-from: type=gha,scope=${{ inputs.stack }}-admin

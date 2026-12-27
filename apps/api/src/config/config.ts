@@ -52,6 +52,9 @@ const EnvSchema = z
       .regex(/^[a-z][a-z0-9_]{0,30}$/)
       .default('kapda'),
     CORS_ORIGINS: csv('http://localhost:3000,http://localhost:3100'),
+    // Observability (T6.6a): both optional; nothing is sent anywhere until they are set.
+    SENTRY_DSN: url(['https', 'http']).optional(),
+    OTEL_EXPORTER_OTLP_ENDPOINT: url(['https', 'http']).optional(),
     // Catalogue sync (T6.4): the India stack is the `source`, the UAE stack the `target`.
     CATALOGUE_SYNC_ROLE: z.enum(['off', 'source', 'target']).default('off'),
     CATALOGUE_SYNC_SECRET: z.string().min(32).optional(),
@@ -314,6 +317,7 @@ export interface AppConfig {
   search: { indexPrefix: string };
   corsOrigins: string[];
   marketHosts: Record<string, 'IN' | 'AE'>;
+  telemetry: { sentryDsn: string | null; otlpEndpoint: string | null };
   /** Catalogue sync between the stacks (T6.4). `off` on a single-market deployment and in tests. */
   catalogueSync: {
     role: 'off' | 'source' | 'target';
@@ -401,6 +405,10 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     search: { indexPrefix: e.OPENSEARCH_INDEX_PREFIX },
     corsOrigins: e.CORS_ORIGINS,
     marketHosts: e.MARKET_HOSTS,
+    telemetry: {
+      sentryDsn: e.SENTRY_DSN ?? null,
+      otlpEndpoint: e.OTEL_EXPORTER_OTLP_ENDPOINT?.replace(/\/$/, '') ?? null,
+    },
     catalogueSync: {
       role: e.CATALOGUE_SYNC_ROLE,
       secret: e.CATALOGUE_SYNC_SECRET ?? null,

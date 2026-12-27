@@ -4,6 +4,7 @@ import { Queue } from 'bullmq';
 import { Controller, Get, Module, Post } from '@nestjs/common';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import type { TestingModuleBuilder } from '@nestjs/testing';
 
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app';
@@ -54,6 +55,8 @@ export interface TestAppOptions {
   logSink?: LogSink;
   /** Adjust the parsed configuration for this app only, e.g. a private search index prefix. */
   config?: (base: AppConfig) => AppConfig;
+  /** Swap providers (fakes for sinks and partners) before the module compiles. */
+  override?: (builder: TestingModuleBuilder) => TestingModuleBuilder;
 }
 
 /**
@@ -71,6 +74,7 @@ export async function createTestApp(opts: TestAppOptions = {}): Promise<INestApp
   if (opts.config) {
     builder = builder.overrideProvider(APP_CONFIG).useValue(opts.config(loadConfig(process.env)));
   }
+  if (opts.override) builder = opts.override(builder);
   const moduleRef = await builder.compile();
   const app = configureApp(moduleRef.createNestApplication({ bufferLogs: true, rawBody: true }));
   await app.init();

@@ -3,6 +3,8 @@ import type { ArgumentsHost, ExceptionFilter } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { PinoLogger } from 'nestjs-pino';
 
+import { ErrorReporter } from '../telemetry/error-reporter';
+
 export interface ErrorBody {
   statusCode: number;
   error: string;
@@ -29,7 +31,10 @@ const STATUS_TEXT: Record<number, string> = {
  */
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
-  constructor(private readonly logger: PinoLogger) {
+  constructor(
+    private readonly logger: PinoLogger,
+    private readonly reporter: ErrorReporter,
+  ) {
     this.logger.setContext(HttpExceptionFilter.name);
   }
 
@@ -52,6 +57,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
       { err: exception, req: { id: requestId, method: req.method, url: req.url } },
       'Unhandled error',
     );
+    this.reporter.captureException(exception, { requestId, method: req.method, url: req.url });
     res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
       statusCode: 500,
       error: STATUS_TEXT[500]!,

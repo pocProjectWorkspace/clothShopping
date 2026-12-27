@@ -17,6 +17,7 @@ import { InventoryService } from '../inventory/inventory.service';
 import { InvoicesService } from '../invoices/invoices.service';
 import type { MarketRecord } from '../market/market.types';
 import { OrdersService } from '../orders/orders.service';
+import { MetricsService } from '../telemetry/metrics.service';
 import { settleReturnAfterRefund } from '../refunds/settle-return';
 import { PAYMENT_PROVIDERS, WebhookSignatureError } from './payment.provider';
 import type { PaymentEvent, PaymentProviders, WebhookRequest } from './payment.provider';
@@ -43,6 +44,7 @@ export class PaymentsService {
     private readonly orders: OrdersService,
     private readonly inventory: InventoryService,
     private readonly invoices: InvoicesService,
+    private readonly metrics: MetricsService,
   ) {}
 
   /** Creates the gateway order once per order; a second call returns the same intent. */
@@ -117,6 +119,11 @@ export class PaymentsService {
       applied = await this.applyRefund(provider.name, event);
     } else if (event.kind === 'captured' || event.kind === 'failed') {
       applied = await this.apply(provider.name, event);
+    }
+    if (applied && (event.kind === 'captured' || event.kind === 'failed')) {
+      this.metrics.count(event.kind === 'captured' ? 'payment_captured' : 'payment_failed', {
+        provider: provider.name,
+      });
     }
     if (applied && event.kind === 'captured') {
       const payment = await this.findByProviderOrder(provider.name, event.providerOrderId);

@@ -1,3 +1,4 @@
+import './telemetry/start';
 import 'reflect-metadata';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
