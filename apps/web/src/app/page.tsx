@@ -19,6 +19,18 @@ async function Deals() {
   return <ProductGrid products={deals.items} />;
 }
 
+/**
+ * Reserves the hero's space while it streams in. With a `null` fallback the banner landed after
+ * the first paint and pushed everything below it down by its own height (CLS 0.17 on a phone).
+ */
+function HeroSkeleton() {
+  return (
+    <section className="px-4" aria-hidden>
+      <div className="h-40 animate-pulse rounded-card bg-line" />
+    </section>
+  );
+}
+
 /** The first live hero banner from the CMS; nothing when none is scheduled. */
 async function Hero() {
   await connection();
@@ -27,7 +39,7 @@ async function Hero() {
   if (!banner) return null;
   return (
     <section className="px-4">
-      <div className="relative overflow-hidden rounded-card bg-gradient-to-br from-coral to-[#F2744A] p-5 text-white">
+      <div className="relative min-h-40 overflow-hidden rounded-card bg-gradient-to-br from-coral to-[#F2744A] p-5 text-white">
         <p className="text-xs font-semibold tracking-wider uppercase opacity-90">
           {banner.eyebrow}
         </p>
@@ -96,7 +108,7 @@ export default function HomePage() {
         <CategoryRings />
       </Suspense>
 
-      <Suspense fallback={null}>
+      <Suspense fallback={<HeroSkeleton />}>
         <Hero />
       </Suspense>
 
