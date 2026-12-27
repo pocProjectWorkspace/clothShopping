@@ -15,6 +15,7 @@ search_volume_size    = 100
 deletion_protection   = true
 
 create_opensearch_service_linked_role = false
+create_github_oidc_provider           = false
 
 # Domains (kapda is a placeholder brand). Put the Route53 zone id of the market's domain here.
 hosted_zone_id = "REPLACE_WITH_ROUTE53_ZONE_ID"
@@ -23,7 +24,9 @@ admin_domain   = "admin.kapda.ae"
 api_domain     = "api.kapda.ae"
 cdn_domain     = "cdn.kapda.ae"
 
-catalogue_sync_role = "target"
+# The UAE stack receives the catalogue and copies images from the India CDN.
+catalogue_sync_role         = "target"
+catalogue_sync_media_origin = "https://cdn.kapda.in"
 
 use_fargate_spot = false
 services = {

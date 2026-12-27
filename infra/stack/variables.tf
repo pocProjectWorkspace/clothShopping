@@ -199,3 +199,21 @@ variable "catalogue_sync_target_url" {
   type        = string
   default     = null
 }
+
+variable "github_repository" {
+  description = "owner/repo whose GitHub Actions deploy this stack (OIDC, no long-lived keys)."
+  type        = string
+  default     = "pocProjectWorkspace/clothShopping"
+}
+
+variable "create_github_oidc_provider" {
+  description = "Create the GitHub OIDC provider in this AWS account. True on the first stack applied in an account, false on the others."
+  type        = bool
+  default     = false
+}
+
+variable "catalogue_sync_media_origin" {
+  description = "The source stack's CDN origin, required when catalogue_sync_role is target."
+  type        = string
+  default     = null
+}

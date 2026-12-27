@@ -29,3 +29,7 @@ output "alb_security_group_id" {
 output "https_listener_arn" {
   value = aws_lb_listener.https.arn
 }
+
+output "repository_arns" {
+  value = [for r in aws_ecr_repository.this : r.arn]
+}

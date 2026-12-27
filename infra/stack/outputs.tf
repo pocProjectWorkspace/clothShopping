@@ -84,3 +84,8 @@ output "media_distribution_id" {
 output "alarm_topic_arn" {
   value = aws_sns_topic.alarms.arn
 }
+
+output "deploy_role_arn" {
+  description = "Put this in the GitHub environment's AWS_DEPLOY_ROLE_ARN secret."
+  value       = module.deploy_role.role_arn
+}

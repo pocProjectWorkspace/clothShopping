@@ -1,6 +1,14 @@
+import path from 'node:path';
 import type { NextConfig } from 'next';
 
+/** Container builds (the Dockerfile in each app) trace the server into .next/standalone; `next start` keeps working otherwise. */
+const standalone =
+  process.env['NEXT_OUTPUT_STANDALONE'] === '1'
+    ? { output: 'standalone' as const, outputFileTracingRoot: path.join(__dirname, '../..') }
+    : {};
+
 const nextConfig: NextConfig = {
+  ...standalone,
   cacheComponents: true,
   partialPrefetching: true,
   reactStrictMode: true,

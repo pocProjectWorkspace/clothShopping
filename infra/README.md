@@ -83,6 +83,15 @@ put its id in the `tfvars` file. The first apply creates the ECR repositories; t
 once the pipeline has pushed images tagged `image_tag` (default `bootstrap`) and the ECS
 deployment circuit breaker keeps a failing roll-out from replacing a healthy one.
 
+## Deploys
+
+Each stack creates an IAM role (`deploy_role_arn` output) that GitHub Actions assumes through
+OIDC from the matching GitHub environment (`staging-in`, `production-ae`, ...). Put the output in
+that environment's `AWS_DEPLOY_ROLE_ARN` secret and give the production environments a required
+reviewer. The GitHub OIDC provider exists once per AWS account: the first stack applied in an
+account sets `create_github_oidc_provider = true`. `docs/08-runbook.md` describes the deploy and
+rollback flow.
+
 ## Checks
 
 CI runs `terraform fmt -check -recursive` on `infra/` and `terraform init -backend=false &&

@@ -16,6 +16,7 @@ deletion_protection   = true
 
 # Production lives in its own AWS account (docs/07 7.1); its first stack creates the role.
 create_opensearch_service_linked_role = true
+create_github_oidc_provider           = true
 
 # Domains (kapda is a placeholder brand). Put the Route53 zone id of the market's domain here.
 hosted_zone_id = "REPLACE_WITH_ROUTE53_ZONE_ID"

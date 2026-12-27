@@ -1,0 +1,125 @@
+name: Deploy a stack
+
+# Builds the three images for one market and environment, pushes them to that stack's ECR
+# repositories and rolls the ECS services forward (scripts/deploy/ecs-deploy.sh). Called by
+# deploy-staging.yml and deploy-production.yml; the GitHub environment holds the deploy role.
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: GitHub environment (staging-in, production-ae, ...); holds AWS_DEPLOY_ROLE_ARN
+        required: true
+        type: string
+      stack:
+        description: Stack name, e.g. kapda-stg-in
+        required: true
+        type: string
+      market:
+        required: true
+        type: string
+      region:
+        required: true
+        type: string
+      ref:
+        description: Commit to build
+        required: true
+        type: string
+      site_url:
+        required: true
+        type: string
+      admin_url:
+        required: true
+        type: string
+      api_url:
+        required: true
+        type: string
+      cdn_host:
+        required: true
+        type: string
+      site_url_in:
+        required: true
+        type: string
+      site_url_ae:
+        required: true
+        type: string
+    secrets:
+      AWS_DEPLOY_ROLE_ARN:
+        required: true
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    name: ${{ inputs.stack }}
+    # The task definitions run on Graviton (arm64), so the images are built natively on arm.
+    runs-on: ubuntu-24.04-arm
+    environment:
+      name: ${{ inputs.environment }}
+      url: ${{ inputs.site_url }}
+    concurrency:
+      group: deploy-${{ inputs.stack }}
+      cancel-in-progress: false
+    env:
+      TAG: ${{ inputs.ref }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ inputs.region }}
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build and push api
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          platforms: linux/arm64
+          push: true
+          tags: ${{ steps.ecr.outputs.registry }}/${{ inputs.stack }}/api:${{ env.TAG }}
+          cache-from: type=gha,scope=${{ inputs.stack }}-api
+          cache-to: type=gha,scope=${{ inputs.stack }}-api,mode=max
+      - name: Build and push web
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          platforms: linux/arm64
+          push: true
+          tags: ${{ steps.ecr.outputs.registry }}/${{ inputs.stack }}/web:${{ env.TAG }}
+          build-args: |
+            NEXT_PUBLIC_API_URL=${{ inputs.api_url }}
+            NEXT_PUBLIC_MARKET=${{ inputs.market }}
+            NEXT_PUBLIC_CDN_HOST=${{ inputs.cdn_host }}
+            NEXT_PUBLIC_SITE_URL_IN=${{ inputs.site_url_in }}
+            NEXT_PUBLIC_SITE_URL_AE=${{ inputs.site_url_ae }}
+          cache-from: type=gha,scope=${{ inputs.stack }}-web
+          cache-to: type=gha,scope=${{ inputs.stack }}-web,mode=max
+      - name: Build and push admin
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/admin/Dockerfile
+          platforms: linux/arm64
+          push: true
+          tags: ${{ steps.ecr.outputs.registry }}/${{ inputs.stack }}/admin:${{ env.TAG }}
+          build-args: |
+            NEXT_PUBLIC_API_URL=${{ inputs.api_url }}
+            NEXT_PUBLIC_MARKET=${{ inputs.market }}
+            NEXT_PUBLIC_WEB_URL=${{ inputs.site_url }}
+          cache-from: type=gha,scope=${{ inputs.stack }}-admin
+          cache-to: type=gha,scope=${{ inputs.stack }}-admin,mode=max
+
+      - name: Migrate and roll the services forward
+        run: scripts/deploy/ecs-deploy.sh
+        env:
+          STACK: ${{ inputs.stack }}
+          REGION: ${{ inputs.region }}
+          REGISTRY: ${{ steps.ecr.outputs.registry }}

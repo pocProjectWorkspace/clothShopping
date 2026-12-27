@@ -12,7 +12,7 @@ What "production standard" means for this project, and the checklist that must b
 | Production (per market) | Live store: `IN` in ap-south-1, `AE` in me-central-1 | Real data, never copied to other environments | Tagged release with manual approval |
 | Mobile (per market) | Internal-track builds point at staging; store builds point at production | Same as the API they call | EAS Build on a tag; EAS Update to staging on merge to `main` |
 
-The AWS stacks are described in Terraform under `infra/` (one root module per market and environment, see `infra/README.md`).
+The AWS stacks are described in Terraform under `infra/` (one root module per market and environment, see `infra/README.md`). Deploys run from GitHub Actions: `deploy-staging.yml` after every green CI run on `main`, `deploy-production.yml` on a `v*` tag behind the production environments' required reviewers. `docs/08-runbook.md` has the steps, the rollback and the incident notes.
 
 ## 7.2 Configuration
 
@@ -24,7 +24,7 @@ All configuration comes from environment variables, validated at start-up (task 
 | `REDIS_URL`, `QUEUE_PREFIX` | api | Cache, OTP, and the BullMQ queues (workers run inside the API process). `QUEUE_PREFIX` (default `bull`) keeps one Redis shareable between environments |
 | `OPENSEARCH_URL` | api | Search |
 | `MARKET_DEFAULT` | api | `IN` or `AE` for this deployment |
-| `CATALOGUE_SYNC_ROLE`, `CATALOGUE_SYNC_SECRET`, `CATALOGUE_SYNC_TARGET_URL` | api | `source` on the India stack, `target` on the UAE stack (T6.4). The secret signs every envelope and is the same on both; the source posts to the target API's URL |
+| `CATALOGUE_SYNC_ROLE`, `CATALOGUE_SYNC_SECRET`, `CATALOGUE_SYNC_TARGET_URL`, `CATALOGUE_SYNC_MEDIA_ORIGIN` | api | `source` on the India stack, `target` on the UAE stack (T6.4). The secret signs every envelope and is the same on both; the source posts to the target API's URL; the target copies image objects only from the source CDN origin |
 | `JWT_SECRET`, `JWT_REFRESH_SECRET` | api | Rotated every 90 days |
 | `S3_BUCKET_MEDIA`, `S3_BUCKET_PRIVATE`, `CDN_URL` | api, web | Images through the CDN; invoices and labels in the private bucket, streamed by the API to their owner |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | api (IN) | Payments |

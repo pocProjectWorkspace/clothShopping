@@ -31,6 +31,7 @@ locals {
   sync_environment = merge(
     { CATALOGUE_SYNC_ROLE = var.catalogue_sync_role },
     var.catalogue_sync_target_url == null ? {} : { CATALOGUE_SYNC_TARGET_URL = var.catalogue_sync_target_url },
+    var.catalogue_sync_media_origin == null ? {} : { CATALOGUE_SYNC_MEDIA_ORIGIN = var.catalogue_sync_media_origin },
   )
 
   # Which partner secret holds each variable, per market (the names are the API's).
@@ -196,6 +197,7 @@ module "web" {
   health_check_path  = "/"
   environment = {
     NODE_ENV = "production"
+    HOSTNAME = "0.0.0.0"
     PORT     = tostring(local.container_ports.web)
     API_URL  = "https://${var.api_domain}"
   }
@@ -230,6 +232,7 @@ module "admin" {
   health_check_path  = "/login"
   environment = {
     NODE_ENV = "production"
+    HOSTNAME = "0.0.0.0"
     PORT     = tostring(local.container_ports.admin)
     API_URL  = "https://${var.api_domain}"
   }
@@ -261,4 +264,25 @@ module "edge" {
   waf_rate_limit                    = var.waf_rate_limit
 
   depends_on = [module.cluster]
+}
+
+# GitHub Actions assumes this role from the stack's environment (staging-in, production-ae, ...)
+# to push images and roll the services forward (.github/workflows/deploy.yml).
+module "deploy_role" {
+  source = "../modules/deploy-role"
+
+  name                 = local.name
+  github_repository    = var.github_repository
+  github_environment   = "${var.environment}-${lower(var.market)}"
+  create_oidc_provider = var.create_github_oidc_provider
+  repository_arns      = module.cluster.repository_arns
+  cluster_arn          = module.cluster.cluster_arn
+  passable_role_arns = [
+    module.api.execution_role_arn,
+    module.api.task_role_arn,
+    module.web.execution_role_arn,
+    module.web.task_role_arn,
+    module.admin.execution_role_arn,
+    module.admin.task_role_arn,
+  ]
 }

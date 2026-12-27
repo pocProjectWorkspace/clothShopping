@@ -1,0 +1,20 @@
+# Build context is the repository root; keep it to sources and manifests.
+**/node_modules
+**/.next
+**/dist
+**/coverage
+**/.turbo
+**/playwright-report
+**/test-results
+**/.media
+**/.media-test
+**/*.log
+.git
+.github
+.claude
+docs
+infra
+**/.env
+**/.env.*
+!**/.env.example
+**/*.tsbuildinfo
