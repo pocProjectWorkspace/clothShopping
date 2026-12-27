@@ -5,7 +5,7 @@ import { Suspense } from 'react';
 import type { ReactNode } from 'react';
 
 import { BottomNav } from '@/components/BottomNav';
-import { ConsentBanner } from '@/components/ConsentBanner';
+import { ConsentGate } from '@/components/ConsentGate';
 import { TopBar } from '@/components/TopBar';
 import { MarketRulesLoader } from '@/lib/market-rules';
 
@@ -39,7 +39,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <Suspense fallback={null}>
           <BottomNav />
         </Suspense>
-        <ConsentBanner />
+        {/* Reads the consent cookie, so it streams in beside the page rather than mounting after hydration. */}
+        <Suspense fallback={null}>
+          <ConsentGate />
+        </Suspense>
       </body>
     </html>
   );

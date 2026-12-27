@@ -269,6 +269,8 @@ jobs:
         with:
           name: lighthouse-${{ matrix.market }}
           path: apps/web/.lighthouseci
+          # The report folder is a dot-directory, which upload-artifact skips by default.
+          include-hidden-files: true
           retention-days: 7
 
   admin-smoke:

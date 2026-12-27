@@ -4,7 +4,7 @@ import { privacyPolicyVersion } from '@kapda/catalog';
 import type { ConsentPurpose } from '@kapda/catalog';
 
 import { authedFetch } from './auth';
-import { CONSENT_COOKIE, parseConsentCookie, serialiseConsentCookie } from './consent.logic';
+import { CONSENT_COOKIE, serialiseConsentCookie } from './consent.logic';
 import type { ConsentChoice } from './consent.logic';
 import { marketCode } from './market';
 
@@ -16,11 +16,6 @@ export interface ConsentItem {
 }
 
 const ONE_YEAR = 365 * 24 * 3600;
-
-export function readConsentChoice(): ConsentChoice | null {
-  if (typeof document === 'undefined') return null;
-  return parseConsentCookie(document.cookie);
-}
 
 /** Remembers the cookie choice on this device for a year. */
 export function saveConsentChoice(analytics: boolean): ConsentChoice {
