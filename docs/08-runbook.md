@@ -40,7 +40,17 @@ Both need AWS credentials with the deploy role's permissions. Roll both markets 
 
 Migrations are not reversed. Every migration must keep the previous release working (add columns as nullable or with defaults, drop columns only one release after the code stopped reading them), so the previous images run against the new schema. If a migration itself must be undone, restore from the point-in-time backup (RDS keeps 14 days) into a new instance and switch `DATABASE_URL` in the `postgres/master` secret.
 
-## 8.3 Incidents
+## 8.3 Rotating secrets
+
+Secrets live in Secrets Manager (`<stack>/app/keys` and `<stack>/app/<partner>`); the tasks read them at start, so every rotation ends with a deploy (`SKIP_MIGRATIONS=1 scripts/deploy/ecs-deploy.sh` with the running tag, or the deploy workflow).
+
+- **`JWT_SECRET`, `JWT_REFRESH_SECRET`, `TOTP_SECRET_KEY`** (every 90 days). Set the value to `<new>,<old>` and deploy: new tokens, hashes and TOTP seals use the new key while the old ones are still accepted. After the longest lifetime of what the old key protects has passed (access tokens 15 minutes, refresh tokens 30 days, TOTP seals until each staff member next signs in with a code), set the value to `<new>` alone and deploy again. Staff whose TOTP seal was never re-sealed under the new key within that window will be asked to enrol again.
+- **`OTP_SECRET`**. Codes live ten minutes; rotate at a quiet hour and deploy once. Codes requested in the minute before the deploy fail and the shopper asks for a new one.
+- **`CATALOGUE_SYNC_SECRET`**. Change it on both stacks in one sitting and deploy both; the source retries anything the target refused meanwhile.
+- **Database, Redis, OpenSearch passwords**. Change the password on the service, update the secret, deploy. Tasks that start before the deploy keep their existing connections, so run the two steps back to back.
+- **Partner keys** (gateway, courier, SMS, WhatsApp, email, push). Create the new key in the partner's dashboard, update the secret, deploy, then revoke the old key once the new tasks are healthy.
+
+## 8.4 Incidents
 
 - **Where to look.** The CloudWatch dashboard named after the stack (requests, 5xx, p95, orders, payments, queues, compute, data stores); log groups `/kapda/<stack>/<service>`; X-Ray for traces; Sentry for stack traces of unhandled errors. Alarms (`<stack>-*`) post to the stack's SNS topic, uptime alarms to `<stack>-alarms-global` in us-east-1; the ECS console shows deployment state and stopped-task reasons.
 - **Health.** `GET https://api.<domain>/v1/health` reports the database, Redis and search. `degraded` means search is down but orders still work.

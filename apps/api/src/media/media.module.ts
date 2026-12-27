@@ -1,6 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 
 import { AuthModule } from '../auth/auth.module';
+import { currentKey } from '../auth/key-ring';
 import { APP_CONFIG } from '../config/config';
 import type { AppConfig } from '../config/config';
 import { UsersModule } from '../users/users.module';
@@ -23,7 +24,8 @@ export function buildMediaStorage(config: AppConfig): MediaStorage {
   return new LocalMediaStorage({
     dir: config.media.localDir,
     apiUrl: config.publicApiUrl,
-    secret: config.jwt.secret,
+    // Local media URLs live minutes, so only the current key signs and checks them.
+    secret: currentKey(config.jwt.secret),
   });
 }
 

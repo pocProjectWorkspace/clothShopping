@@ -25,7 +25,7 @@ All configuration comes from environment variables, validated at start-up (task 
 | `OPENSEARCH_URL` | api | Search |
 | `MARKET_DEFAULT` | api | `IN` or `AE` for this deployment |
 | `CATALOGUE_SYNC_ROLE`, `CATALOGUE_SYNC_SECRET`, `CATALOGUE_SYNC_TARGET_URL`, `CATALOGUE_SYNC_MEDIA_ORIGIN` | api | `source` on the India stack, `target` on the UAE stack (T6.4). The secret signs every envelope and is the same on both; the source posts to the target API's URL; the target copies image objects only from the source CDN origin |
-| `JWT_SECRET`, `JWT_REFRESH_SECRET` | api | Rotated every 90 days |
+| `JWT_SECRET`, `JWT_REFRESH_SECRET`, `TOTP_SECRET_KEY` | api | Rotated every 90 days. Each accepts `new,old` while a rotation completes (see `docs/08-runbook.md`, Rotating secrets) |
 | `S3_BUCKET_MEDIA`, `S3_BUCKET_PRIVATE`, `CDN_URL` | api, web | Images through the CDN; invoices and labels in the private bucket, streamed by the API to their owner |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | api (IN) | Payments |
 | `PAYMENT_MODE` | api | `live` in production; `fake` never calls a gateway and accepts signed test webhooks at `/webhooks/fake` |
@@ -53,10 +53,10 @@ All configuration comes from environment variables, validated at start-up (task 
 
 - OWASP ASVS level 2 controls; no card data touches our servers (gateway-hosted fields).
 - Zod validation on every input; parameterised queries only (Drizzle).
-- Rate limits on OTP, sign-in, checkout and search; WAF and bot protection on CloudFront.
+- Rate limits on OTP, sign-in, checkout (`RATE_LIMIT_CHECKOUT_PER_MINUTE` per shopper) and search (`RATE_LIMIT_SEARCH_PER_MINUTE` per client address); WAF and bot protection on CloudFront.
 - Staff accounts use 2-step verification; least-privilege roles; every staff write is audited.
-- Security headers (CSP, HSTS, frame-ancestors none, referrer policy).
-- Dependency, container and secret scanning in CI.
+- Security headers (CSP, HSTS, frame-ancestors none, referrer policy): set by the API in `apps/api/src/app.ts` and by each Next app's `next.config.ts`. The web CSP is fixed per build and allows inline scripts from its own origin, which streaming pages need; a per-request nonce would make every page dynamic and was not worth the loss of the static shell.
+- Dependency, container and secret scanning in CI (`.github/workflows/ci.yml`): `pnpm audit` on production dependencies, gitleaks over the whole history, and Trivy on the three container images; a high or critical finding with a fix available fails the run. An external penetration test against staging is still to be commissioned (T6.8c).
 - Backups: RDS automated backups for 14 days, point-in-time recovery, with a restore tested once before launch.
 
 ## 7.5 Observability

@@ -11,6 +11,15 @@ export class ConfigError extends Error {
   }
 }
 
+/** One key, or several separated by commas while a rotation completes; each at least `min` long. */
+const ring = (min: number) =>
+  z
+    .string()
+    .transform((value) => value.split(',').map((k) => k.trim()))
+    .refine((keys) => keys.length > 0 && keys.every((k) => k.length >= min), {
+      message: `each key must be at least ${min} characters`,
+    });
+
 const url = (protocols: string[]) =>
   z
     .string()
@@ -77,12 +86,18 @@ const EnvSchema = z
     TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
     /** Server secret mixed into the OTP hash. */
     OTP_SECRET: z.string().min(16),
-    /** Signs access tokens (HS256). Rotated every 90 days. */
-    JWT_SECRET: z.string().min(32),
+    /**
+     * Signs access tokens (HS256). Rotated every 90 days: set `new,old` for a day, then `new`
+     * (docs/08). The same shape applies to the refresh and TOTP keys below.
+     */
+    JWT_SECRET: ring(32),
     /** Keys the hash of stored refresh tokens, so a database copy alone cannot be replayed. */
-    JWT_REFRESH_SECRET: z.string().min(32),
+    JWT_REFRESH_SECRET: ring(32),
     /** Encrypts staff TOTP secrets at rest (AES-256-GCM). */
-    TOTP_SECRET_KEY: z.string().min(32),
+    TOTP_SECRET_KEY: ring(32),
+    /** Abuse limits per minute (docs/07 7.4): orders per shopper, search requests per client address. */
+    RATE_LIMIT_CHECKOUT_PER_MINUTE: z.coerce.number().int().min(1).default(10),
+    RATE_LIMIT_SEARCH_PER_MINUTE: z.coerce.number().int().min(1).default(120),
     /** Where this API is reachable by clients; used in local media URLs. */
     PUBLIC_API_URL: url(['http', 'https']).default('http://localhost:4000'),
     /** local keeps media in a folder served by the API; s3 uses S3 and CloudFront (required in production). */
@@ -328,8 +343,10 @@ export interface AppConfig {
   };
   trustProxy: number;
   otp: { secret: string; requestsPerHour: number };
-  jwt: { secret: string; refreshSecret: string };
-  totpSecretKey: string;
+  /** Current key first, then previous keys still accepted (see JWT_SECRET). */
+  jwt: { secret: string[]; refreshSecret: string[] };
+  totpSecretKey: string[];
+  rateLimits: { checkoutPerMinute: number; searchPerMinute: number };
   publicApiUrl: string;
   media: {
     storage: 'local' | 's3';
@@ -421,6 +438,10 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     otp: { secret: e.OTP_SECRET, requestsPerHour: e.OTP_REQUESTS_PER_HOUR },
     jwt: { secret: e.JWT_SECRET, refreshSecret: e.JWT_REFRESH_SECRET },
     totpSecretKey: e.TOTP_SECRET_KEY,
+    rateLimits: {
+      checkoutPerMinute: e.RATE_LIMIT_CHECKOUT_PER_MINUTE,
+      searchPerMinute: e.RATE_LIMIT_SEARCH_PER_MINUTE,
+    },
     publicApiUrl: e.PUBLIC_API_URL.replace(/\/$/, ''),
     media: {
       storage: e.MEDIA_STORAGE,

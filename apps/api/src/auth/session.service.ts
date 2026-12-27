@@ -1,6 +1,6 @@
 import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 import type { MarketCode } from '@kapda/catalog';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 
 import { APP_CONFIG } from '../config/config';
 import type { AppConfig } from '../config/config';
@@ -12,7 +12,12 @@ import { UsersRepository } from '../users/users.repository';
 import type { User } from '../users/users.repository';
 import { ACCESS_TOKEN_TTL_SECONDS, signAccessToken } from './jwt';
 import type { Amr } from './jwt';
-import { REFRESH_TOKEN_TTL_SECONDS, hashRefreshToken, newRefreshToken } from './refresh-token';
+import {
+  REFRESH_TOKEN_TTL_SECONDS,
+  hashRefreshToken,
+  newRefreshToken,
+  refreshTokenHashes,
+} from './refresh-token';
 
 export type TokenClient = 'web' | 'mobile';
 
@@ -131,11 +136,12 @@ export class SessionService {
   }
 
   private async findByToken(presented: string) {
-    const hash = hashRefreshToken(presented, this.config.jwt.refreshSecret);
+    // A token issued before a key rotation is stored under the previous key's hash.
+    const hashes = refreshTokenHashes(presented, this.config.jwt.refreshSecret);
     const rows = await this.db
       .select()
       .from(refreshTokens)
-      .where(eq(refreshTokens.tokenHash, hash))
+      .where(inArray(refreshTokens.tokenHash, hashes))
       .limit(1);
     return rows[0] ?? null;
   }
